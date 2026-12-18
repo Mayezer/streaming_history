@@ -11,6 +11,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.mayezer.streaminghistory.ratings.PersonalRating;
+
 import static com.mayezer.streaminghistory.history.HistoryData.*;
 
 @Service
@@ -49,16 +51,26 @@ public class HistoryService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Page<Summary> history(Filter filter) {
         validatePage(filter.pageNumber());
+        Integer minRating = filterScore(filter.minRating());
+        Integer maxRating = filterScore(filter.maxRating());
         if ((filter.title() != null && filter.title().length() > 300)
                 || (filter.platform() != null && filter.platform().length() > 100)
                 || (filter.from() != null && filter.to() != null && filter.from().isAfter(filter.to()))
                 || (filter.minCount() != null && filter.minCount() < 0)
                 || (filter.maxCount() != null && filter.maxCount() < 0)
                 || (filter.minCount() != null && filter.maxCount() != null && filter.minCount() > filter.maxCount())
-                || !java.util.Set.of("last", "title", "count").contains(filter.sortOrder())) {
-            throw new HistoryProblem(400, "Filtros inválidos: confira o período, as contagens e a ordenação.");
+                || !java.util.Set.of("last", "title", "count").contains(filter.sortOrder())
+                || (minRating != null && maxRating != null && minRating > maxRating)
+                || (Boolean.TRUE.equals(filter.unrated()) && (minRating != null || maxRating != null))) {
+            throw new HistoryProblem(400, "Filtros inválidos: confira o período, as contagens, as notas e a ordenação. Sem nota não pode ser combinado com faixa de notas.");
         }
-        return repository.history(filter);
+        return repository.history(filter, minRating, maxRating);
+    }
+
+    private static Integer filterScore(String text) {
+        if (text == null || text.isBlank()) return null;
+        try { return PersonalRating.parse(text); }
+        catch (HistoryProblem problem) { throw new HistoryProblem(400, problem.getMessage()); }
     }
 
     @Transactional(readOnly = true)

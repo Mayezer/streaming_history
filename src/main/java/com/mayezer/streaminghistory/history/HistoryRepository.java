@@ -25,7 +25,7 @@ public class HistoryRepository {
             rs.getString("user_title"), rs.getObject("user_year", Integer.class));
     private static final RowMapper<Summary> SUMMARY = (rs, n) -> new Summary(rs.getObject("id", UUID.class),
             rs.getString("user_title"), rs.getObject("user_year", Integer.class), rs.getLong("total"),
-            rs.getObject("last_date", LocalDate.class));
+            rs.getObject("last_date", LocalDate.class), rs.getObject("score_tenths", Integer.class));
     private static final String VIEWING_SQL = """
             SELECT v.*, p.display_name AS platform FROM viewing_event v
             LEFT JOIN platform p ON p.id = v.platform_id
@@ -62,22 +62,27 @@ public class HistoryRepository {
                 MOVIE, paged), page, total);
     }
 
-    public Page<Summary> history(Filter filter) {
+    public Page<Summary> history(Filter filter, Integer minRating, Integer maxRating) {
         String base = """
                 FROM movie m JOIN viewing_event v ON v.movie_id = m.id
                 LEFT JOIN platform p ON p.id = v.platform_id
+                LEFT JOIN personal_rating r ON r.movie_id = m.id
                 WHERE position(lower(?) IN lower(coalesce(m.user_title, ''))) > 0
                 AND (CAST(? AS date) IS NULL OR v.observed_date >= ?)
                 AND (CAST(? AS date) IS NULL OR v.observed_date <= ?)
                 AND (CAST(? AS text) IS NULL OR p.slug = ?)
-                GROUP BY m.id
+                AND (CAST(? AS integer) IS NULL OR r.score_tenths >= ?)
+                AND (CAST(? AS integer) IS NULL OR r.score_tenths <= ?)
+                AND (NOT ? OR r.movie_id IS NULL)
+                GROUP BY m.id, r.score_tenths
                 HAVING (CAST(? AS bigint) IS NULL OR count(*) >= ?)
                 AND (CAST(? AS bigint) IS NULL OR count(*) <= ?)
                 """;
         String platform = filter.platform() == null || filter.platform().isBlank() ? null
                 : filter.platform().strip().toLowerCase(java.util.Locale.ROOT);
         Object[] args = {filter.title() == null ? "" : filter.title().strip(), filter.from(), filter.from(),
-                filter.to(), filter.to(), platform, platform, filter.minCount(), filter.minCount(),
+                filter.to(), filter.to(), platform, platform, minRating, minRating, maxRating, maxRating,
+                Boolean.TRUE.equals(filter.unrated()), filter.minCount(), filter.minCount(),
                 filter.maxCount(), filter.maxCount()};
         long total = jdbc.queryForObject("SELECT count(*) FROM (SELECT m.id " + base + ") filtered", Long.class, args);
         String order = switch (filter.sortOrder()) {
@@ -88,15 +93,16 @@ public class HistoryRepository {
         Object[] paged = java.util.Arrays.copyOf(args, args.length + 1);
         paged[args.length] = (long) filter.pageNumber() * 25;
         List<Summary> rows = jdbc.query("SELECT m.id, m.user_title, m.user_year, count(*) AS total, "
-                + "max(v.observed_date) AS last_date " + base + " ORDER BY " + order
+                + "max(v.observed_date) AS last_date, r.score_tenths " + base + " ORDER BY " + order
                 + ", m.id LIMIT 25 OFFSET ?", SUMMARY, paged);
         return new Page<>(rows, filter.pageNumber(), total);
     }
 
     public Summary summary(UUID movieId) {
         return jdbc.queryForObject("""
-                SELECT m.id, m.user_title, m.user_year, count(v.id) AS total, max(v.observed_date) AS last_date
-                FROM movie m LEFT JOIN viewing_event v ON v.movie_id = m.id WHERE m.id = ? GROUP BY m.id
+                SELECT m.id, m.user_title, m.user_year, count(v.id) AS total, max(v.observed_date) AS last_date, r.score_tenths
+                FROM movie m LEFT JOIN viewing_event v ON v.movie_id = m.id
+                LEFT JOIN personal_rating r ON r.movie_id = m.id WHERE m.id = ? GROUP BY m.id, r.score_tenths
                 """, SUMMARY, movieId);
     }
 

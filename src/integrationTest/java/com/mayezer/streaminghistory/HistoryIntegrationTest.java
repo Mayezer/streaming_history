@@ -49,7 +49,7 @@ class HistoryIntegrationTest {
     }
 
     private Filter filter(String title, LocalDate from, LocalDate to, String platform, Long min, Long max, String sort, int page) {
-        return new Filter(title, from, to, platform, min, max, sort, page);
+        return new Filter(title, from, to, platform, min, max, sort, page, null, null, null);
     }
 
     @Test
@@ -205,7 +205,7 @@ class HistoryIntegrationTest {
             old.migrate();
             jdbc.update("INSERT INTO " + schema + ".movie (id, user_title) VALUES (?, ?)", movie, "Obra preservada");
             Flyway current = Flyway.configure().dataSource(url, username, password).defaultSchema(schema).schemas(schema).load();
-            assertThat(current.migrate().migrationsExecuted).isEqualTo(1);
+            assertThat(current.migrate().migrationsExecuted).isEqualTo(2);
             assertThat(current.validateWithResult().validationSuccessful).isTrue();
             assertThat(current.migrate().migrationsExecuted).isZero();
             assertThat(jdbc.queryForObject("SELECT user_title FROM " + schema + ".movie WHERE id = ?", String.class, movie))

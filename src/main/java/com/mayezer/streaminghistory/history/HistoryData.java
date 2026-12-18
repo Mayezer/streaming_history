@@ -8,6 +8,8 @@ import java.util.UUID;
 
 import org.springframework.format.annotation.DateTimeFormat;
 
+import com.mayezer.streaminghistory.ratings.PersonalRating;
+
 public final class HistoryData {
     private HistoryData() {}
 
@@ -26,7 +28,11 @@ public final class HistoryData {
     }
 
     public record Movie(UUID id, String title, Integer year) {}
-    public record Summary(UUID id, String title, Integer year, long total, LocalDate lastDate) {}
+    public record Summary(UUID id, String title, Integer year, long total, LocalDate lastDate, Integer scoreTenths) {
+        public String ratingLabel() {
+            return scoreTenths == null ? "Sem nota" : PersonalRating.format(scoreTenths) + " / 10";
+        }
+    }
     public record Page<T>(List<T> items, int number, long total) {
         public boolean hasNext() { return ((long) number + 1) * 25 < total; }
     }
@@ -54,7 +60,8 @@ public final class HistoryData {
     public record Filter(String title,
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-            String platform, Long minCount, Long maxCount, String sort, Integer page) {
+            String platform, Long minCount, Long maxCount, String sort, Integer page,
+            String minRating, String maxRating, Boolean unrated) {
         public int pageNumber() { return page == null ? 0 : page; }
         public String sortOrder() { return sort == null || sort.isBlank() ? "last" : sort; }
     }

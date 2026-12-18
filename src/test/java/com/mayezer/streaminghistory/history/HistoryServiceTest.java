@@ -84,10 +84,10 @@ class HistoryServiceTest {
         assertThatThrownBy(() -> service.createMovie("  ", null)).isInstanceOf(HistoryProblem.class);
         assertThatThrownBy(() -> service.createMovie("Filme", 10000)).isInstanceOf(HistoryProblem.class);
         assertThatThrownBy(() -> service.history(new Filter(null, LocalDate.of(2026, 12, 2),
-                LocalDate.of(2026, 12, 1), null, null, null, "last", 0))).isInstanceOf(HistoryProblem.class);
+                LocalDate.of(2026, 12, 1), null, null, null, "last", 0, null, null, null))).isInstanceOf(HistoryProblem.class);
         assertThatThrownBy(() -> service.history(new Filter(null, null, null, null, null, null,
-                "title; DROP TABLE movie", 0))).isInstanceOf(HistoryProblem.class);
-        assertThatThrownBy(() -> service.history(new Filter(null, null, null, null, 3L, 2L, "last", 0)))
+                "title; DROP TABLE movie", 0, null, null, null))).isInstanceOf(HistoryProblem.class);
+        assertThatThrownBy(() -> service.history(new Filter(null, null, null, null, 3L, 2L, "last", 0, null, null, null)))
                 .isInstanceOf(HistoryProblem.class);
         assertThatThrownBy(() -> service.search("", null, -1)).isInstanceOf(HistoryProblem.class);
     }

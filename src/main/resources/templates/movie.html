@@ -8,6 +8,23 @@
 <p th:text="'Total de visualizações: ' + ${summary.total}"></p>
 <p th:text="'Última data: ' + ${summary.lastDate == null ? 'nenhuma' : #temporals.format(summary.lastDate, 'dd/MM/yyyy')}"></p>
 <a class="button" th:href="@{/viewings/new(movieId=${movie.id})}">Registrar visualização</a>
+<section aria-labelledby="rating-title">
+    <h2 id="rating-title">Minha nota</h2>
+    <p th:text="${rating.label()}"></p>
+    <p>Avaliação pessoal opcional e atual sobre o filme. Avaliar não registra uma visualização.</p>
+    <form method="post" th:action="@{/movies/{id}/rating(id=${movie.id})}">
+        <input type="hidden" name="version" th:value="${rating.version}">
+        <label for="score">Nota de 0 a 10</label>
+        <input id="score" name="score" type="text" inputmode="decimal" maxlength="4" required
+               aria-describedby="rating-help" th:value="${rating.score()}">
+        <p id="rating-help">Use no máximo uma casa decimal, com vírgula ou ponto (ex.: 9,5). Zero é uma nota válida.</p>
+        <button type="submit">Salvar nota</button>
+    </form>
+    <form th:if="${rating.scoreTenths != null}" method="post" th:action="@{/movies/{id}/rating/delete(id=${movie.id})}">
+        <input type="hidden" name="version" th:value="${rating.version}">
+        <button type="submit">Remover nota</button>
+    </form>
+</section>
 <h2>Visualizações individuais</h2>
 <p>O total inclui atividades não concluídas e de conclusão desconhecida. Eventos do mesmo dia aparecem em ordem estável; a posição não presume uma hora desconhecida.</p>
 <p th:if="${events.items.isEmpty()}">Nenhuma visualização nesta página.</p>

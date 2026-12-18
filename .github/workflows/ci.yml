@@ -88,6 +88,9 @@ jobs:
           fi
           ./gradlew "${args[@]}"
 
+      - name: Verify PostgreSQL volume persistence across container recreation
+        run: ./scripts/test-persistence.sh
+
       - name: Create JAR checksum
         working-directory: build/libs
         run: sha256sum streaming-history.jar > streaming-history.jar.sha256

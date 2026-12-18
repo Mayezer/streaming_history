@@ -13,13 +13,19 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.view.RedirectView;
 
+import com.mayezer.streaminghistory.ratings.RatingService;
+
 import static com.mayezer.streaminghistory.history.HistoryData.*;
 
 @Controller
 public class HistoryController {
     private final HistoryService service;
+    private final RatingService ratings;
 
-    public HistoryController(HistoryService service) { this.service = service; }
+    public HistoryController(HistoryService service, RatingService ratings) {
+        this.service = service;
+        this.ratings = ratings;
+    }
 
     @GetMapping("/history")
     String history(@ModelAttribute("filter") Filter filter, BindingResult binding, Model model) {
@@ -59,6 +65,7 @@ public class HistoryController {
     @GetMapping("/movies/{id}")
     String movie(@PathVariable UUID id, @RequestParam(defaultValue = "0") int page, Model model) {
         model.addAttribute("movie", service.movie(id));
+        model.addAttribute("rating", ratings.rating(id));
         model.addAttribute("summary", service.summary(id));
         model.addAttribute("events", service.viewings(id, page));
         return "movie";
