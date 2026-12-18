@@ -1,0 +1,36 @@
+# Build e IDEs
+.gradle/
+build/
+out/
+.idea/
+*.iml
+.vscode/
+
+# Configuração privada
+.env
+.env.*
+!.env.example
+tokens/
+secrets/
+*.pem
+*.key
+
+# Histórico real, backups, modelos e logs privados
+data/
+uploads/
+backups/
+exports/
+datasets/
+models/
+logs/
+*.log
+*.dump
+*.backup
+*.csv
+!src/test/resources/**/*.csv
+!src/integrationTest/resources/**/*.csv
+
+# Arquivos locais
+.DS_Store
+Thumbs.db
+docs/

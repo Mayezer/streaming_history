@@ -1,0 +1,98 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  prepare:
+    name: Validate release tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Check out tagged source and history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Require a version tag on main history
+        id: version
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo 'Use a stable version tag such as v0.1.0.' >&2
+            exit 1
+          fi
+          git merge-base --is-ancestor HEAD origin/main
+          printf 'version=%s\n' "${RELEASE_TAG#v}" >> "$GITHUB_OUTPUT"
+
+  verify:
+    name: Verify release build
+    needs: prepare
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+    with:
+      release-version: ${{ needs.prepare.outputs.version }}
+
+  publish:
+    name: Publish tested JAR
+    needs: [prepare, verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Download the JAR from the successful verification job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: streaming-history-${{ github.sha }}
+          path: dist
+          digest-mismatch: error
+
+      - name: Check checksum and embedded release version
+        working-directory: dist
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          sha256sum --check streaming-history.jar.sha256
+          unzip -p streaming-history.jar META-INF/MANIFEST.MF | tr -d '\r' > manifest.txt
+          grep --fixed-strings --line-regexp "Implementation-Version: $RELEASE_VERSION" manifest.txt
+
+      - name: Prepare versioned release files
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          mkdir release
+          cp dist/streaming-history.jar "release/streaming-history-$RELEASE_TAG.jar"
+          cd release
+          sha256sum "streaming-history-$RELEASE_TAG.jar" > "streaming-history-$RELEASE_TAG.jar.sha256"
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$RELEASE_TAG" \
+            "release/streaming-history-$RELEASE_TAG.jar" \
+            "release/streaming-history-$RELEASE_TAG.jar.sha256" \
+            --verify-tag \
+            --title "Streaming History $RELEASE_TAG" \
+            --generate-notes

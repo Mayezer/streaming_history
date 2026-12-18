@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release-version:
+        description: Optional MAJOR.MINOR.PATCH version for a release JAR.
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build-and-test:
+    name: Java 25 / PostgreSQL 18
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:18.3
+        env:
+          POSTGRES_DB: streaming_history_ci
+          POSTGRES_USER: streaming_history_ci
+          # Generated per run; only used by this disposable test service.
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+        ports:
+          - '127.0.0.1::5432'
+        options: >-
+          --health-cmd "pg_isready -U streaming_history_ci -d streaming_history_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    env:
+      TEST_DB_URL: jdbc:postgresql://127.0.0.1:${{ job.services.postgres.ports[5432] }}/streaming_history_ci
+      TEST_DB_USERNAME: streaming_history_ci
+      TEST_DB_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+      RELEASE_VERSION: ${{ inputs.release-version }}
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java 25 and Gradle dependency cache
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+          cache-dependency-path: |
+            **/*.gradle*
+            gradle/wrapper/gradle-wrapper.properties
+
+      - name: Verify Gradle Wrapper checksum
+        run: |
+          printf '%s  %s\n' \
+            '3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98' \
+            'gradle/wrapper/gradle-wrapper.jar' | sha256sum --check
+
+      - name: Run all tests and build the executable JAR
+        run: |
+          args=(--no-daemon --console=plain clean check bootJar)
+          if [[ -n "$RELEASE_VERSION" ]]; then
+            if [[ ! "$RELEASE_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+              echo 'Release version must use MAJOR.MINOR.PATCH.' >&2
+              exit 1
+            fi
+            args+=("-PreleaseVersion=$RELEASE_VERSION")
+          fi
+          ./gradlew "${args[@]}"
+
+      - name: Create JAR checksum
+        working-directory: build/libs
+        run: sha256sum streaming-history.jar > streaming-history.jar.sha256
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-reports-${{ github.sha }}
+          path: |
+            build/reports/tests/
+            build/test-results/**/*.xml
+          if-no-files-found: warn
+          retention-days: 7
+          overwrite: true
+
+      - name: Upload validated JAR and checksum
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: streaming-history-${{ github.sha }}
+          path: |
+            build/libs/streaming-history.jar
+            build/libs/streaming-history.jar.sha256
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+
