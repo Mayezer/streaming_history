@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' — Streaming History'">Streaming History</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<nav th:fragment="nav" aria-label="Navegação principal">
+    <a th:href="@{/}">Início</a> <a th:href="@{/history}">Histórico</a>
+    <a th:href="@{/movies/search}">Filmes locais</a> <a th:href="@{/movies/new}">Cadastrar filme</a>
+</nav>
+<div th:fragment="error" th:if="${message}" class="error" role="alert">
+    <p th:text="${message}"></p><small th:text="'Referência: ' + ${correlationId}"></small>
+</div>
+</body>
+</html>

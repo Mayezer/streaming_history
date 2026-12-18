@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Histórico')}"></head>
+<body><main>
+<nav th:replace="~{fragments :: nav}"></nav>
+<h1>Histórico</h1>
+<p>As contagens e a última data abaixo consideram as atividades que atendem aos filtros. Incluem conclusões desconhecidas e reproduções não concluídas.</p>
+<form method="get" th:action="@{/history}" th:object="${filter}">
+    <label>Título <input th:field="*{title}" maxlength="300"></label>
+    <label>De <input type="date" th:field="*{from}"></label>
+    <label>Até <input type="date" th:field="*{to}"></label>
+    <label>Plataforma (nome completo) <input th:field="*{platform}" maxlength="100"></label>
+    <label>Mínimo de visualizações <input type="number" min="0" th:field="*{minCount}"></label>
+    <label>Máximo de visualizações <input type="number" min="0" th:field="*{maxCount}"></label>
+    <label>Ordenar por <select th:field="*{sort}">
+        <option value="last">Última data</option><option value="title">Título</option><option value="count">Quantidade</option>
+    </select></label>
+    <button type="submit">Filtrar</button> <a th:href="@{/history}">Limpar filtros</a>
+</form>
+<p th:text="${results.total} + ' filme(s) encontrado(s).'"></p>
+<p th:if="${results.items.isEmpty()}">Nenhuma visualização registrada para estes filtros.</p>
+<div class="table-wrap" th:unless="${results.items.isEmpty()}"><table>
+    <thead><tr><th>Filme</th><th>Ano</th><th>Visualizações</th><th>Última data</th></tr></thead>
+    <tbody><tr th:each="film : ${results.items}">
+        <td><a th:href="@{/movies/{id}(id=${film.id})}" th:text="${film.title ?: 'Título desconhecido'}"></a></td>
+        <td th:text="${film.year ?: 'Desconhecido'}"></td><td th:text="${film.total}"></td>
+        <td th:text="${#temporals.format(film.lastDate, 'dd/MM/yyyy')}"></td>
+    </tr></tbody>
+</table></div>
+<nav aria-label="Paginação">
+    <a th:if="${results.number > 0}" th:href="@{/history(title=${filter.title},from=${filter.from},to=${filter.to},platform=${filter.platform},minCount=${filter.minCount},maxCount=${filter.maxCount},sort=${filter.sortOrder()},page=${results.number - 1})}">Anterior</a>
+    <span th:text="'Página ' + ${results.number + 1}"></span>
+    <a th:if="${results.hasNext()}" th:href="@{/history(title=${filter.title},from=${filter.from},to=${filter.to},platform=${filter.platform},minCount=${filter.minCount},maxCount=${filter.maxCount},sort=${filter.sortOrder()},page=${results.number + 1})}">Próxima</a>
+</nav>
+</main></body></html>

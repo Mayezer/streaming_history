@@ -8,13 +8,15 @@
 </head>
 <body>
 <main>
+    <nav th:replace="~{fragments :: nav}"></nav>
     <p class="eyebrow">Seu cinema, sua história</p>
     <h1>Streaming History</h1>
     <p>Um lugar para preservar suas sessões de cinema e descobrir o próximo filme.</p>
     <section aria-labelledby="stage-title">
-        <h2 id="stage-title">Fundação local — M1.0</h2>
-        <p>A estrutura inicial está disponível. O cadastro de filmes e visualizações será a próxima etapa.</p>
-        <p class="detail">As funcionalidades de histórico, notas, importação e recomendações ainda estão em desenvolvimento.</p>
+        <h2 id="stage-title">Histórico local — M1.1</h2>
+        <p>Cadastre filmes e registre cada visualização com a data e as informações que você conhece.</p>
+        <a th:href="@{/history}">Consultar histórico</a>
+        <p class="detail">Notas, importação e recomendações serão entregues nas próximas etapas.</p>
     </section>
 </main>
 </body>

@@ -27,7 +27,7 @@ public class SecurityConfiguration {
                                 "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"))
                         .frameOptions(frame -> frame.deny())
                         .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER)))
-                // CSRF permanece habilitado. Formulários MVC futuros devem enviar o token.
+                // Thymeleaf inclui o token CSRF nos formulários POST.
                 .build();
     }
 }

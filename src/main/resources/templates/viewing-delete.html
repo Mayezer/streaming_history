@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Excluir visualização')}"></head>
+<body><main><nav th:replace="~{fragments :: nav}"></nav><h1>Excluir visualização</h1>
+<p th:text="${movie.title ?: 'Título desconhecido'} + ' — ' + ${#temporals.format(event.observedDate, 'dd/MM/yyyy')}"></p>
+<p>A exclusão remove somente esta visualização. O filme e as outras sessões são preservados.</p>
+<form method="post" th:action="@{/viewings/{id}/delete(id=${event.id})}">
+    <input type="hidden" name="version" th:value="${event.version}">
+    <label class="check"><input type="checkbox" name="confirmed" value="true" required>Confirmo a exclusão desta visualização.</label>
+    <button type="submit">Excluir visualização</button> <a th:href="@{/movies/{id}(id=${movie.id})}">Cancelar</a>
+</form></main></body></html>

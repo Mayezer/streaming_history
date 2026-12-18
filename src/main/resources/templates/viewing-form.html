@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Visualização')}"></head>
+<body><main><nav th:replace="~{fragments :: nav}"></nav>
+<h1 th:text="${eventId == null ? 'Registrar visualização' : 'Editar visualização'}"></h1>
+<h2 th:text="${movie.title ?: 'Título desconhecido'}"></h2>
+<div th:replace="~{fragments :: error}"></div>
+<form method="post" th:action="${eventId == null} ? @{/viewings} : @{/viewings/{id}/edit(id=${eventId})}" th:object="${form}">
+    <input type="hidden" th:field="*{movieId}"><input type="hidden" th:field="*{commandId}">
+    <input type="hidden" th:field="*{version}">
+    <label>Data <input type="date" th:field="*{observedDate}" required></label>
+    <label>Precisão conhecida <select th:field="*{timePrecision}" required>
+        <option th:each="precision : ${precisions}" th:value="${precision}" th:text="${precision.label}"></option>
+    </select></label>
+    <p class="detail">Para somente data, deixe hora, deslocamento e fuso vazios. Não preencha horários por suposição.</p>
+    <label>Hora local (opcional) <input type="time" step="1" th:field="*{localTime}"></label>
+    <label>Deslocamento UTC em minutos (somente para instante conhecido)
+        <input type="number" min="-1080" max="1080" th:field="*{utcOffsetMinutes}" aria-describedby="offset-help"></label>
+    <p id="offset-help" class="detail">Exemplo: UTC−03:00 corresponde a −180 minutos. A localização do computador não define este campo.</p>
+    <label>Fuso conhecido (opcional, por exemplo America/Sao_Paulo) <input th:field="*{zoneId}" maxlength="100"></label>
+    <label>Plataforma (opcional) <input th:field="*{platform}" maxlength="100"></label>
+    <label>Conclusão <select th:field="*{completion}" required>
+        <option th:each="completion : ${completions}" th:value="${completion}" th:text="${completion.label}"></option>
+    </select></label>
+    <label class="check"><input type="checkbox" th:field="*{confirmRepeat}">Confirmo que esta sessão é distinta de outras visualizações deste filme no mesmo dia.</label>
+    <button type="submit">Salvar visualização</button>
+    <a th:href="@{/movies/{id}(id=${movie.id})}">Cancelar</a>
+</form></main></body></html>

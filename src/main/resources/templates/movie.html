@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Filme')}"></head>
+<body><main><nav th:replace="~{fragments :: nav}"></nav>
+<h1 th:text="${movie.title ?: 'Título desconhecido'}"></h1>
+<p th:text="'Ano: ' + ${movie.year ?: 'desconhecido'}"></p>
+<p class="detail">Obra cadastrada localmente. Metadados externos ainda não foram consultados.</p>
+<p th:text="'Total de visualizações: ' + ${summary.total}"></p>
+<p th:text="'Última data: ' + ${summary.lastDate == null ? 'nenhuma' : #temporals.format(summary.lastDate, 'dd/MM/yyyy')}"></p>
+<a class="button" th:href="@{/viewings/new(movieId=${movie.id})}">Registrar visualização</a>
+<h2>Visualizações individuais</h2>
+<p>O total inclui atividades não concluídas e de conclusão desconhecida. Eventos do mesmo dia aparecem em ordem estável; a posição não presume uma hora desconhecida.</p>
+<p th:if="${events.items.isEmpty()}">Nenhuma visualização nesta página.</p>
+<section th:each="event : ${events.items}">
+    <h3 th:text="${#temporals.format(event.observedDate, 'dd/MM/yyyy')}"></h3>
+    <p th:text="${event.timePrecision.label}"></p>
+    <p th:if="${event.localTime != null}" th:text="'Hora informada: ' + ${event.localTime}"></p>
+    <p th:if="${event.utcOffsetMinutes != null}" th:text="'Deslocamento UTC em minutos: ' + ${event.utcOffsetMinutes}"></p>
+    <p th:if="${event.zoneId != null}" th:text="'Fuso informado: ' + ${event.zoneId}"></p>
+    <p th:text="'Plataforma: ' + ${event.platform ?: 'desconhecida'}"></p>
+    <p th:text="${event.completion.label}"></p><p>Origem: registro manual</p>
+    <a th:href="@{/viewings/{id}/edit(id=${event.id})}">Editar</a>
+    <a th:href="@{/viewings/{id}/delete(id=${event.id})}">Excluir esta visualização</a>
+</section>
+<nav aria-label="Paginação de visualizações">
+    <a th:if="${events.number > 0}" th:href="@{/movies/{id}(id=${movie.id},page=${events.number - 1})}">Anterior</a>
+    <span th:text="'Página ' + ${events.number + 1}"></span>
+    <a th:if="${events.hasNext()}" th:href="@{/movies/{id}(id=${movie.id},page=${events.number + 1})}">Próxima</a>
+</nav></main></body></html>

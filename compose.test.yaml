@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:18.3
+    environment:
+      POSTGRES_DB: streaming_history_test
+      POSTGRES_USER: streaming_history_test
+      POSTGRES_PASSWORD: ${TEST_DB_PASSWORD:?Run scripts/test-local.sh}
+    ports:
+      - "127.0.0.1::5432"
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 5s
+      retries: 20

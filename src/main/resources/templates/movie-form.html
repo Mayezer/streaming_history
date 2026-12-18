@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Cadastrar filme')}"></head>
+<body><main><nav th:replace="~{fragments :: nav}"></nav><h1>Cadastrar filme</h1>
+<p>Informe o título da obra. Deixe o ano vazio quando não souber. O cadastro cria uma identidade local independente, mesmo que exista outro filme com título igual.</p>
+<a th:href="@{/movies/search}">Conferir filmes já cadastrados</a>
+<div th:replace="~{fragments :: error}"></div>
+<form method="post" th:action="@{/movies}">
+    <label>Título <input name="title" th:value="${title}" required maxlength="300"></label>
+    <label>Ano (opcional) <input type="number" name="year" th:value="${year}" min="1" max="9999"></label>
+    <button type="submit">Cadastrar filme</button>
+</form></main></body></html>

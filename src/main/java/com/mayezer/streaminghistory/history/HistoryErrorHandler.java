@@ -1,0 +1,48 @@
+package com.mayezer.streaminghistory.history;
+
+import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.ControllerAdvice;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+
+import jakarta.servlet.http.HttpServletResponse;
+
+@ControllerAdvice(assignableTypes = HistoryController.class)
+public class HistoryErrorHandler {
+    private static final Logger LOG = LoggerFactory.getLogger(HistoryErrorHandler.class);
+
+    @ExceptionHandler(HistoryProblem.class)
+    String problem(HistoryProblem problem, Model model, HttpServletResponse response) {
+        return error(problem.status(), problem.getMessage(), model, response);
+    }
+
+    @ExceptionHandler({MethodArgumentTypeMismatchException.class, MissingServletRequestParameterException.class})
+    String malformed(Exception exception, Model model, HttpServletResponse response) {
+        return error(400, "Entrada inválida. Confira os campos e tente novamente.", model, response);
+    }
+
+    @ExceptionHandler(DataAccessException.class)
+    String database(DataAccessException exception, Model model, HttpServletResponse response) {
+        return error(503, "Não foi possível acessar o banco. Confira o serviço e tente novamente.", model, response);
+    }
+
+    @ExceptionHandler(Exception.class)
+    String unexpected(Exception exception, Model model, HttpServletResponse response) {
+        return error(500, "Não foi possível concluir a operação. Use a referência abaixo para investigar.", model, response);
+    }
+
+    private String error(int status, String message, Model model, HttpServletResponse response) {
+        String correlationId = UUID.randomUUID().toString();
+        if (status >= 500) LOG.error("Falha no histórico; referência {}", correlationId);
+        response.setStatus(status);
+        model.addAttribute("message", message);
+        model.addAttribute("correlationId", correlationId);
+        return "history-error";
+    }
+}

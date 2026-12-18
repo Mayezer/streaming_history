@@ -2,7 +2,7 @@
 
 A personal application for keeping movie viewing history and ratings in one place. Future milestones will recommend unwatched movies and show where to watch them in Brazil. Built by Mayezer Santana de Souza as a learning and Software Engineering portfolio project.
 
-**Current milestone: M1.0 — foundation completed and validated.** This delivery includes a Spring MVC application, a Brazilian Portuguese landing page, local configuration, security, and the first database migration. Movie and viewing management belongs to M1.1. Ratings, imports, external catalog integration, and the recommendation model will follow in later milestones.
+**Current milestone: M1.1 — local history completed and validated.** Register local movies, record individual viewings, search and filter history, and edit or delete a specific viewing. The application interface is in Brazilian Portuguese. Ratings, imports, external catalog integration, and recommendations belong to later milestones.
 
 ## Technology stack
 
@@ -11,7 +11,7 @@ A personal application for keeping movie viewing history and ratings in one plac
 | Java | Toolchain 25 |
 | Spring Boot | 4.1.2; BOM-managed Spring, JPA, Flyway, and test dependencies |
 | Gradle | Wrapper 9.8.2, BIN distribution, official SHA-256 checksums |
-| Database | PostgreSQL 18; integration tested against PostgreSQL 18.3 |
+| Database | PostgreSQL 18.3 in Docker Compose; persistent local database and isolated disposable test database |
 | User interface | Spring MVC and Thymeleaf |
 | Database migrations | Flyway with PostgreSQL support; Hibernate set to `validate` |
 | Testing | JUnit Jupiter, Spring MVC Test, Spring Security Test, and real PostgreSQL |
@@ -23,23 +23,13 @@ Dependencies use the pinned Spring Boot BOM. Version upgrades will be evaluated 
 ## Prerequisites
 
 - JDK 25 available through `java` and `javac`, or configured through `JAVA_HOME`.
-- A local PostgreSQL 18 instance and a dedicated application database.
-- Internet access for the first Wrapper run and dependencies missing from the cache.
-- For disposable database tests: Linux/macOS, Bash, Python 3, and `initdb`, `pg_ctl`, and `createdb` on `PATH`.
+- Docker with Docker Compose and a running, accessible daemon.
+- Internet access for the first Wrapper run, missing dependencies, and the PostgreSQL image.
+- Bash and Python 3 for the disposable local test workflow.
 
-A global Gradle installation is not required. The local test workflow uses native PostgreSQL and does not require Docker, streaming accounts, catalog tokens, or paid services.
+A global Gradle installation and a native PostgreSQL installation are not required. The Java application runs on the host; only the database runs in Docker.
 
 ## Run locally
-
-In an administrative PostgreSQL session, create a dedicated role and database if they do not already exist. Use the interactive `psql` command to set the password:
-
-```sql
-CREATE ROLE streaming_history LOGIN;
-\password streaming_history
-CREATE DATABASE streaming_history OWNER streaming_history;
-```
-
-Keep PostgreSQL restricted to loopback and use password authentication (`scram-sha-256`). Configure your existing PostgreSQL installation separately; the application does not modify the system service.
 
 From the project root:
 
@@ -47,16 +37,27 @@ From the project root:
 cp .env.example .env
 ```
 
-Set `DB_PASSWORD` in your local file and adjust `DB_URL` and `DB_USERNAME` if needed. Keep this file out of Git. Load the variables in the same terminal before starting the application; Spring Boot does not load `.env` automatically:
+Set a private `DB_PASSWORD` in `.env`. Leave `DB_USERNAME=streaming_history` for a new installation. The Compose database name is `streaming_history`. If port 5432 is already occupied, change `DB_PORT` and the port in `DB_URL` together. Keep `.env` out of Git. Use values compatible with both shell and Compose dotenv syntax, quoting the password when needed.
+
+Start the database, then load the same variables for Spring Boot (which does not automatically read `.env`):
 
 ```bash
+docker compose up -d --wait
 set -a
 source .env
 set +a
 ./gradlew bootRun
 ```
 
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080). On the first startup, Flyway should apply `V1__create_movie.sql` to an empty database. This migration creates local movie identity with a UUID, optional user-supplied title/year, technical timestamps, and a version. It does not insert movies or provide movie management through the interface yet. Use a dedicated database.
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080). PostgreSQL and the application listen only on loopback. Flyway applies the immutable V1 migration and the new V2 history migration. V2 adds tables and indexes without changing existing movie identities. Use a dedicated database.
+
+The named `postgres_data` volume preserves data across `docker compose down` and subsequent startup. It is not a backup. Changing initialization credentials does not change passwords in an existing volume; use the current database credentials. Existing native PostgreSQL data is not automatically moved into Docker. Do not delete an existing database or volume to switch runtimes.
+
+Stop the local database while keeping its data:
+
+```bash
+docker compose down
+```
 
 To package and run the application with the same environment variables loaded:
 
@@ -75,41 +76,50 @@ Run tests that do not require a real database or HTTP server:
 ./gradlew test
 ```
 
-For complete M1.0 validation, run as a regular, non-root user:
+For the full check with a disposable PostgreSQL database:
 
 ```bash
 ./scripts/test-local.sh
 ```
 
-The script creates a temporary PostgreSQL cluster with a random password, an available loopback port, and a dedicated database. It runs `clean check bootJar`, then stops and removes the cluster on exit. It does not use your personal `DB_URL`. The `check` task includes integration tests and fails when test database variables are missing; it does not silently skip those tests.
+The script uses `compose.test.yaml`, a unique Compose project, a random private password, a loopback port assigned by Docker, and temporary database storage. It runs `clean check bootJar`, then removes only that test project. It does not load your personal `.env` or attach the application data volume. Docker daemon access is required; a failure exits before Gradle runs. The `check` task requires integration test variables and never silently skips database tests.
 
-Alternatively, use an **exclusive test PostgreSQL database**, empty on the first run, and set `TEST_DB_URL`, `TEST_DB_USERNAME`, and `TEST_DB_PASSWORD` before running `./gradlew check`. Configure the password locally without adding it to shared commands or documents. Never point this workflow at your personal application database.
+Alternatively, use an **exclusive test PostgreSQL database**, empty on the first run, and set `TEST_DB_URL`, `TEST_DB_USERNAME`, and `TEST_DB_PASSWORD` before running `./gradlew check`. Never point this workflow at your personal application database.
 
-Standard reports, available after running Gradle tests:
+Gradle reports after a complete run:
 
 - `build/reports/tests/test/index.html`
 - `build/reports/tests/integrationTest/index.html`
 
-Tests cover Host/Origin validation, the MVC page, security headers, and CSRF. Integration tests cover real HTTP startup, migration/re-execution, and table integrity in PostgreSQL.
+### Current validation evidence — 18 December 2026
 
-### Validation evidence
-
-Latest validation: **18 December 2026**, using `./scripts/test-local.sh` (`clean check bootJar`). The build completed successfully. The generated Gradle XML reports were inspected: **33 tests passed, with no failures, errors, or skipped tests**.
+The author ran `./scripts/test-local.sh`: **BUILD SUCCESSFUL in 16s**, nine tasks executed. Fresh Gradle XML reports were inspected: **65 tests passed**, with zero failures, errors, or skipped tests.
 
 | Test suite | Passed |
 |---|---:|
 | Local Host/Origin filter | 23 |
-| MVC rendering, security headers, and CSRF | 6 |
-| PostgreSQL, Flyway, and real HTTP startup | 4 |
-| **Total** | **33** |
+| History domain validation | 17 |
+| History MVC pages/forms, security, and escaping | 4 |
+| Landing page, security headers, and CSRF | 6 |
+| Foundation: PostgreSQL, Flyway, and real HTTP startup | 4 |
+| History: persistence, filters, concurrency, versions, pagination, and migrations | 11 |
+| **Total** | **65** |
 
-Integration evidence confirms that Flyway applied `V1__create_movie.sql` to an empty PostgreSQL 18.3 database and that re-running migration required no changes. The tests also checked UUID identity, nullable year/defaults, negative-version rejection, and the application page served over real loopback HTTP.
+The run used a disposable PostgreSQL 18.3 container through Compose. Integration logs confirm V1/V2 applied to an empty database, a separate V1-to-V2 upgrade preserving existing movies, repeated migrations without changes, and real loopback HTTP startup. The test Compose container and network were removed after the build.
 
-The executable JAR was generated at `build/libs/streaming-history.jar`. Its manifest, application resources, and compiled classes were inspected. The Wrapper JAR checksum also matched the official Gradle checksum.
+The generated `build/libs/streaming-history.jar` was inspected: Java 25, Spring Boot 4.1.2, version `0.1.0-SNAPSHOT`, history classes, templates, and V2 migration are present. Both Compose files also passed configuration validation. The isolated JUnit/SQL checks from the restricted implementation environment are supplementary; the full Gradle run above validates M1.1.
 
-A second validation with `./scripts/test-local.sh -PreleaseVersion=0.1.0` also completed successfully: 33 tests passed, with no failures, errors, or skipped tests. The generated manifest contains `Implementation-Version: 0.1.0`, confirming the release-version property used by the CD workflow.
+Recreating the persistent application database container while retaining its volume has not been tested yet. The disposable test run does not prove that recovery scenario. No personal database was modified. Hosted CI results are available through [GitHub Actions](https://github.com/Mayezer/streaming_history/actions).
 
-The first restricted implementation environment could not create local sockets. Full validation was subsequently completed in the author's local terminal, and its generated reports and JAR were verified in the workspace. Local planning notes retain this history in `docs/STATUS.md` and `docs/ERRORS.md`.
+## Use the local history
+
+1. Open **Filmes locais** to search by title and optional year, or **Cadastrar filme** to create a local identity. Equal titles never automatically merge works; creating a movie does not record consumption.
+2. Open a movie and choose **Registrar visualização**. Enter its date, known temporal precision, optional platform, and completion status. Unknown completion stays unknown; date-only events keep all time fields empty.
+3. Register a distinct session with a new form. A second session on the same day requires explicit confirmation. Repeating the same submitted form returns the same event; a changed payload or replay after deletion returns a conflict.
+4. Use **Histórico** to filter by title, inclusive date range, platform name, and minimum/maximum viewing count. Sort by last date, title, or count. Counts and last dates refer to events matching these filters; the movie detail shows all-time totals. Lists use 25 items per page with stable UUID tie-breaking.
+5. Edit or explicitly confirm deletion of an individual viewing. Stale versions return HTTP 409; removing a viewing preserves the movie and other sessions. Date-only, local-time, and known-offset precision remain distinct. Known offsets are entered in minutes; the computer's timezone is never assumed.
+
+POST forms use CSRF protection, escaped user content, and redirect after success. Errors are shown in Portuguese with a reference identifier. Platforms are optional local labels, not verified streaming availability. Genre, director, rating filters, import provenance, and restoring/exporting data await their respective milestones. Existing ratings do not exist yet in this schema.
 
 ## CI and releases
 
@@ -145,13 +155,15 @@ Workflow YAML, action inputs/commit pins, job permissions/dependencies, environm
 
 | Path | Purpose |
 |---|---|
-| `src/main/java/com/mayezer/streaminghistory` | Application entry point, local configuration, and landing page |
+| `src/main/java/com/mayezer/streaminghistory` | Application entry point, local security, MVC pages, and history services/repositories |
 | `src/main/resources/db/migration` | Versioned Flyway migrations |
 | `src/main/resources/templates` | Thymeleaf pages |
 | `src/main/resources/static` | Local CSS |
 | `src/test` | Tests without a real database |
 | `src/integrationTest` | Tests with real PostgreSQL and an HTTP server |
-| `scripts/test-local.sh` | Complete verification with a disposable database |
+| `compose.yaml` | Local PostgreSQL with a persistent volume |
+| `compose.test.yaml` | Isolated disposable PostgreSQL for tests |
+| `scripts/test-local.sh` | Complete verification with a disposable Compose project |
 | `.github/workflows` | CI and tag-triggered delivery through GitHub Releases |
 | `docs/` | PRD, FSD, STATUS, ERRORS, and project instructions |
 
@@ -163,4 +175,4 @@ Local planning documents: `docs/PRD.md`, `docs/FSD.md`, `docs/STATUS.md`, `docs/
 
 Repository: [Mayezer/streaming_history](https://github.com/Mayezer/streaming_history).
 
-Each increment is published to GitHub after its tests are approved. M1.0 is the first validated increment. Tokens, `.env`, real viewing history, database dumps, datasets, and private models stay out of Git. The next planned milestone is M1.1: local movies, individual viewings, dates, counts, and history operations.
+Each increment is published to GitHub after its tests are approved. M1.1 passed all 65 tests in the author's terminal and is approved for publication under the agreed workflow. Tokens, `.env`, real viewing history, database dumps, datasets, and private models stay out of Git. The next milestone, M1.2, adds optional personal ratings and requires the author's instruction to begin.
