@@ -139,7 +139,7 @@ To validate a versioned build locally before tagging:
 ./scripts/test-local.sh -PreleaseVersion=0.1.0
 ```
 
-Workflow YAML, action inputs/commit pins, job permissions/dependencies, and Bash syntax were checked locally. Twelve isolated release scenarios passed, covering valid/invalid tags, `main` ancestry, checksum corruption, version mismatch, and release asset naming. The first hosted CI/release run remains pending the first repository push; no tag or GitHub release has been created yet.
+Workflow YAML, action inputs/commit pins, job permissions/dependencies, environment context availability, and Bash syntax were checked locally. Twelve isolated release scenarios passed, covering valid/invalid tags, `main` ancestry, checksum corruption, version mismatch, and release asset naming. The database service port is resolved in the test step, where the runtime `job` context is available. Check [GitHub Actions](https://github.com/Mayezer/streaming_history/actions) for hosted run results.
 
 ## Project structure
 

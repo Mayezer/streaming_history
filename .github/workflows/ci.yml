@@ -47,7 +47,6 @@ jobs:
           --health-retries 12
 
     env:
-      TEST_DB_URL: jdbc:postgresql://127.0.0.1:${{ job.services.postgres.ports[5432] }}/streaming_history_ci
       TEST_DB_USERNAME: streaming_history_ci
       TEST_DB_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
       RELEASE_VERSION: ${{ inputs.release-version }}
@@ -76,6 +75,8 @@ jobs:
             'gradle/wrapper/gradle-wrapper.jar' | sha256sum --check
 
       - name: Run all tests and build the executable JAR
+        env:
+          TEST_DB_URL: jdbc:postgresql://127.0.0.1:${{ job.services.postgres.ports[5432] }}/streaming_history_ci
         run: |
           args=(--no-daemon --console=plain clean check bootJar)
           if [[ -n "$RELEASE_VERSION" ]]; then
