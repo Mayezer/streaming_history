@@ -109,7 +109,13 @@ The run used a disposable PostgreSQL 18.3 container through Compose. Integration
 
 The generated `build/libs/streaming-history.jar` was inspected: Java 25, Spring Boot 4.1.2, version `0.1.0-SNAPSHOT`, history classes, templates, and V2 migration are present. Both Compose files also passed configuration validation. The isolated JUnit/SQL checks from the restricted implementation environment are supplementary; the full Gradle run above validates M1.1.
 
-Recreating the persistent application database container while retaining its volume has not been tested yet. The disposable test run does not prove that recovery scenario. No personal database was modified. Hosted CI results are available through [GitHub Actions](https://github.com/Mayezer/streaming_history/actions).
+A separate persistence check uses the actual `compose.yaml` under a unique project name, private generated credentials, and its own named volume:
+
+```bash
+./scripts/test-persistence.sh
+```
+
+It seeds one fictional movie and three viewings with different temporal precision, recreates the container with `--force-recreate`, then repeats with `down`/`up`. It requires new container IDs, the same named volume, and byte-identical snapshots of all fixture records, including null times, platform, and command identity. Cleanup removes only the isolated test project's resources. CI runs this check after the Gradle suite. It applies V1/V2 directly with `psql`; Flyway behavior is covered by the integration suite above. No personal database is accessed. Hosted CI results are available through [GitHub Actions](https://github.com/Mayezer/streaming_history/actions).
 
 ## Use the local history
 
