@@ -2,7 +2,7 @@
 
 A personal application for keeping movie viewing history and ratings in one place. Future milestones will recommend unwatched movies and show where to watch them in Brazil. Built by Mayezer Santana de Souza as a learning and Software Engineering portfolio project.
 
-**Current milestone: M1.3 — Wikidata catalog completed and validated.** Search the external catalog, inspect dated metadata, and explicitly associate a movie with a local identity. Viewing history and optional personal ratings remain independent. The application interface is in Brazilian Portuguese. Imports, recommendations, and streaming availability belong to later milestones.
+**Current milestone: M2.1 — Netflix CSV staging and report, approved for publication.** Upload a CSV, preserve every readable record, and review rejected fields in a saved, paginated report. Staging does not create movies, viewings, or ratings; reconciliation belongs to M2.2. The Wikidata catalog, local history, and personal ratings remain available. The application interface is in Brazilian Portuguese.
 
 ## Technology stack
 
@@ -49,7 +49,7 @@ set +a
 ./gradlew bootRun
 ```
 
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080). PostgreSQL and the application listen only on loopback. Flyway applies V1 (movie identities), V2 (viewing history), V3 (personal ratings), and V4 (Wikidata metadata, external identities, and a display view). V1–V3 remain unchanged. V4 preserves all existing movies, viewings, and ratings; it does not fetch external data during startup. Use a dedicated database.
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080). PostgreSQL and the application listen only on loopback. Flyway applies V1 (movie identities), V2 (viewing history), V3 (personal ratings), V4 (Wikidata metadata, external identities, and a display view), and V5 (Netflix profile scopes, batches, and staged items). V1–V4 remain unchanged. V5 preserves existing movies, viewings, ratings, and catalog data; it does not fetch external data during startup. Use a dedicated database.
 
 The named `postgres_data` volume preserves data across `docker compose down` and subsequent startup. It is not a backup. Changing initialization credentials does not change passwords in an existing volume; use the current database credentials. Existing native PostgreSQL data is not automatically moved into Docker. Do not delete an existing database or volume to switch runtimes.
 
@@ -91,6 +91,12 @@ Gradle reports after a complete run:
 - `build/reports/tests/test/index.html`
 - `build/reports/tests/integrationTest/index.html`
 
+### M2.1 validation — 18 December 2026
+
+`./scripts/test-local.sh` completed with **BUILD SUCCESSFUL**: **209 tests passed** (164 unit/MVC and 45 PostgreSQL integration tests), with zero failures, errors, or skipped tests. The run built the JAR and removed its disposable database/container/network. Tests cover mixed CSV records, byte/record/title limits, UTF-8 and strict quoting, date precision, escaped output, CSRF, real HTTP multipart upload and localized HTTP 413, atomic rollback across JDBC chunks, concurrent reuploads, pagination, and V4→V5 upgrades preserving existing personal data.
+
+`./scripts/test-persistence.sh` also passed: container recreation and `down`/`up` preserved the same named volume and byte-identical snapshots, including profile scope, batch, waiting/rejected items, original values, date precision, unknown completion, history, ratings, and catalog identity. Only disposable test resources were removed. No personal database or original viewing-history CSV was used. The author approved these tests and authorized publication.
+
 ### M1.3 validation — 18 December 2026
 
 The author reported **BUILD SUCCESSFUL** after the final `./gradlew test catalogSmokeTest`. Fresh XML reports from 21:46 (America/Sao_Paulo) confirm **119 unit/MVC tests and one real Wikidata smoke test passed**, with zero failures, errors, or skipped tests. The smoke test retrieves Metropolis (Q151599), verifies its 1927 publication year and direction, and executes a public title search using the current Java client.
@@ -107,7 +113,7 @@ To reproduce verification:
 ./gradlew catalogSmokeTest
 ```
 
-`catalogSmokeTest` uses public metadata without credentials or personal history. It is separate from routine `test`/`check` and CI, keeping those checks independent of Wikidata availability. Its report is `build/reports/tests/catalogSmokeTest/index.html`. Hosted CI reruns the current 155 unit/integration cases and the persistence scenarios after publication. The agent environment's Gradle/Docker/DNS restrictions do not invalidate the author's verified execution.
+`catalogSmokeTest` uses public metadata without credentials or personal history. It is separate from routine `test`/`check` and CI, keeping those checks independent of Wikidata availability. Its report is `build/reports/tests/catalogSmokeTest/index.html`. That M1.3 CI ran 155 unit/integration cases and the persistence scenarios. Current M2.1 verification is recorded separately above.
 
 ### M1.2 validation — 18 December 2026
 
@@ -153,7 +159,30 @@ A separate persistence check uses the actual `compose.yaml` under a unique proje
 ./scripts/test-persistence.sh
 ```
 
-It seeds one fictional movie, a personal zero rating, three viewings with different temporal precision, and fictional catalog metadata/external identity, recreates the container with `--force-recreate`, then repeats with `down`/`up`. It requires new container IDs, the same named volume, and byte-identical snapshots of all fixture records, including the rating, versions, null times, platform, and command identity. Cleanup removes only the isolated test project's resources. CI runs this check after the Gradle suite. It applies V1/V2/V3/V4 directly with `psql`; Flyway behavior is covered by the integration suite. The M1.3 fixture adds catalog metadata and an external identity; both container-recreation scenarios passed in the author's terminal. The earlier M1.2 zero-rating scenario passed in hosted CI. No personal database is accessed. Hosted CI results are available through [GitHub Actions](https://github.com/Mayezer/streaming_history/actions).
+It seeds one fictional movie, a personal zero rating, three viewings with different temporal precision, fictional catalog metadata/external identity, and a Netflix batch with one waiting and one rejected item, recreates the container with `--force-recreate`, then repeats with `down`/`up`. It requires new container IDs, the same named volume, and byte-identical snapshots of all fixture records, including the rating, versions, null times, platform, and command identity. Cleanup removes only the isolated test project's resources. CI runs this check after the Gradle suite. It applies V1–V5 directly with `psql`; Flyway behavior is covered by the integration suite. The M1.3 fixture adds catalog metadata and an external identity; both container-recreation scenarios passed in the author's terminal. The earlier M1.2 zero-rating scenario passed in hosted CI. No personal database is accessed. Hosted CI results are available through [GitHub Actions](https://github.com/Mayezer/streaming_history/actions).
+
+## Netflix CSV source contract — M2.0
+
+The author supplied a viewing-history CSV and confirmed its two-digit years mean **2000–2099**. The inspected layout uses UTF-8 without a BOM, LF record endings, a comma delimiter, and the exact ordered header `Title,Date`. Quoted titles can contain commas; CSV quotes must be parsed correctly. Dates use **month/day/two-digit-year**, with one or two digits for month and day: `1/2/26` means **2 January 2026**. Convert the year explicitly as `2000 + YY`; do not use a library's moving or fixed century cutoff. This is the contract selected for this export, not a guarantee for every Netflix account or locale.
+
+The parser enforces the agreed initial limits: **10 MiB per file**, **50,000 data records**, and **500 characters per source title**. The header is excluded from the record count. A title containing only whitespace, a missing date, or an invalid calendar date remains a visible rejected item. The original title is preserved before trimming it for future matching. A wrong header, malformed CSV, invalid UTF-8, unexpected column count, or exceeded file/record limit fails the whole upload before any batch is published. A header-only or empty file is rejected. LF and CRLF records, quoted line breaks, and a final record without a newline are covered by tests; BOM, bare CR record separators, and NUL characters are rejected. Filenames and Content-Type do not determine validity.
+
+The file has no event ID, account/profile identifier, time, UTC offset, media type, or completion evidence. The upload explicitly selects an immutable local profile scope. Staged records retain date-only precision and unknown completion; the Netflix platform label follows the selected source. A title never proves a film's identity or distinguishes it from an episode. Textual matches and possible overlaps require review; repeated title/date pairs must not be silently merged or counted as separate sessions. Those decisions and the durable ledger belong to M2.2.
+
+The [fictional contract fixture](src/test/resources/imports/netflix-viewing-history.csv) covers commas, escaped quotes, accents, surrounding whitespace, date ambiguity, the explicit century rule, an episodic title, a repeated title/date pair, and invalid or missing fields. It deliberately includes invalid records and cases absent from the supplied export. M2.0 used Python standard-library CSV/calendar checks for source inspection. M2.1 Java parser and PostgreSQL tests use this same fictional fixture: ten items, seven waiting for reconciliation and three rejected. The original export and its private inspection statistics remain local and excluded from Git. No viewing, rating, or database record was created by the inspection.
+
+Netflix documents CSV downloads under **Account → Profiles → select a profile → Viewing activity → Download all** in its [official viewing-history help](https://help.netflix.com/pt/node/101917). That article does not specify the CSV schema or date convention; the contract above comes from the supplied file and the author's explicit century decision, inspected on 18 December 2026.
+
+## Prepare a Netflix CSV — M2.1
+
+1. Open **Importações**, select **Netflix CSV**, and choose an existing local profile code or enter a new code and confirm its creation. Codes use 1–100 ASCII letters, digits, hyphens, or underscores, starting with a letter or digit. Use the same immutable code for the same Netflix profile; do not use an email address.
+2. Select the CSV and click **Preparar lote**. The application validates the complete file before saving the batch and all items in one transaction. Invalid field values remain rejected items; malformed CSV or exceeded limits leave no partial batch.
+3. Review the saved report. It preserves original title/date text, record number, interpreted date, item state, and rejection reasons. Reports and batch lists use pages of 25. CSV record numbers include the header; quoted titles can span physical lines.
+4. Repeating the same bytes for the same source/profile returns the existing complete batch, including simultaneous submissions. Changed files and other profiles remain separate batches. This file-level identity does not prove that records represent distinct viewing sessions.
+
+The summary is derived from stored items: **total = waiting + rejected**, with zero added, linked, confirmed duplicates, ignored, or pending decisions in this stage. Valid-looking films, episodes, and repeated records all await reconciliation. No catalog request receives the CSV, and no original filename or full upload is retained; only the original field text needed for review and the file hash are stored. Servlet upload temporaries are removed by the request lifecycle. The request limit is 11 MiB, including multipart overhead, with a 10 MiB limit per file.
+
+The multipart form uses Spring Security's [documented CSRF token in the form action](https://docs.spring.io/spring-security/reference/servlet/exploits/csrf.html#csrf-multipart), so server-rendered uploads work without JavaScript or disabling CSRF. Keep the application on loopback as configured. Matching, correcting rejected items, a provenance ledger, overlap decisions, processing/resume actions, and creating viewing events belong to M2.2.
 
 ## Use the local history
 
@@ -222,6 +251,7 @@ Workflow YAML, action inputs/commit pins, job permissions/dependencies, environm
 | `src/main/resources/templates` | Thymeleaf pages |
 | `src/main/resources/static` | Local CSS |
 | `src/test` | Tests without a real database |
+| `src/test/resources/imports` | Fictional Netflix CSV fixture shared by parser and integration tests; contains intentional invalid items |
 | `src/integrationTest` | Tests with real PostgreSQL and an HTTP server |
 | `compose.yaml` | Local PostgreSQL with a persistent volume |
 | `compose.test.yaml` | Isolated disposable PostgreSQL for tests |
@@ -238,4 +268,4 @@ Local planning documents: `docs/PRD.md`, `docs/FSD.md`, `docs/STATUS.md`, `docs/
 
 Repository: [Mayezer/streaming_history](https://github.com/Mayezer/streaming_history).
 
-Each increment is published to GitHub after its tests are approved. M1.1 passed all 65 tests in the author's terminal and is approved for publication under the agreed workflow. Tokens, `.env`, real viewing history, database dumps, datasets, and private models stay out of Git. M1.2 passed all 112 tests in the author's terminal and is approved for publication under the agreed workflow. M1.3 uses Wikidata as the catalog source and passed local unit, integration, persistence, and real-source verification. The author approved publication through the agreed test workflow. Further milestones require their own instruction.
+Each increment is published to GitHub after its tests are approved. M1.1 passed all 65 tests in the author's terminal and is approved for publication under the agreed workflow. Tokens, `.env`, real viewing history, database dumps, datasets, and private models stay out of Git. M1.2 passed all 112 tests in the author's terminal and is approved for publication under the agreed workflow. M1.3 uses Wikidata as the catalog source and passed local unit, integration, persistence, and real-source verification. The author approved publication through the agreed test workflow. M2.0 source-contract documentation and its fictional fixture are preserved. M2.1 is implemented and its tests are approved for publication. M2.2 requires its own instruction.

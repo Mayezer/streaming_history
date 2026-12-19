@@ -13,10 +13,12 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 
 import jakarta.servlet.http.HttpServletResponse;
 
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import com.mayezer.streaminghistory.ratings.RatingController;
 import com.mayezer.streaminghistory.catalog.CatalogController;
+import com.mayezer.streaminghistory.imports.ImportController;
 
-@ControllerAdvice(assignableTypes = {HistoryController.class, RatingController.class, CatalogController.class})
+@ControllerAdvice(assignableTypes = {HistoryController.class, RatingController.class, CatalogController.class, ImportController.class})
 public class HistoryErrorHandler {
     private static final Logger LOG = LoggerFactory.getLogger(HistoryErrorHandler.class);
 
@@ -25,7 +27,8 @@ public class HistoryErrorHandler {
         return error(problem.status(), problem.getMessage(), model, response);
     }
 
-    @ExceptionHandler({MethodArgumentTypeMismatchException.class, MissingServletRequestParameterException.class})
+    @ExceptionHandler({MethodArgumentTypeMismatchException.class, MissingServletRequestParameterException.class,
+            MissingServletRequestPartException.class})
     String malformed(Exception exception, Model model, HttpServletResponse response) {
         return error(400, "Entrada inválida. Confira os campos e tente novamente.", model, response);
     }

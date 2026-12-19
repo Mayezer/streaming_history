@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Relatório de importação')}"></head>
+<body><main>
+<nav th:replace="~{fragments :: nav}"></nav>
+<h1>Relatório de importação</h1>
+<p>Lote <span th:text="${report.batch.id}"></span> — Netflix, perfil <strong th:text="${report.batch.sourceScope}"></strong>.</p>
+<p>Recebido: registros salvos para revisão. A conciliação ainda não está disponível; nenhum filme, nota ou visualização foi criado por este lote.</p>
+<p>Precisão: somente data. Horário, fuso e identidade da obra desconhecidos; conclusão desconhecida. Títulos repetidos e conteúdos episódicos permanecem separados para revisão.</p>
+<h2>Resumo</h2>
+<p>Total: <strong th:text="${report.batch.total}"></strong> = aguardando conciliação: <strong th:text="${report.batch.waiting}"></strong> + rejeitados: <strong th:text="${report.batch.rejected}"></strong>.</p>
+<p>Adicionados: 0; associados: 0; duplicados confirmados: 0; ignorados: 0; pendentes de decisão: 0.</p>
+<p class="detail">Os rejeitados também foram preservados. Motivos aparecem abaixo; correções e decisões serão disponibilizadas na etapa de conciliação.</p>
+<p>Formato: <span th:text="${report.batch.formatVersion}"></span>; parser: <span th:text="${report.batch.parserVersion}"></span>.</p>
+<h2>Registros do CSV</h2>
+<p>O número identifica o registro CSV, incluindo o cabeçalho como registro 1. Um título entre aspas pode ocupar várias linhas físicas.</p>
+<div class="table-wrap"><table>
+    <thead><tr><th>Registro CSV</th><th>Título original</th><th>Data original</th><th>Data interpretada</th><th>Situação</th><th>Motivo</th></tr></thead>
+    <tbody><tr th:each="item : ${report.items}">
+        <td th:text="${item.rowNumber}"></td><td class="source-value" th:text="${item.originalTitle}"></td>
+        <td class="source-value" th:text="${item.originalDateText}"></td>
+        <td th:text="${item.observedDate == null ? 'Não interpretada' : #temporals.format(item.observedDate, 'dd/MM/yyyy')}"></td>
+        <td th:text="${item.state.label}"></td><td th:text="${item.reason ?: 'Identidade e tipo de conteúdo ainda não confirmados.'}"></td>
+    </tr></tbody>
+</table></div>
+<nav aria-label="Paginação dos registros">
+    <a th:if="${report.number > 0}" th:href="@{/imports/{id}(id=${report.batch.id},page=${report.number - 1})}">Anterior</a>
+    <span th:text="'Página ' + ${report.number + 1}"></span>
+    <a th:if="${report.hasNext()}" th:href="@{/imports/{id}(id=${report.batch.id},page=${report.number + 1})}">Próxima</a>
+</nav>
+</main></body></html>

@@ -20,3 +20,4 @@ button, .button { background: #95d9c3; color: #111822; cursor: pointer; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: .7rem; border-bottom: 1px solid #344255; }
 small.detail { display: block; overflow-wrap: anywhere; }
+.source-value { white-space: pre-wrap; overflow-wrap: anywhere; }

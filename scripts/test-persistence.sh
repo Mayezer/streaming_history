@@ -46,6 +46,7 @@ check_volume "$first_container"
 "${psql[@]}" < src/main/resources/db/migration/V2__create_viewing_history.sql
 "${psql[@]}" < src/main/resources/db/migration/V3__create_personal_rating.sql
 "${psql[@]}" < src/main/resources/db/migration/V4__create_catalog.sql
+"${psql[@]}" < src/main/resources/db/migration/V5__create_import_staging.sql
 "${psql[@]}" <<'SQL'
 BEGIN;
 INSERT INTO movie (id, user_title, user_year) VALUES
@@ -69,6 +70,15 @@ INSERT INTO catalog_metadata(provider, external_id, document, fetched_at, expire
     ('WIKIDATA', 'Q900001', '{"id":"Q900001","title":"Metadado fictício","year":2026,"revision":1}', '2026-12-18 00:00:00+00', '2026-12-19 00:00:00+00');
 INSERT INTO movie_external_identity(movie_id, provider, media_type, external_id) VALUES
     ('00000000-0000-0000-0000-000000000101', 'WIKIDATA', 'MOVIE', 'Q900001');
+INSERT INTO import_scope(source, code) VALUES ('NETFLIX', 'perfil-ficticio');
+INSERT INTO import_batch(id, source, source_scope, format_version, parser_version, file_sha256) VALUES
+    ('00000000-0000-0000-0000-000000000107', 'NETFLIX', 'perfil-ficticio', 'netflix-viewing-history/v1', 'netflix-csv/1', repeat('a', 64));
+INSERT INTO import_item(id, batch_id, row_number, original_title, search_title, original_date_text, observed_date, state) VALUES
+    ('00000000-0000-0000-0000-000000000108', '00000000-0000-0000-0000-000000000107', 2,
+     '  Filme fictício  ', 'Filme fictício', '1/2/26', '2026-01-02', 'WAITING');
+INSERT INTO import_item(id, batch_id, row_number, original_title, search_title, original_date_text, state, reason) VALUES
+    ('00000000-0000-0000-0000-000000000109', '00000000-0000-0000-0000-000000000107', 3,
+     ' ', '', '2/29/25', 'REJECTED', 'Título vazio. Data inválida.');
 COMMIT;
 SQL
 
@@ -81,6 +91,9 @@ SELECT 'viewing|' || to_jsonb(v)::text FROM viewing_event v ORDER BY id;
 SELECT 'rating|' || to_jsonb(r)::text FROM personal_rating r ORDER BY movie_id;
 SELECT 'catalog|' || to_jsonb(c)::text FROM catalog_metadata c ORDER BY provider, external_id;
 SELECT 'external|' || to_jsonb(e)::text FROM movie_external_identity e ORDER BY movie_id, provider;
+SELECT 'scope|' || to_jsonb(s)::text FROM import_scope s ORDER BY source, code;
+SELECT 'batch|' || to_jsonb(b)::text FROM import_batch b ORDER BY id;
+SELECT 'item|' || to_jsonb(i)::text FROM import_item i ORDER BY batch_id, row_number;
 SELECT 'total|' || count(*) || '|last|' || max(observed_date) FROM viewing_event;
 SQL
 }
@@ -89,7 +102,7 @@ python3 - "$test_dir/before" <<'PY'
 import json, sys
 from pathlib import Path
 lines = Path(sys.argv[1]).read_text().splitlines()
-assert len(lines) == 10 and lines[-1] == 'total|3|last|2026-12-10', 'Fixture inicial incorreta'
+assert len(lines) == 14 and lines[-1] == 'total|3|last|2026-12-10', 'Fixture inicial incorreta'
 events = [json.loads(line.split('|', 1)[1]) for line in lines if line.startswith('viewing|')]
 assert {event['time_precision'] for event in events} == {'DATE', 'LOCAL_TIME', 'INSTANT'}
 date = next(event for event in events if event['time_precision'] == 'DATE')
@@ -100,6 +113,12 @@ metadata = json.loads(next(line.split('|', 1)[1] for line in lines if line.start
 identity = json.loads(next(line.split('|', 1)[1] for line in lines if line.startswith('external|')))
 assert metadata['external_id'] == identity['external_id'] == 'Q900001'
 assert metadata['document']['title'] == 'Metadado fictício'
+batch = json.loads(next(line.split('|', 1)[1] for line in lines if line.startswith('batch|')))
+items = [json.loads(line.split('|', 1)[1]) for line in lines if line.startswith('item|')]
+assert batch['source_scope'] == 'perfil-ficticio' and batch['state'] == 'RECEIVED'
+assert {item['state'] for item in items} == {'WAITING', 'REJECTED'}
+assert items[0]['original_title'] == '  Filme fictício  ' and items[0]['observed_date'] == '2026-01-02'
+assert all(item['time_precision'] == 'DATE' and item['completion'] == 'UNKNOWN' for item in items)
 PY
 
 "${compose[@]}" up -d --force-recreate --wait --wait-timeout 60
@@ -119,4 +138,4 @@ check_volume "$third_container"
 snapshot > "$test_dir/after-down-up"
 cmp "$test_dir/before" "$test_dir/after-down-up"
 printf 'PASS: down/up preservou o volume e todos os registros.\n'
-printf 'PASS: 1 filme, 3 visualizações, nota zero, versões, datas, precisão temporal, plataforma, comando, metadados e identidade externa preservados.\n'
+printf 'PASS: 1 filme, 3 visualizações, nota zero, versões, datas, precisão temporal, plataforma, comando, metadados, identidade externa e staging Netflix preservados.\n'

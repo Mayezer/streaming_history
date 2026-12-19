@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Arquivo muito grande')}"></head>
+<body><main>
+<nav th:replace="~{fragments :: nav}"></nav>
+<h1>Arquivo muito grande</h1>
+<p role="alert">O envio excede o limite. Use um CSV de até 10 MiB, sem anexos adicionais. Nenhum novo lote foi salvo.</p>
+<a th:href="@{/imports}">Voltar às importações</a>
+</main></body></html>
