@@ -86,3 +86,17 @@ tasks.named('wrapper') {
     distributionType = Wrapper.DistributionType.BIN
     distributionSha256Sum = '21bd5da2de49b642904077f38c0efdc7778e92b3ed0889392dca61b97e389607'
 }
+
+// A verificação da fonte real é explícita para não tornar a CI dependente da rede externa.
+tasks.named('test') {
+    useJUnitPlatform { excludeTags 'liveCatalog' }
+}
+
+tasks.register('catalogSmokeTest', Test) {
+    description = 'Consulta pública mínima ao Wikidata, sem credenciais nem dados pessoais.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'liveCatalog' }
+    outputs.upToDateWhen { false }
+}

@@ -42,7 +42,7 @@ public class HistoryRepository {
     }
 
     public Optional<Movie> movie(UUID id, boolean lock) {
-        return jdbc.query("SELECT * FROM movie WHERE id = ?" + (lock ? " FOR UPDATE" : ""), MOVIE, id)
+        return jdbc.query("SELECT * FROM " + (lock ? "movie" : "movie_catalog_display") + " WHERE id = ?" + (lock ? " FOR UPDATE" : ""), MOVIE, id)
                 .stream().findFirst();
     }
 
@@ -52,7 +52,7 @@ public class HistoryRepository {
     }
 
     public Page<Movie> search(String title, Integer year, int page) {
-        String where = " FROM movie WHERE position(lower(?) IN lower(coalesce(user_title, ''))) > 0"
+        String where = " FROM movie_catalog_display WHERE position(lower(?) IN lower(coalesce(user_title, ''))) > 0"
                 + (year == null ? "" : " AND user_year = ?");
         Object[] args = year == null ? new Object[]{title} : new Object[]{title, year};
         long total = jdbc.queryForObject("SELECT count(*)" + where, Long.class, args);
@@ -64,7 +64,7 @@ public class HistoryRepository {
 
     public Page<Summary> history(Filter filter, Integer minRating, Integer maxRating) {
         String base = """
-                FROM movie m JOIN viewing_event v ON v.movie_id = m.id
+                FROM movie_catalog_display m JOIN viewing_event v ON v.movie_id = m.id
                 LEFT JOIN platform p ON p.id = v.platform_id
                 LEFT JOIN personal_rating r ON r.movie_id = m.id
                 WHERE position(lower(?) IN lower(coalesce(m.user_title, ''))) > 0
@@ -74,7 +74,7 @@ public class HistoryRepository {
                 AND (CAST(? AS integer) IS NULL OR r.score_tenths >= ?)
                 AND (CAST(? AS integer) IS NULL OR r.score_tenths <= ?)
                 AND (NOT ? OR r.movie_id IS NULL)
-                GROUP BY m.id, r.score_tenths
+                GROUP BY m.id, m.user_title, m.user_year, r.score_tenths
                 HAVING (CAST(? AS bigint) IS NULL OR count(*) >= ?)
                 AND (CAST(? AS bigint) IS NULL OR count(*) <= ?)
                 """;
@@ -101,8 +101,8 @@ public class HistoryRepository {
     public Summary summary(UUID movieId) {
         return jdbc.queryForObject("""
                 SELECT m.id, m.user_title, m.user_year, count(v.id) AS total, max(v.observed_date) AS last_date, r.score_tenths
-                FROM movie m LEFT JOIN viewing_event v ON v.movie_id = m.id
-                LEFT JOIN personal_rating r ON r.movie_id = m.id WHERE m.id = ? GROUP BY m.id, r.score_tenths
+                FROM movie_catalog_display m LEFT JOIN viewing_event v ON v.movie_id = m.id
+                LEFT JOIN personal_rating r ON r.movie_id = m.id WHERE m.id = ? GROUP BY m.id, m.user_title, m.user_year, r.score_tenths
                 """, SUMMARY, movieId);
     }
 

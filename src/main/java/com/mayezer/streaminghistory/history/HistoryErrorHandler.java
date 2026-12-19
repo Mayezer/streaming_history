@@ -14,8 +14,9 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import jakarta.servlet.http.HttpServletResponse;
 
 import com.mayezer.streaminghistory.ratings.RatingController;
+import com.mayezer.streaminghistory.catalog.CatalogController;
 
-@ControllerAdvice(assignableTypes = {HistoryController.class, RatingController.class})
+@ControllerAdvice(assignableTypes = {HistoryController.class, RatingController.class, CatalogController.class})
 public class HistoryErrorHandler {
     private static final Logger LOG = LoggerFactory.getLogger(HistoryErrorHandler.class);
 

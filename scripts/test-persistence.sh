@@ -45,6 +45,7 @@ check_volume "$first_container"
 "${psql[@]}" < src/main/resources/db/migration/V1__create_movie.sql
 "${psql[@]}" < src/main/resources/db/migration/V2__create_viewing_history.sql
 "${psql[@]}" < src/main/resources/db/migration/V3__create_personal_rating.sql
+"${psql[@]}" < src/main/resources/db/migration/V4__create_catalog.sql
 "${psql[@]}" <<'SQL'
 BEGIN;
 INSERT INTO movie (id, user_title, user_year) VALUES
@@ -64,6 +65,10 @@ INSERT INTO viewing_event (id, movie_id, observed_date, local_time, time_precisi
 INSERT INTO viewing_event (id, movie_id, observed_date, local_time, utc_offset_minutes, occurred_at, time_precision, completion, origin) VALUES
     ('00000000-0000-0000-0000-000000000106', '00000000-0000-0000-0000-000000000101', '2026-12-10', '23:30:00', -180,
      '2026-12-11 02:30:00+00', 'INSTANT', 'COMPLETED', 'MANUAL');
+INSERT INTO catalog_metadata(provider, external_id, document, fetched_at, expires_at) VALUES
+    ('WIKIDATA', 'Q900001', '{"id":"Q900001","title":"Metadado fictício","year":2026,"revision":1}', '2026-12-18 00:00:00+00', '2026-12-19 00:00:00+00');
+INSERT INTO movie_external_identity(movie_id, provider, media_type, external_id) VALUES
+    ('00000000-0000-0000-0000-000000000101', 'WIKIDATA', 'MOVIE', 'Q900001');
 COMMIT;
 SQL
 
@@ -74,6 +79,8 @@ SELECT 'platform|' || to_jsonb(p)::text FROM platform p ORDER BY id;
 SELECT 'command|' || to_jsonb(c)::text FROM viewing_command c ORDER BY command_id;
 SELECT 'viewing|' || to_jsonb(v)::text FROM viewing_event v ORDER BY id;
 SELECT 'rating|' || to_jsonb(r)::text FROM personal_rating r ORDER BY movie_id;
+SELECT 'catalog|' || to_jsonb(c)::text FROM catalog_metadata c ORDER BY provider, external_id;
+SELECT 'external|' || to_jsonb(e)::text FROM movie_external_identity e ORDER BY movie_id, provider;
 SELECT 'total|' || count(*) || '|last|' || max(observed_date) FROM viewing_event;
 SQL
 }
@@ -82,13 +89,17 @@ python3 - "$test_dir/before" <<'PY'
 import json, sys
 from pathlib import Path
 lines = Path(sys.argv[1]).read_text().splitlines()
-assert len(lines) == 8 and lines[-1] == 'total|3|last|2026-12-10', 'Fixture inicial incorreta'
+assert len(lines) == 10 and lines[-1] == 'total|3|last|2026-12-10', 'Fixture inicial incorreta'
 events = [json.loads(line.split('|', 1)[1]) for line in lines if line.startswith('viewing|')]
 assert {event['time_precision'] for event in events} == {'DATE', 'LOCAL_TIME', 'INSTANT'}
 date = next(event for event in events if event['time_precision'] == 'DATE')
 assert all(date[key] is None for key in ['local_time', 'utc_offset_minutes', 'occurred_at', 'zone_id'])
 rating = json.loads(next(line.split('|', 1)[1] for line in lines if line.startswith('rating|')))
 assert rating['score_tenths'] == 0 and rating['version'] == 1
+metadata = json.loads(next(line.split('|', 1)[1] for line in lines if line.startswith('catalog|')))
+identity = json.loads(next(line.split('|', 1)[1] for line in lines if line.startswith('external|')))
+assert metadata['external_id'] == identity['external_id'] == 'Q900001'
+assert metadata['document']['title'] == 'Metadado fictício'
 PY
 
 "${compose[@]}" up -d --force-recreate --wait --wait-timeout 60
@@ -108,4 +119,4 @@ check_volume "$third_container"
 snapshot > "$test_dir/after-down-up"
 cmp "$test_dir/before" "$test_dir/after-down-up"
 printf 'PASS: down/up preservou o volume e todos os registros.\n'
-printf 'PASS: 1 filme, 3 visualizações, nota zero, versões, datas, precisão temporal, plataforma e comando preservados.\n'
+printf 'PASS: 1 filme, 3 visualizações, nota zero, versões, datas, precisão temporal, plataforma, comando, metadados e identidade externa preservados.\n'

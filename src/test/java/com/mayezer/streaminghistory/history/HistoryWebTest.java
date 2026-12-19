@@ -125,6 +125,12 @@ class HistoryWebTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class Configuration {
+        @Bean com.mayezer.streaminghistory.catalog.CatalogService catalogService() {
+            var repository = new com.mayezer.streaminghistory.catalog.CatalogRepository(null) {
+                @Override public Optional<String> externalId(UUID id) { return Optional.empty(); }
+            };
+            return new com.mayezer.streaminghistory.catalog.CatalogService(null, repository, false);
+        }
         @Bean HistoryService historyService() { return new PageService(); }
         @Bean RatingService ratingService() {
             return new RatingService(new RatingRepository(null) {

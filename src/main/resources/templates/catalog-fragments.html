@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org"><body>
+<section th:fragment="metadata(snapshot)">
+    <p th:text="'Título na fonte: ' + ${snapshot.film.title}"></p>
+    <p th:text="'Título declarado na fonte: ' + ${snapshot.film.sourceTitle ?: 'desconhecido'}"></p>
+    <p th:text="'Ano de publicação na fonte: ' + ${snapshot.film.year ?: 'desconhecido'}"></p>
+    <p th:text="'Duração em minutos: ' + ${snapshot.film.runtimeMinutes ?: 'desconhecida'}"></p>
+    <p th:text="'Descrição breve da fonte: ' + ${snapshot.film.description ?: 'desconhecida'}"></p>
+    <p>Gêneros: <span th:if="${snapshot.film.genres.isEmpty()}">desconhecidos</span><span th:each="genre : ${snapshot.film.genres}" th:text="${genre.label} + ' '"></span></p>
+    <p>Direção: <span th:if="${snapshot.film.directors.isEmpty()}">desconhecida</span><span th:each="director : ${snapshot.film.directors}" th:text="${director.label} + ' '"></span></p>
+    <p>Sinopse, palavras-chave e classificação indicativa BR: não fornecidas por esta integração.</p>
+    <p>Fonte: <a th:href="${'https://www.wikidata.org/wiki/' + snapshot.film.id}" th:text="'Wikidata · ' + ${snapshot.film.id}"></a> · Dados estruturados CC0.</p>
+    <p th:text="'Revisão da fonte: ' + ${snapshot.film.revision} + ' · Consultado em: ' + ${snapshot.fetchedAt}"></p>
+    <p th:if="${snapshot.stale()}" role="status">Cache desatualizado. Os dados anteriores foram preservados e podem ter mudado.</p>
+</section>
+</body></html>

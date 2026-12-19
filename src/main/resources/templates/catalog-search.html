@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Catálogo Wikidata')}"></head>
+<body><main><nav th:replace="~{fragments :: nav}"></nav>
+<h1>Catálogo Wikidata</h1>
+<p>Busca em dados estruturados CC0. Nenhuma pesquisa registra visualização ou nota.</p>
+<p>Esta busca cobre itens classificados diretamente como filme. A cobertura e as traduções são parciais. O filtro de ano considera somente os resultados da página.</p>
+<p th:if="${targetMovie != null}">Associar à obra local: <strong th:text="${targetMovie.title ?: 'Título desconhecido'}"></strong>. Confira a identidade antes de confirmar.</p>
+<form method="get" th:action="@{/catalog/search}">
+    <input th:if="${targetMovie != null}" type="hidden" name="movieId" th:value="${targetMovie.id}">
+    <label>Título <input name="title" th:value="${title}" maxlength="300" required></label>
+    <label>Ano (opcional) <input type="number" name="year" min="1" max="9999" th:value="${year}"></label>
+    <button type="submit">Buscar no Wikidata</button>
+</form>
+<section th:if="${results != null}">
+    <p th:if="${results.warning != null}" role="alert" th:text="${results.warning}"></p>
+    <p th:if="${results.items.isEmpty()}">Nenhum filme nesta página com estes filtros. Você pode continuar nas próximas páginas ou cadastrar uma obra local.</p>
+    <ul><li th:each="entry : ${results.items}">
+        <a th:href="@{/catalog/{id}(id=${entry.film.id},movieId=${targetMovie?.id})}" th:text="${entry.film.title}"></a>
+        <span th:text="${entry.film.year ?: 'Ano desconhecido'}"></span>
+        <p th:text="${entry.film.description ?: 'Descrição desconhecida'}"></p>
+        <small th:text="'Wikidata: ' + ${entry.film.id} + ' · Consulta: ' + ${entry.fetchedAt}"></small>
+    </li></ul>
+    <nav aria-label="Paginação do catálogo">
+        <a th:if="${results.page > 0}" th:href="@{/catalog/search(title=${title},year=${year},page=${results.page - 1},movieId=${targetMovie?.id})}">Anterior</a>
+        <span th:text="'Página ' + ${results.page + 1}"></span>
+        <a th:if="${results.hasNext}" th:href="@{/catalog/search(title=${title},year=${year},page=${results.page + 1},movieId=${targetMovie?.id})}">Próxima</a>
+    </nav>
+</section>
+<p><a th:href="@{/movies/new}">Cadastrar uma obra local</a></p>
+<p>Fonte: <a href="https://www.wikidata.org">Wikidata</a> · <a href="https://www.wikidata.org/wiki/Wikidata:Licensing">Licença dos dados estruturados: CC0</a>.</p>
+</main></body></html>

@@ -2,7 +2,7 @@
 
 A personal application for keeping movie viewing history and ratings in one place. Future milestones will recommend unwatched movies and show where to watch them in Brazil. Built by Mayezer Santana de Souza as a learning and Software Engineering portfolio project.
 
-**Current milestone: M1.2 — personal ratings completed and validated.** Register local movies and individual viewings, manage an optional current personal rating, and search/filter history. The application interface is in Brazilian Portuguese. Imports, external catalog integration, and recommendations belong to later milestones.
+**Current milestone: M1.3 — Wikidata catalog completed and validated.** Search the external catalog, inspect dated metadata, and explicitly associate a movie with a local identity. Viewing history and optional personal ratings remain independent. The application interface is in Brazilian Portuguese. Imports, recommendations, and streaming availability belong to later milestones.
 
 ## Technology stack
 
@@ -49,7 +49,7 @@ set +a
 ./gradlew bootRun
 ```
 
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080). PostgreSQL and the application listen only on loopback. Flyway applies V1 (movie identities), V2 (viewing history), and V3 (personal ratings). V1/V2 remain unchanged. V3 adds a separate ratings table and leaves existing movies and viewings unrated. Use a dedicated database.
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080). PostgreSQL and the application listen only on loopback. Flyway applies V1 (movie identities), V2 (viewing history), V3 (personal ratings), and V4 (Wikidata metadata, external identities, and a display view). V1–V3 remain unchanged. V4 preserves all existing movies, viewings, and ratings; it does not fetch external data during startup. Use a dedicated database.
 
 The named `postgres_data` volume preserves data across `docker compose down` and subsequent startup. It is not a backup. Changing initialization credentials does not change passwords in an existing volume; use the current database credentials. Existing native PostgreSQL data is not automatically moved into Docker. Do not delete an existing database or volume to switch runtimes.
 
@@ -90,6 +90,24 @@ Gradle reports after a complete run:
 
 - `build/reports/tests/test/index.html`
 - `build/reports/tests/integrationTest/index.html`
+
+### M1.3 validation — 18 December 2026
+
+The author reported **BUILD SUCCESSFUL** after the final `./gradlew test catalogSmokeTest`. Fresh XML reports from 21:46 (America/Sao_Paulo) confirm **119 unit/MVC tests and one real Wikidata smoke test passed**, with zero failures, errors, or skipped tests. The smoke test retrieves Metropolis (Q151599), verifies its 1927 publication year and direction, and executes a public title search using the current Java client.
+
+The earlier complete local workflow passed all **36 PostgreSQL integration tests**, including migration upgrades, concurrent association, independent history/ratings, cache revision protection, and outage behavior. The separate persistence script passed both `--force-recreate` and `down`/`up`, preserving the same named volume and identical snapshots of the movie, three viewings, zero rating, metadata, and external identity. Its disposable container, network, and volume were removed. These results cover **156 passing tests across the recorded runs**, plus the separate persistence scenarios; they are not presented as one combined Gradle execution.
+
+Interactive search/detail calls omit `maxlag`, as permitted by MediaWiki's [maxlag guidance](https://www.mediawiki.org/wiki/Manual:Maxlag_parameter). Future noninteractive jobs must use `maxlag=5`. Serial calls, timeouts, body limits, HTTP 429 handling, and every provider `Retry-After` remain enforced and tested. The prior live failure identified `maxlag`; the corrected client then passed the real source check. Known error codes have sanitized Portuguese messages, without exposing the raw response body.
+
+To reproduce verification:
+
+```bash
+./scripts/test-local.sh
+./scripts/test-persistence.sh
+./gradlew catalogSmokeTest
+```
+
+`catalogSmokeTest` uses public metadata without credentials or personal history. It is separate from routine `test`/`check` and CI, keeping those checks independent of Wikidata availability. Its report is `build/reports/tests/catalogSmokeTest/index.html`. Hosted CI reruns the current 155 unit/integration cases and the persistence scenarios after publication. The agent environment's Gradle/Docker/DNS restrictions do not invalidate the author's verified execution.
 
 ### M1.2 validation — 18 December 2026
 
@@ -135,7 +153,7 @@ A separate persistence check uses the actual `compose.yaml` under a unique proje
 ./scripts/test-persistence.sh
 ```
 
-It seeds one fictional movie, a personal zero rating, and three viewings with different temporal precision, recreates the container with `--force-recreate`, then repeats with `down`/`up`. It requires new container IDs, the same named volume, and byte-identical snapshots of all fixture records, including the rating, versions, null times, platform, and command identity. Cleanup removes only the isolated test project's resources. CI runs this check after the Gradle suite. It applies V1/V2/V3 directly with `psql`; Flyway behavior is covered by the integration suite. The M1.2 fixture adds the zero rating to this separate container-recreation check; consult the hosted CI result for that scenario. No personal database is accessed. Hosted CI results are available through [GitHub Actions](https://github.com/Mayezer/streaming_history/actions).
+It seeds one fictional movie, a personal zero rating, three viewings with different temporal precision, and fictional catalog metadata/external identity, recreates the container with `--force-recreate`, then repeats with `down`/`up`. It requires new container IDs, the same named volume, and byte-identical snapshots of all fixture records, including the rating, versions, null times, platform, and command identity. Cleanup removes only the isolated test project's resources. CI runs this check after the Gradle suite. It applies V1/V2/V3/V4 directly with `psql`; Flyway behavior is covered by the integration suite. The M1.3 fixture adds catalog metadata and an external identity; both container-recreation scenarios passed in the author's terminal. The earlier M1.2 zero-rating scenario passed in hosted CI. No personal database is accessed. Hosted CI results are available through [GitHub Actions](https://github.com/Mayezer/streaming_history/actions).
 
 ## Use the local history
 
@@ -149,7 +167,21 @@ It seeds one fictional movie, a personal zero rating, and three viewings with di
 
 Rating changes and removals also reject stale versions with HTTP 409, including forms opened before a rating was removed and recreated. Reload the movie after a conflict. Removing a rating preserves all viewing events.
 
-POST forms use CSRF protection, escaped user content, and redirect after success. Errors are shown in Portuguese with a reference identifier. Platforms are optional local labels, not verified streaming availability. Genre/director filters, import provenance, and restoring/exporting data await their respective milestones. Personal ratings are stored as exact integer tenths; public scores and recommendation scores do not populate them.
+POST forms use CSRF protection, escaped user content, and redirect after success. Errors are shown in Portuguese with a reference identifier. Platforms are optional local labels, not verified streaming availability. Genre/director history filters, import provenance, and restoring/exporting data await their respective milestones. Personal ratings are stored as exact integer tenths; public scores and recommendation scores do not populate them.
+
+## Use the Wikidata catalog
+
+Open **Catálogo Wikidata**, search by title, and inspect a result. Confirm the correct work before adding it to the local library. To enrich a manually created movie, open its detail and choose **Encontrar esta obra no catálogo**. A title match never automatically merges movies. Selecting the same external identity again returns its existing local movie; conflicting associations return HTTP 409. Selection does not record a viewing or rating.
+
+This first adapter covers items explicitly classified as film (`P31=Q11424`). It does not traverse every film subclass and does not ingest series or episodes. Search reads 10 source results per page, at most 100 pages per query; an optional year filter applies to the current page. An empty filtered page can still have a next page. Coverage, translations, and fields are incomplete. Metadata includes available localized labels, a declared source title (P1476, not guaranteed to be the original title), earliest sufficiently precise publication year, exact whole-minute duration, a brief entity description, genres, and directors. A short description is not a plot synopsis. Missing synopsis, keywords, and Brazilian certification remain explicitly unknown. Images and Wikipedia article text are not imported.
+
+Metadata stays separate from personal titles/years, which take precedence. Catalog-created movies use their stable UUID and external identity without copying public metadata into personal fields. Source ID, revision, fetch time, and expiry are retained. Local history/detail reads never call Wikidata. Detail data refresh when opened in the external catalog after 24 hours or on explicit request; searches reuse a bounded in-memory one-hour cache. Refresh failure preserves the previous snapshot and shows a warning. Old CC0 metadata can be displayed with its date/stale state; deleting a viewing or rating does not remove it. Search cache is lost on application restart; associated movie details remain in PostgreSQL.
+
+Calls use a fixed HTTPS endpoint, an identifying User-Agent, gzip decoding, serial interactive requests, two-second connection and five-second read timeouts, a 2 MB response limit, and `Retry-After` pauses. There are no automatic immediate retries. Only title text and source IDs are sent; history and ratings stay local. Use `CATALOG_ENABLED=false` in the application environment to disable new source calls; cached local metadata remains readable. No account, API key, paid service, or extra dependency is required.
+
+Wikidata's [structured-data licensing](https://www.wikidata.org/wiki/Wikidata:Licensing) publishes these data under CC0; [access guidance](https://www.wikidata.org/wiki/Wikidata:Data_access) and [API etiquette](https://www.mediawiki.org/wiki/API:Etiquette) govern requests. This supports reuse of structured metadata in future recommendation work; data quality, training labels, evaluation, and the model remain separate future milestones.
+
+Wikidata replaced the proposed TMDB source with the author's approval on 18 December 2026. The [TMDB API terms](https://www.themoviedb.org/api-terms-of-use), last updated 20 October 2023 and read directly on that date of review, restrict API/content use in AI/ML applications (1.C.x), conflicting with the planned recommender without a specific agreement. No TMDB API calls, credentials, or content are used. Where-to-watch data still requires a separately validated source in M3A; Wikidata does not deliver that integration.
 
 ## CI and releases
 
@@ -185,7 +217,7 @@ Workflow YAML, action inputs/commit pins, job permissions/dependencies, environm
 
 | Path | Purpose |
 |---|---|
-| `src/main/java/com/mayezer/streaminghistory` | Application entry point, local security, MVC pages, history, and personal rating services/repositories |
+| `src/main/java/com/mayezer/streaminghistory` | Application entry point, local security, MVC pages, history, personal ratings, and Wikidata catalog |
 | `src/main/resources/db/migration` | Versioned Flyway migrations |
 | `src/main/resources/templates` | Thymeleaf pages |
 | `src/main/resources/static` | Local CSS |
@@ -206,4 +238,4 @@ Local planning documents: `docs/PRD.md`, `docs/FSD.md`, `docs/STATUS.md`, `docs/
 
 Repository: [Mayezer/streaming_history](https://github.com/Mayezer/streaming_history).
 
-Each increment is published to GitHub after its tests are approved. M1.1 passed all 65 tests in the author's terminal and is approved for publication under the agreed workflow. Tokens, `.env`, real viewing history, database dumps, datasets, and private models stay out of Git. M1.2 passed all 112 tests in the author's terminal and is approved for publication under the agreed workflow. M1.3 (external catalog) requires a separate instruction and resolution of its integration prerequisites.
+Each increment is published to GitHub after its tests are approved. M1.1 passed all 65 tests in the author's terminal and is approved for publication under the agreed workflow. Tokens, `.env`, real viewing history, database dumps, datasets, and private models stay out of Git. M1.2 passed all 112 tests in the author's terminal and is approved for publication under the agreed workflow. M1.3 uses Wikidata as the catalog source and passed local unit, integration, persistence, and real-source verification. The author approved publication through the agreed test workflow. Further milestones require their own instruction.

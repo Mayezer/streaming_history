@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.view.RedirectView;
 
 import com.mayezer.streaminghistory.ratings.RatingService;
+import com.mayezer.streaminghistory.catalog.CatalogService;
 
 import static com.mayezer.streaminghistory.history.HistoryData.*;
 
@@ -21,10 +22,12 @@ import static com.mayezer.streaminghistory.history.HistoryData.*;
 public class HistoryController {
     private final HistoryService service;
     private final RatingService ratings;
+    private final CatalogService catalog;
 
-    public HistoryController(HistoryService service, RatingService ratings) {
+    public HistoryController(HistoryService service, RatingService ratings, CatalogService catalog) {
         this.service = service;
         this.ratings = ratings;
+        this.catalog = catalog;
     }
 
     @GetMapping("/history")
@@ -65,6 +68,7 @@ public class HistoryController {
     @GetMapping("/movies/{id}")
     String movie(@PathVariable UUID id, @RequestParam(defaultValue = "0") int page, Model model) {
         model.addAttribute("movie", service.movie(id));
+        model.addAttribute("catalogSnapshot", catalog.local(id).orElse(null));
         model.addAttribute("rating", ratings.rating(id));
         model.addAttribute("summary", service.summary(id));
         model.addAttribute("events", service.viewings(id, page));

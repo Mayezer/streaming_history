@@ -4,7 +4,14 @@
 <body><main><nav th:replace="~{fragments :: nav}"></nav>
 <h1 th:text="${movie.title ?: 'Título desconhecido'}"></h1>
 <p th:text="'Ano: ' + ${movie.year ?: 'desconhecido'}"></p>
-<p class="detail">Obra cadastrada localmente. Metadados externos ainda não foram consultados.</p>
+<section aria-label="Metadados do catálogo">
+    <div th:if="${catalogSnapshot != null}">
+        <section th:replace="~{catalog-fragments :: metadata(${catalogSnapshot})}"></section>
+        <a th:href="@{/catalog/{id}(id=${catalogSnapshot.film.id},movieId=${movie.id})}">Consultar ou atualizar no catálogo</a>
+    </div>
+    <p th:if="${catalogSnapshot == null}">Sem metadados externos associados.</p>
+    <a th:if="${catalogSnapshot == null}" th:href="@{/catalog/search(title=${movie.title},movieId=${movie.id})}">Encontrar esta obra no catálogo</a>
+</section>
 <p th:text="'Total de visualizações: ' + ${summary.total}"></p>
 <p th:text="'Última data: ' + ${summary.lastDate == null ? 'nenhuma' : #temporals.format(summary.lastDate, 'dd/MM/yyyy')}"></p>
 <a class="button" th:href="@{/viewings/new(movieId=${movie.id})}">Registrar visualização</a>
