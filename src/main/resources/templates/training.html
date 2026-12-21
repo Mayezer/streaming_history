@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Dados para treino')}"></head>
+<body><main>
+    <nav th:replace="~{fragments :: nav}"></nav>
+    <h1>Dados para treino — M3A.1</h1>
+    <p><a th:href="@{/recommendations}">Voltar às recomendações</a></p>
+    <p>Prepare uma cópia privada dos dados locais para o futuro experimento. Esta ação não treina nem ativa um modelo.</p>
+    <p th:text="'Consulta gerada em (UTC): ' + ${dataset.generatedAt}"></p>
+    <section aria-labelledby="coverage-title" th:with="c=${dataset.coverage}">
+        <h2 id="coverage-title">Cobertura dos dados</h2>
+        <dl>
+            <dt>Filmes pessoais</dt><dd th:text="${c.personalMovies}"></dd>
+            <dt>Filmes avaliados</dt><dd th:text="${c.rated}"></dd>
+            <dt>Notas zero válidas</dt><dd th:text="${c.zeroRatings}"></dd>
+            <dt>Filmes vistos sem nota — fora do treino supervisionado</dt><dd th:text="${c.unratedViewed}"></dd>
+            <dt>Avaliados sem identidade Wikidata</dt><dd th:text="${c.ratedWithoutIdentity}"></dd>
+            <dt>Avaliados sem metadados locais</dt><dd th:text="${c.ratedWithoutMetadata}"></dd>
+            <dt>Avaliados sem características utilizáveis</dt><dd th:text="${c.ratedWithoutFeatures}"></dd>
+            <dt>Obras avaliadas elegíveis</dt><dd th:text="${c.eligibleLabels}"></dd>
+            <dt>Metadados sem gênero / sem direção</dt><dd th:text="${c.missingGenres} + ' / ' + ${c.missingDirectors}"></dd>
+            <dt>Metadados com cache vencido</dt><dd th:text="${c.staleMetadata}"></dd>
+            <dt>Filmes no pool / candidatos após exclusões</dt><dd th:text="${c.poolMovies} + ' / ' + ${c.eligibleCandidates}"></dd>
+            <dt>Itens de importação não conciliados</dt><dd th:text="${dataset.inputs.unresolvedImports}"></dd>
+            <dt>Obras em treino / validação / teste</dt><dd th:text="${dataset.split.train.size()} + ' / ' + ${dataset.split.validation.size()} + ' / ' + ${dataset.split.test.size()}"></dd>
+        </dl>
+    </section>
+    <section aria-labelledby="readiness-title">
+        <h2 id="readiness-title">Limites do experimento</h2>
+        <div th:if="${dataset.blocked()}" role="status">
+            <p>Treino pessoal bloqueado pelos dados atuais. O snapshot ainda pode ser salvo para inspeção.</p>
+            <ul><li th:each="reason : ${dataset.blockers}" th:text="${reason}"></li></ul>
+        </div>
+        <p th:unless="${dataset.blocked()}" role="status">Recortes preparados para revisão. A quantidade e a representatividade ainda precisam ser avaliadas antes do treino.</p>
+        <p>Uma nota atual por filme; reassistidas ficam juntas. Ausência de nota e desinteresse não são nota zero.</p>
+        <p>Separação determinística por obra; vocabulário ajustado somente no treino. Notas atuais e catálogo atual não comprovam avaliação temporal retrospectiva.</p>
+        <ul><li th:each="limitation : ${dataset.protocol.limitations}" th:text="${limitation}"></li></ul>
+    </section>
+    <section aria-labelledby="snapshot-title">
+        <h2 id="snapshot-title">Snapshot privado</h2>
+        <p>Inclui identidades, notas, datas observadas, desinteresse e características estruturadas Wikidata CC0. Não inclui dados de disponibilidade.</p>
+        <p>Salve o JSON em uma pasta privada fora do repositório. O identificador do snapshot não anonimiza os dados. Não publique nem envie o arquivo ao GitHub.</p>
+        <p>O download lê novamente os dados; alterações posteriores a esta consulta entram no novo snapshot.</p>
+        <form th:action="@{/recommendations/training/snapshot}" method="post"><button type="submit">Baixar snapshot privado</button></form>
+        <p>Fonte: <a href="https://www.wikidata.org/wiki/Wikidata:Licensing">dados estruturados Wikidata</a>,
+            <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>. Permissão conferida em 21/12/2026.</p>
+    </section>
+</main></body>
+</html>

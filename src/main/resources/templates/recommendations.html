@@ -4,6 +4,7 @@
 <body><main>
     <nav th:replace="~{fragments :: nav}"></nav>
     <h1>Recomendações — M3A.0</h1>
+    <p><a th:href="@{/recommendations/training}">Dados para treino — cobertura e snapshot privado</a></p>
     <p><a th:href="@{/recommendations/feedback}">Filmes sem interesse — desfazer</a></p>
     <p th:text="'Estratégia: ' + ${ranking.strategy} + ' — baseline local, sem treino de modelo.'"></p>
     <div th:switch="${ranking.mode.name()}" role="status">
