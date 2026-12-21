@@ -48,17 +48,27 @@ public class WikidataClient {
         // shortcut: somente P31=filme; ampliar subclasses quando houver requisito de cobertura validado.
         String literal = title.replaceAll("[^\\p{L}\\p{N}\\s'-]", " ").strip();
         if (literal.isBlank()) throw new HistoryProblem(400, "Busca: informe letras ou números no título.");
+        return searchPage("\"" + literal + "\" haswbstatement:P31=Q11424", page, 10);
+    }
+
+    public Search discover(int page) {
+        if (page < 0 || page > 4) throw new HistoryProblem(400, "Página de candidatos inválida.");
+        return searchPage("haswbstatement:P31=Q11424", page, 20);
+    }
+
+    private Search searchPage(String query, int page, int limit) {
         JsonNode response = get(Map.of("action", "query", "list", "search", "srsearch",
-                "\"" + literal + "\" haswbstatement:P31=Q11424", "srnamespace", "0", "srprop", "",
-                "srlimit", "10", "sroffset", Integer.toString(page * 10)));
+                query, "srnamespace", "0", "srprop", "",
+                "srlimit", Integer.toString(limit), "sroffset", Integer.toString(page * limit)));
         JsonNode rows = response.path("query").path("search");
-        if (!rows.isArray() || rows.size() > 10) throw unavailable();
+        if (!rows.isArray() || rows.size() > limit) throw unavailable();
         List<String> ids = new ArrayList<>();
         for (JsonNode row : rows) {
             String id = row.path("title").asString("");
             if (!id.matches("Q[1-9][0-9]{0,14}")) throw unavailable();
             ids.add(id);
         }
+        ids = ids.stream().distinct().toList();
         return new Search(ids.isEmpty() ? List.of() : films(entities(ids), ids), response.has("continue"));
     }
 
@@ -73,10 +83,15 @@ public class WikidataClient {
     }
 
     private JsonNode entities(List<String> ids) {
-        JsonNode result = get(Map.of("action", "wbgetentities", "ids", String.join("|", ids),
-                "props", "labels|descriptions|claims|info", "languages", "pt-br|pt|en", "redirects", "no"));
-        if (!result.path("entities").isObject()) throw unavailable();
-        return result.path("entities");
+        var entities = JSON.createObjectNode();
+        // Claims de filmes populares são extensos; lotes pequenos preservam o teto de 2 MB por resposta.
+        for (int start = 0; start < ids.size(); start += 5) {
+            JsonNode batch = get(Map.of("action", "wbgetentities", "ids", String.join("|", ids.subList(start, Math.min(start + 5, ids.size()))),
+                    "props", "labels|descriptions|claims|info", "languages", "pt-br|pt|en", "redirects", "no")).path("entities");
+            if (!batch.isObject()) throw unavailable();
+            batch.properties().forEach(entry -> entities.set(entry.getKey(), entry.getValue()));
+        }
+        return entities;
     }
 
     private List<Film> films(JsonNode entities, List<String> ids) {
@@ -85,7 +100,7 @@ public class WikidataClient {
             JsonNode entity = entities.path(id);
             if (itemIds(entity, "P31").contains("Q11424")) {
                 if (!id.equals(entity.path("id").asString(""))) throw unavailable();
-                movies.add(entity);
+                if (localized(entity.path("labels")) != null) movies.add(entity);
             }
         }
         JsonNode labels = labelsFor(movies);

@@ -102,6 +102,57 @@ class WikidataClientTest {
         server.verify();
     }
 
+    @Test void discoveryUsesOnlyThePublicMovieFilterAndDeduplicatesVerifiedIds() {
+        server.expect(request -> {
+            String query = java.net.URLDecoder.decode(request.getURI().getRawQuery(), java.nio.charset.StandardCharsets.UTF_8);
+            assertThat(query).contains("srsearch=haswbstatement:P31=Q11424", "sroffset=80", "srlimit=20");
+            assertThat(query).doesNotContain("rating", "history", "maxlag");
+        }).andRespond(withSuccess("{\"query\":{\"search\":[{\"title\":\"Q900001\"},{\"title\":\"Q900001\"},{\"title\":\"Q900002\"}]}}", MediaType.APPLICATION_JSON));
+        server.expect(request -> assertThat(request.getURI().toString()).contains("Q900001%7CQ900002"))
+                .andRespond(withSuccess(response(""), MediaType.APPLICATION_JSON));
+        assertThat(client.discover(4).films()).extracting(CatalogData.Film::id).containsExactly("Q900001");
+        server.verify();
+    }
+
+    @ParameterizedTest @ValueSource(ints = {-1, 5})
+    void discoveryRejectsPagesOutsideTheBoundBeforeHttp(int page) {
+        assertThatThrownBy(() -> client.discover(page)).isInstanceOfSatisfying(HistoryProblem.class,
+                e -> assertThat(e.status()).isEqualTo(400));
+        server.verify();
+    }
+
+    @Test void discoverySkipsMoviesWithoutASupportedTitleInsteadOfDiscardingTheWholePage() {
+        server.expect(anything()).andRespond(withSuccess("{\"query\":{\"search\":[{\"title\":\"Q900001\"},{\"title\":\"Q900002\"}]}}", MediaType.APPLICATION_JSON));
+        String unlabeled = entity("").replace("Q900001", "Q900002").replace("\"pt\":{\"value\":\"Filme fictício\"}", "\"ja\":{\"value\":\"Filme sem tradução\"}");
+        server.expect(anything()).andRespond(withSuccess("{\"entities\":{\"Q900001\":" + entity("") + ",\"Q900002\":" + unlabeled + "}}", MediaType.APPLICATION_JSON));
+        assertThat(client.discover(0).films()).extracting(CatalogData.Film::id).containsExactly("Q900001");
+        server.verify();
+    }
+
+    @Test void discoveryRetrievesTwentyEntitiesInSmallBatchesWithoutRaisingTheBodyLimit() {
+        var ids = java.util.stream.IntStream.range(900001, 900021).mapToObj(n -> "Q" + n).toList();
+        String rows = ids.stream().map(id -> "{\"title\":\"" + id + "\"}").collect(java.util.stream.Collectors.joining(","));
+        server.expect(anything()).andRespond(withSuccess("{\"query\":{\"search\":[" + rows + "]}}", MediaType.APPLICATION_JSON));
+        for (int start = 0; start < ids.size(); start += 5) {
+            var batch = ids.subList(start, start + 5);
+            String entries = batch.stream().map(id -> "\"" + id + "\":" + entity("").replace("Q900001", id))
+                    .collect(java.util.stream.Collectors.joining(","));
+            server.expect(request -> {
+                String query = java.net.URLDecoder.decode(request.getURI().getRawQuery(), java.nio.charset.StandardCharsets.UTF_8);
+                assertThat(query.split("&")).contains("ids=" + String.join("|", batch));
+            }).andRespond(withSuccess("{\"entities\":{" + entries + "}}", MediaType.APPLICATION_JSON));
+        }
+        assertThat(client.discover(0).films()).extracting(CatalogData.Film::id).containsExactlyElementsOf(ids);
+        server.verify();
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"{}", "{\"query\":{\"search\":[{\"title\":\"bad-id\"}]}}"})
+    void discoveryRejectsMalformedResponsesInsteadOfReplacingThePoolWithEmptySuccess(String body) {
+        server.expect(anything()).andRespond(withSuccess(body, MediaType.APPLICATION_JSON));
+        assertThatThrownBy(() -> client.discover(0)).isInstanceOf(HistoryProblem.class);
+        server.verify();
+    }
+
     @Test void rejectsNonMoviesAndMissingEntities() {
         server.expect(anything()).andRespond(withSuccess(response("").replace("Q11424", "Q21191270"), MediaType.APPLICATION_JSON));
         assertThatThrownBy(() -> client.detail("Q900001")).isInstanceOfSatisfying(HistoryProblem.class,

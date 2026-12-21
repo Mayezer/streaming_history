@@ -177,7 +177,7 @@ class ImportIntegrationTest {
             var tables = List.of("movie", "personal_rating", "viewing_event", "movie_external_identity");
             var before = tables.stream().map(t -> jdbc.queryForList("SELECT * FROM " + schema + "." + t)).toList();
             var current = Flyway.configure().dataSource(url, user, password).defaultSchema(schema).schemas(schema).load();
-            assertThat(current.migrate().migrationsExecuted).isEqualTo(2);
+            assertThat(current.migrate().migrationsExecuted).isEqualTo(3);
             assertThat(current.validateWithResult().validationSuccessful).isTrue();
             assertThat(current.migrate().migrationsExecuted).isZero();
             assertThat(tables.stream().map(t -> jdbc.queryForList("SELECT * FROM " + schema + "." + t)).toList()).isEqualTo(before);

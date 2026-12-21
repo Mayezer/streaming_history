@@ -48,6 +48,7 @@ check_volume "$first_container"
 "${psql[@]}" < src/main/resources/db/migration/V4__create_catalog.sql
 "${psql[@]}" < src/main/resources/db/migration/V5__create_import_staging.sql
 "${psql[@]}" < src/main/resources/db/migration/V6__create_import_reconciliation.sql
+"${psql[@]}" < src/main/resources/db/migration/V7__create_candidate_pool.sql
 "${psql[@]}" <<'SQL'
 BEGIN;
 INSERT INTO movie (id, user_title, user_year) VALUES
@@ -71,6 +72,13 @@ INSERT INTO catalog_metadata(provider, external_id, document, fetched_at, expire
     ('WIKIDATA', 'Q900001', '{"id":"Q900001","title":"Metadado fictício","year":2026,"revision":1}', '2026-12-18 00:00:00+00', '2026-12-19 00:00:00+00');
 INSERT INTO movie_external_identity(movie_id, provider, media_type, external_id) VALUES
     ('00000000-0000-0000-0000-000000000101', 'WIKIDATA', 'MOVIE', 'Q900001');
+INSERT INTO catalog_metadata(provider, external_id, document, fetched_at, expires_at) VALUES
+    ('WIKIDATA', 'Q900002', '{"id":"Q900002","title":"Candidato fictício","revision":1}', '2026-12-21 00:00:00+00', '2026-12-22 00:00:00+00');
+INSERT INTO candidate_pool VALUES ('WIKIDATA', 'Q900002');
+INSERT INTO candidate_refresh(singleton, attempted_at, succeeded_at, error_code) VALUES
+    (true, '2026-12-21 01:00:00+00', '2026-12-21 00:00:00+00', 'SOURCE_UNAVAILABLE');
+INSERT INTO recommendation_feedback(movie_id, kind, version) VALUES
+    ('00000000-0000-0000-0000-000000000101', 'NOT_INTERESTED', 0);
 INSERT INTO import_scope(source, code) VALUES ('NETFLIX', 'perfil-ficticio');
 INSERT INTO import_batch(id, source, source_scope, format_version, parser_version, file_sha256) VALUES
     ('00000000-0000-0000-0000-000000000107', 'NETFLIX', 'perfil-ficticio', 'netflix-viewing-history/v1', 'netflix-csv/1', repeat('a', 64));
@@ -105,6 +113,9 @@ SELECT 'scope|' || to_jsonb(s)::text FROM import_scope s ORDER BY source, code;
 SELECT 'batch|' || to_jsonb(b)::text FROM import_batch b ORDER BY id;
 SELECT 'item|' || to_jsonb(i)::text FROM import_item i ORDER BY batch_id, row_number;
 SELECT 'receipt|' || to_jsonb(r)::text FROM source_record r ORDER BY id;
+SELECT 'candidate|' || to_jsonb(p)::text FROM candidate_pool p ORDER BY provider, external_id;
+SELECT 'refresh|' || to_jsonb(r)::text FROM candidate_refresh r;
+SELECT 'feedback|' || to_jsonb(f)::text FROM recommendation_feedback f ORDER BY movie_id;
 SELECT 'total|' || count(*) || '|last|' || max(observed_date) FROM viewing_event;
 SQL
 }
@@ -113,7 +124,7 @@ python3 - "$test_dir/before" <<'PY'
 import json, sys
 from pathlib import Path
 lines = Path(sys.argv[1]).read_text().splitlines()
-assert len(lines) == 18 and lines[-1] == 'total|3|last|2026-12-10', 'Fixture inicial incorreta'
+assert len(lines) == 22 and lines[-1] == 'total|3|last|2026-12-10', 'Fixture inicial incorreta'
 events = [json.loads(line.split('|', 1)[1]) for line in lines if line.startswith('viewing|')]
 assert {event['time_precision'] for event in events} == {'DATE', 'LOCAL_TIME', 'INSTANT'}
 date = next(event for event in events if event['time_precision'] == 'DATE')
@@ -135,6 +146,13 @@ assert len(receipts) == 2 and {r['suppressed'] for r in receipts} == {False, Tru
 assert next(r for r in receipts if r['suppressed'])['viewing_event_id'] is None
 assert next(r for r in receipts if not r['suppressed'])['viewing_event_id'] == date['id']
 assert {i['source_record_id'] for i in items if i['source_record_id']} == {r['id'] for r in receipts}
+candidate = json.loads(next(line.split('|', 1)[1] for line in lines if line.startswith('candidate|')))
+refresh = json.loads(next(line.split('|', 1)[1] for line in lines if line.startswith('refresh|')))
+feedback = json.loads(next(line.split('|', 1)[1] for line in lines if line.startswith('feedback|')))
+assert candidate == {'provider': 'WIKIDATA', 'external_id': 'Q900002'}
+assert refresh['error_code'] == 'SOURCE_UNAVAILABLE' and refresh['succeeded_at'] is not None
+assert refresh['attempted_at'] > refresh['succeeded_at']
+assert feedback['kind'] == 'NOT_INTERESTED' and feedback['version'] == 0
 PY
 
 "${compose[@]}" up -d --force-recreate --wait --wait-timeout 60
@@ -154,4 +172,4 @@ check_volume "$third_container"
 snapshot > "$test_dir/after-down-up"
 cmp "$test_dir/before" "$test_dir/after-down-up"
 printf 'PASS: down/up preservou o volume e todos os registros.\n'
-printf 'PASS: 1 filme, 3 visualizações, nota zero, versões, datas, precisão temporal, plataforma, comando, metadados, identidade externa, staging Netflix, procedência ativa e supressão preservados.\n'
+printf 'PASS: filme, visualizações, nota zero, versões, datas, precisão, plataforma, comando, metadados, identidade, staging, procedência/supressão, candidatos, atualização e filtro de feedback preservados.\n'

@@ -2,7 +2,7 @@
 
 A personal application for keeping movie viewing history and ratings in one place. Future milestones will recommend unwatched movies and show where to watch them in Brazil. Built by Mayezer Santana de Souza as a learning and Software Engineering portfolio project.
 
-**Current milestone: M2.2 — Netflix reconciliation and durable provenance, approved for publication.** Review movie candidates and possible overlaps, explicitly confirm new sessions or existing events, correct associations, and resume processing without repeating confirmed items. The application interface is in Brazilian Portuguese.
+**Current milestone: M3.0 — independent movie candidates, approved for publication.** Discover a bounded Wikidata pool outside your viewing history, refresh it explicitly, and inspect source dates and exclusions. Netflix reconciliation and durable provenance remain available. The application interface is in Brazilian Portuguese.
 
 ## Technology stack
 
@@ -49,7 +49,7 @@ set +a
 ./gradlew bootRun
 ```
 
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080). PostgreSQL and the application listen only on loopback. Flyway applies V1 (movie identities), V2 (viewing history), V3 (personal ratings), V4 (Wikidata metadata, external identities, and a display view), V5 (Netflix profile scopes, batches, and staged items), and V6 (reconciliation states, provenance, and deletion suppression). V1–V5 remain unchanged. V6 preserves existing movies, viewings, ratings, and catalog data; it does not fetch external data during startup. Use a dedicated database.
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080). PostgreSQL and the application listen only on loopback. Flyway applies V1 (movie identities), V2 (viewing history), V3 (personal ratings), V4 (Wikidata metadata, external identities, and a display view), V5 (Netflix profile scopes, batches, and staged items), V6 (reconciliation states, provenance, and deletion suppression), and V7 (candidate membership, refresh state, and the feedback exclusion table). V1–V6 remain unchanged. V7 preserves existing personal/catalog data and starts with an empty pool; startup does not fetch external data. Use a dedicated database.
 
 The named `postgres_data` volume preserves data across `docker compose down` and subsequent startup. It is not a backup. Changing initialization credentials does not change passwords in an existing volume; use the current database credentials. Existing native PostgreSQL data is not automatically moved into Docker. Do not delete an existing database or volume to switch runtimes.
 
@@ -90,6 +90,14 @@ Gradle reports after a complete run:
 
 - `build/reports/tests/test/index.html`
 - `build/reports/tests/integrationTest/index.html`
+
+### M3.0 validation — 21 December 2026
+
+`./scripts/test-local.sh --offline` completed with **BUILD SUCCESSFUL**: **263 tests passed** (189 unit/MVC and 74 PostgreSQL integration tests), with zero failures, errors, or skipped tests. The final run built the JAR with V7 and removed its disposable PostgreSQL container/network. Tests cover independent candidates without creating personal data, identity-based exclusions for all viewing completions/imported events, rating-only and homonym eligibility, feedback exclusion, next-read deletion/correction, unresolved imports, local-only reads, bounded discovery and duplicate IDs, atomic replacement/rollback, partial source failure, genuine empty success, cooldown/concurrent refresh, real HTTP/CSRF, escaped metadata, and V6→V7 upgrades preserving personal records and provenance.
+
+The separate `./gradlew --offline test catalogSmokeTest` run also passed all **189 unit/MVC tests and two real Wikidata smoke tests**, including public discovery. The real source exposed two issues that are now covered by passing regressions: full details for twenty movies could exceed the existing 2 MB limit, so entity reads use batches of five; some source films lack titles in the supported languages and are omitted from collective results. Source limits, strict individual details, timeouts, and `Retry-After` remain enforced. This external verification is separate from the deterministic suite and does not use personal history.
+
+`./scripts/test-persistence.sh` passed both `--force-recreate` and `down`/`up`, preserving the named volume and byte-identical snapshots, including an independent candidate, refresh success/failure state, feedback exclusion, and the earlier personal/import fixtures. Disposable resources were removed. No personal database or real CSV was used. The author approved these tests and authorized publication and local Git synchronization on 21 December 2026.
 
 ### M2.2 validation — 21 December 2026
 
@@ -165,7 +173,7 @@ A separate persistence check uses the actual `compose.yaml` under a unique proje
 ./scripts/test-persistence.sh
 ```
 
-It seeds one fictional movie, a personal zero rating, three viewings with different temporal precision, fictional catalog metadata/external identity, and a Netflix batch with waiting, rejected, linked and duplicate items plus active and suppressed provenance, recreates the container with `--force-recreate`, then repeats with `down`/`up`. It requires new container IDs, the same named volume, and byte-identical snapshots of all fixture records, including the rating, versions, null times, platform, and command identity. Cleanup removes only the isolated test project's resources. CI runs this check after the Gradle suite. It applies V1–V6 directly with `psql`; Flyway behavior is covered by the integration suite. The M1.3 fixture adds catalog metadata and an external identity; both container-recreation scenarios passed in the author's terminal. The earlier M1.2 zero-rating scenario passed in hosted CI. No personal database is accessed. Hosted CI results are available through [GitHub Actions](https://github.com/Mayezer/streaming_history/actions).
+It seeds one fictional movie, a personal zero rating, three viewings with different temporal precision, fictional catalog metadata/external identity, and a Netflix batch with waiting, rejected, linked and duplicate items plus active and suppressed provenance. M3.0 adds an independent fictional candidate, refresh success/failure state, and feedback exclusion. The script recreates the container with `--force-recreate`, then repeats with `down`/`up`. It requires new container IDs, the same named volume, and byte-identical snapshots of all fixture records, including the rating, versions, null times, platform, and command identity. Cleanup removes only the isolated test project's resources. CI runs this check after the Gradle suite. It applies V1–V7 directly with `psql`; Flyway behavior is covered by the integration suite. No personal database is accessed. Hosted CI results are available through [GitHub Actions](https://github.com/Mayezer/streaming_history/actions).
 
 ## Netflix CSV source contract — M2.0
 
@@ -230,6 +238,20 @@ Wikidata's [structured-data licensing](https://www.wikidata.org/wiki/Wikidata:Li
 
 Wikidata replaced the proposed TMDB source with the author's approval on 18 December 2026. The [TMDB API terms](https://www.themoviedb.org/api-terms-of-use), last updated 20 October 2023 and read directly on that date of review, restrict API/content use in AI/ML applications (1.C.x), conflicting with the planned recommender without a specific agreement. No TMDB API calls, credentials, or content are used. Where-to-watch data still requires a separately validated source in M3A; Wikidata does not deliver that integration.
 
+## Discover movie candidates — M3.0
+
+Open **Candidatos a descobrir** (`/recommendations`) and choose **Atualizar candidatos**. A CSRF-protected POST requests up to five public discovery pages of twenty source IDs, reads entity details in batches of five within the existing 2 MB response limit, verifies the films, omits entities without a title in the supported languages, deduplicates identities, and atomically replaces the local pool with at most 100 movies. The [Wikibase search filter](https://www.mediawiki.org/wiki/Help:Extension:WikibaseCirrusSearch) uses only `haswbstatement:P31=Q11424`; it does not send titles from your history, ratings, or import contents. This is a partial catalog, independent of the movies you have watched. It uses the same CC0 structured metadata and source protections as the catalog adapter above.
+
+Opening or reloading the list reads PostgreSQL only. The pool and its last complete refresh survive application restarts. Any mapped movie with a viewing is excluded, including imported, incomplete, and unknown-completion activities. A mapped `NOT_INTERESTED` entry is also excluded; the table/filter are present, while user-facing feedback actions belong to M3.2. A rating without a viewing does not prove consumption and does not exclude a movie. Homonyms are not merged by title. Unresolved imports and watched local movies without a confirmed Wikidata identity prevent an absolute guarantee of unseen results; the page explains this limitation and links to pending imports.
+
+This stage shows a **general, non-personalized selection**, ordered by stable source ID. It supplies no popularity score, personal ranking, trained model, or where-to-watch data. Empty or fully excluded pools show an explicit insufficiency message. Inspect a candidate through the existing catalog detail/confirmation workflow; discovery itself creates no local movie, viewing, or rating.
+
+Refresh is synchronous and allows one active request in the local application process. A second concurrent refresh returns HTTP 409; attempts less than a minute apart return HTTP 429. Reading the previous pool and using the history remain available during source requests. All source calls finish before the atomic cache/membership write. A source failure on any page preserves the complete previous pool and cache and records a sanitized failure; a successful empty response replaces membership with an empty set and records success. Database write errors roll back cache and membership together.
+
+The page shows last-attempt, last-complete-refresh, metadata dates, and list-generation times in UTC. After 24 hours, old CC0 data remain readable with stale warnings; this freshness interval is not a license expiry. Refresh is manual, with no startup fetch or background schedule. `CATALOG_ENABLED=false` disables new discovery while keeping the local list readable. Source failures are never presented as a successful empty discovery. Reconciliation changes, event deletion/correction, and feedback changes affect exclusions on the next list request without another remote refresh.
+
+The separate `./gradlew catalogSmokeTest` task now also exercises the real public discovery endpoint. It remains outside deterministic `test`/`check` and ordinary CI.
+
 ## CI and releases
 
 GitHub Actions workflows are included before the first commit:
@@ -264,7 +286,7 @@ Workflow YAML, action inputs/commit pins, job permissions/dependencies, environm
 
 | Path | Purpose |
 |---|---|
-| `src/main/java/com/mayezer/streaminghistory` | Application entry point, local security, MVC pages, history, personal ratings, Wikidata catalog, and Netflix reconciliation |
+| `src/main/java/com/mayezer/streaminghistory` | Application entry point, local security, MVC pages, history, personal ratings, Wikidata catalog, Netflix reconciliation, and independent candidates |
 | `src/main/resources/db/migration` | Versioned Flyway migrations |
 | `src/main/resources/templates` | Thymeleaf pages |
 | `src/main/resources/static` | Local CSS |
@@ -287,3 +309,5 @@ Local planning documents: `docs/PRD.md`, `docs/FSD.md`, `docs/STATUS.md`, `docs/
 Repository: [Mayezer/streaming_history](https://github.com/Mayezer/streaming_history).
 
 Each increment is published to GitHub after its tests are approved. M1.1 passed all 65 tests in the author's terminal and is approved for publication under the agreed workflow. Tokens, `.env`, real viewing history, database dumps, datasets, and private models stay out of Git. M1.2 passed all 112 tests in the author's terminal and is approved for publication under the agreed workflow. M1.3 uses Wikidata as the catalog source and passed local unit, integration, persistence, and real-source verification. The author approved publication through the agreed test workflow. M2.0 source-contract documentation and its fictional fixture are preserved. M2.1 is implemented and its tests are approved for publication. M2.2 passed 235 tests and the persistence checks; the author approved publication and local Git synchronization on 21 December 2026.
+
+M3.0 passed 263 deterministic tests, two separate real Wikidata smoke tests, and persistence checks. The author approved the tests and authorized publication and local Git synchronization on 21 December 2026. Personal ranking (M3.1), feedback actions (M3.2), model training, regional availability, and export/restore remain future milestones.

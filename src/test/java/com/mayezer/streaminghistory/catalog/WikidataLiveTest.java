@@ -6,6 +6,16 @@ import static org.assertj.core.api.Assertions.*;
 
 @Tag("liveCatalog")
 class WikidataLiveTest {
+    @Test void discoversVerifiedMoviesWithoutUsingAnyPersonalInput() {
+        var films = new WikidataClient().discover(0).films();
+        assertThat(films).isNotEmpty().hasSizeLessThanOrEqualTo(20);
+        assertThat(films).extracting(com.mayezer.streaminghistory.catalog.CatalogData.Film::id).doesNotHaveDuplicates();
+        assertThat(films).allSatisfy(film -> {
+            assertThat(film.id()).matches("Q[1-9][0-9]{0,14}");
+            assertThat(film.title()).isNotBlank();
+        });
+    }
+
     @Test void readsAPublicMovieAndSearchWithoutCredentialsOrPersonalData() {
         var client = new WikidataClient();
         var film = client.detail("Q151599");

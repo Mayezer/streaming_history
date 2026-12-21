@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Candidatos a descobrir')}"></head>
+<body><main>
+    <nav th:replace="~{fragments :: nav}"></nav>
+    <h1>Candidatos a descobrir — M3.0</h1>
+    <p>Seleção geral, não personalizada, em ordem de identificador. Ranking por preferências será entregue em uma próxima etapa.</p>
+    <p>Fonte: <a href="https://www.wikidata.org/wiki/Wikidata:Licensing">Wikidata, dados estruturados CC0</a>.
+        Até 100 filmes por atualização; cobertura parcial, sem medida de popularidade ou informação de onde assistir.</p>
+    <p>O histórico e as notas ficam neste computador. A atualização consulta somente o catálogo público de filmes.</p>
+    <p th:if="${!enabled}" role="status">O catálogo externo está desativado. A consulta aos candidatos locais continua disponível.</p>
+    <p th:if="${running}" role="status">Atualização em andamento. O conjunto anterior continua disponível; recarregue ao terminar.</p>
+    <form th:action="@{/recommendations/refresh}" method="post">
+        <button type="submit" th:disabled="${running or !enabled}">Atualizar candidatos</button>
+    </form>
+    <p>A atualização pode levar alguns instantes. Aguarde um minuto entre tentativas.</p>
+    <section aria-labelledby="refresh-title">
+        <h2 id="refresh-title">Estado do catálogo</h2>
+        <p th:if="${pool.refresh == null}">Nenhuma atualização realizada. Atualize para buscar candidatos fora do histórico.</p>
+        <th:block th:if="${pool.refresh != null}">
+            <p th:text="'Última tentativa (UTC): ' + ${pool.refresh.attemptedAt}"></p>
+            <p th:if="${pool.refresh.succeededAt != null}" th:text="'Última atualização completa (UTC): ' + ${pool.refresh.succeededAt}"></p>
+            <p th:if="${pool.refresh.errorCode != null}" role="alert">Fonte indisponível na última tentativa. O conjunto e os metadados anteriores foram preservados; não há garantia de atualização.</p>
+            <p th:if="${pool.refresh.succeededAt != null and !pool.refresh.succeededAt.plusSeconds(86400).isAfter(pool.generatedAt)}" role="status">Conjunto desatualizado. Os dados CC0 anteriores continuam disponíveis; confira as datas.</p>
+        </th:block>
+        <p th:text="${pool.total} + ' filmes no conjunto; ' + ${pool.items.size()} + ' candidatos após exclusões.'"></p>
+        <p th:text="'Consulta gerada em (UTC): ' + ${pool.generatedAt}"></p>
+    </section>
+    <p>Obras com qualquer visualização identificada e obras marcadas sem interesse são excluídas. Uma nota sem visualização não exclui o filme.</p>
+    <p>Filmes vistos sem identidade Wikidata e itens ainda não conciliados podem aparecer nesta lista; títulos iguais não comprovam a mesma obra.</p>
+    <p th:if="${pool.unresolved > 0}"><a th:href="@{/imports}" th:text="${pool.unresolved} + ' itens de importação aguardam conciliação.'"></a></p>
+    <p th:if="${pool.items.isEmpty()}" role="status">Não há candidatos elegíveis no conjunto local. Isso não significa que você já viu todos os filmes; confira a atualização e as exclusões.</p>
+    <article th:each="candidate : ${pool.items}">
+        <h2><a th:href="@{/catalog/{id}(id=${candidate.snapshot.film.id})}" th:text="${candidate.snapshot.film.title}"></a></h2>
+        <p th:text="'Wikidata: ' + ${candidate.snapshot.film.id}"></p>
+        <div th:replace="~{catalog-fragments :: metadata(${candidate.snapshot})}"></div>
+        <a th:if="${candidate.localId != null}" th:href="@{/movies/{id}(id=${candidate.localId})}">Abrir filme local</a>
+    </article>
+</main></body>
+</html>
