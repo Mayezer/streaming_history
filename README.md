@@ -2,7 +2,7 @@
 
 A personal application for keeping movie viewing history and ratings in one place and recommending unwatched candidates from local preference signals. Future milestones will train a recommendation model and show where to watch movies in Brazil. Built by Mayezer Santana de Souza as a learning and Software Engineering portfolio project.
 
-**Current milestone: M3.1 — preference profile and ranking, approved for publication.** The local `content-v1` baseline ranks the independent Wikidata pool using known genres, direction, ratings, viewing counts, and dates, with explanations from actual contributions. Netflix reconciliation and durable provenance remain available. The application interface is in Brazilian Portuguese. The author approved the tests and authorized publication and local Git synchronization on 21 December 2026.
+**Current milestone: M3.2 — recommendation feedback, approved for publication.** Recommendations now support **Sem interesse** and **Desfazer desinteresse**, with durable identity-based exclusions that preserve ratings and viewings. The local `content-v1` baseline, Netflix reconciliation, and provenance remain available. The application interface is in Brazilian Portuguese. The author approved the tests and authorized publication and local Git synchronization on 21 December 2026.
 
 ## Technology stack
 
@@ -90,6 +90,12 @@ Gradle reports after a complete run:
 
 - `build/reports/tests/test/index.html`
 - `build/reports/tests/integrationTest/index.html`
+
+### M3.2 validation — 21 December 2026
+
+`./scripts/test-local.sh --offline` completed with **BUILD SUCCESSFUL** in 23 seconds: **294 tests passed** (208 unit/MVC and 86 real PostgreSQL integration tests), with zero failures, errors, or skipped tests. The run built the executable JAR and removed its disposable PostgreSQL container/network. New cases cover marking and undo, immediate eligibility changes, preserved zero ratings and viewings, unchanged profile evidence, version validation, stale/replayed forms, concurrent marking and undo, a failure after writing feedback that rolls back the new identity and feedback, unknown IDs, pagination beyond the current pool, escaped titles, CSRF/origin checks, and real HTTP forms. Feedback operations also pass with the external source disabled.
+
+`./scripts/test-persistence.sh` passed both `--force-recreate` and `down`/`up`, preserving the same named volume and byte-identical snapshots, including feedback, movie revisions, and earlier fixtures. Its disposable container, network, and volume were removed. Only fictional fixtures and isolated databases were used. The JAR contains both current recommendation templates. The external client was unchanged, so the live Wikidata smoke tests were not repeated. The author approved these results and authorized publication and local Git synchronization on 21 December 2026.
 
 ### M3.1 validation — 21 December 2026
 
@@ -248,7 +254,7 @@ Wikidata replaced the proposed TMDB source with the author's approval on 18 Dece
 
 Open **Recomendações** (`/recommendations`) and choose **Atualizar candidatos**. A CSRF-protected POST requests up to five public discovery pages of twenty source IDs, reads entity details in batches of five within the existing 2 MB response limit, verifies the films, omits entities without a title in the supported languages, deduplicates identities, and atomically replaces the local pool with at most 100 movies. The [Wikibase search filter](https://www.mediawiki.org/wiki/Help:Extension:WikibaseCirrusSearch) uses only `haswbstatement:P31=Q11424`; it does not send titles from your history, ratings, or import contents. This is a partial catalog, independent of the movies you have watched. It uses the same CC0 structured metadata and source protections as the catalog adapter above.
 
-Opening or reloading the list reads PostgreSQL only. The pool and its last complete refresh survive application restarts. Any mapped movie with a viewing is excluded, including imported, incomplete, and unknown-completion activities. A mapped `NOT_INTERESTED` entry is also excluded; the table/filter are present, while user-facing feedback actions belong to M3.2. A rating without a viewing does not prove consumption and does not exclude a movie. Homonyms are not merged by title. Unresolved imports and watched local movies without a confirmed Wikidata identity prevent an absolute guarantee of unseen results; the page explains this limitation and links to pending imports.
+Opening or reloading the list reads PostgreSQL only. The pool and its last complete refresh survive application restarts. Any mapped movie with a viewing is excluded, including imported, incomplete, and unknown-completion activities. A mapped `NOT_INTERESTED` entry is also excluded; M3.2 provides the marking and undo actions described below. A rating without a viewing does not prove consumption and does not exclude a movie. Homonyms are not merged by title. Unresolved imports and watched local movies without a confirmed Wikidata identity prevent an absolute guarantee of unseen results; the page explains this limitation and links to pending imports.
 
 M3.0 provides the pool; M3.1 adds the local affinity ranking described below. There is no source popularity score, trained model, or where-to-watch data yet. Empty or fully excluded pools show an explicit insufficiency message. Inspect a candidate through the existing catalog detail/confirmation workflow; discovery itself creates no local movie, viewing, or rating.
 
@@ -278,6 +284,16 @@ The reference day is the generation timestamp's UTC date. A rating without event
 Scores sum signed contributions and express **affinity, not a probability**. Positive results show up to three largest positive contributions, identifying the actual source movie, feature, rating or weak unrated signal, viewing count, and contribution. All signed terms and their signal/repetition/recency factors remain in the transient result. A nonpositive total has no positive personalized explanation. No shared signals produce an explicitly general selection; only nonpositive shared evidence produces an insufficient-positive-affinity warning. No candidates produce the existing empty-pool message.
 
 Controlled fictional fixtures compare the same candidate pool with the general ID baseline and with `u=0`. Positive science-fiction evidence moves its matching candidate above an earlier unrelated ID; removing the weak unrated signal restores the general order when that was the only evidence. Zero/low ratings penalize matching features, repetitions saturate without reversing their sign, and old/recent dates and missing features are tested separately. These parameters are initial engineering choices, not personally calibrated or optimal weights. No personal dataset, temporal evaluation, Precision@K/Recall@K, or measured recommendation-quality improvement is claimed. Model training remains a separate M3A milestone.
+
+## Recommendation feedback — M3.2
+
+On **Recomendações** (`/recommendations`), choose **Sem interesse** for a movie. The CSRF-protected `POST /recommendations/{wikidataId}/feedback` uses cached metadata and the confirmed external identity. If necessary, it creates only a local movie identity; it does not add a viewing or rating. The next recommendation request excludes that identity without a remote refresh. Homonyms remain separate, and the feedback does not penalize genres or direction in the preference profile.
+
+Open **Filmes sem interesse — desfazer** (`/recommendations/feedback`) to review marked movies, their years, and marking dates. This local list has 25 entries per page and includes movies outside the current candidate pool. **Desfazer desinteresse** submits `POST /movies/{uuid}/feedback/delete`, removing only the feedback. The movie can return on the next recommendation request if it belongs to the current pool and has no viewings. Its local identity remains registered after undo.
+
+Both actions use a database transaction, row locking, versioned forms, and a 303 redirect. A monotonic `movie.version` survives undo and rejects duplicate or stale forms with HTTP 409, including old forms submitted after another mark/undo cycle. Ratings already use this revision: a concurrent rating change can require reloading a feedback form, and vice versa; feedback never changes the stored rating value or row. Invalid or unknown identifiers and missing/invalid revisions do not create personal records. Failed operations roll back the feedback and any new movie identity together.
+
+Marking, reviewing, and undoing feedback make no external HTTP requests and remain available with `CATALOG_ENABLED=false`. M3.2 reuses the V7 table and existing exclusion filter, without new dependencies or database migrations.
 
 ## CI and releases
 
@@ -313,7 +329,7 @@ Workflow YAML, action inputs/commit pins, job permissions/dependencies, environm
 
 | Path | Purpose |
 |---|---|
-| `src/main/java/com/mayezer/streaminghistory` | Application entry point, local security, MVC pages, history, personal ratings, Wikidata catalog, Netflix reconciliation, independent candidates, and affinity ranking |
+| `src/main/java/com/mayezer/streaminghistory` | Application entry point, local security, MVC pages, history, personal ratings, Wikidata catalog, Netflix reconciliation, independent candidates, affinity ranking, and recommendation feedback |
 | `src/main/resources/db/migration` | Versioned Flyway migrations |
 | `src/main/resources/templates` | Thymeleaf pages |
 | `src/main/resources/static` | Local CSS |
@@ -337,4 +353,4 @@ Repository: [Mayezer/streaming_history](https://github.com/Mayezer/streaming_his
 
 Each increment is published to GitHub after its tests are approved. M1.1 passed all 65 tests in the author's terminal and is approved for publication under the agreed workflow. Tokens, `.env`, real viewing history, database dumps, datasets, and private models stay out of Git. M1.2 passed all 112 tests in the author's terminal and is approved for publication under the agreed workflow. M1.3 uses Wikidata as the catalog source and passed local unit, integration, persistence, and real-source verification. The author approved publication through the agreed test workflow. M2.0 source-contract documentation and its fictional fixture are preserved. M2.1 is implemented and its tests are approved for publication. M2.2 passed 235 tests and the persistence checks; the author approved publication and local Git synchronization on 21 December 2026.
 
-M3.0 passed 263 deterministic tests, two separate real Wikidata smoke tests, and persistence checks. The author approved the tests and authorized publication and local Git synchronization on 21 December 2026. M3.1 passed all 281 tests and implements the local profile/ranking; the author approved publication and local Git synchronization on 21 December 2026. Feedback actions (M3.2), model training, regional availability, and export/restore remain future milestones.
+M3.0 passed 263 deterministic tests, two separate real Wikidata smoke tests, and persistence checks. The author approved the tests and authorized publication and local Git synchronization on 21 December 2026. M3.1 passed all 281 tests and implements the local profile/ranking; the author approved publication and local Git synchronization on 21 December 2026. M3.2 passed 294 tests and the separate persistence checks; the author approved publication and local Git synchronization on 21 December 2026. Model training, regional availability, and export/restore remain future milestones.

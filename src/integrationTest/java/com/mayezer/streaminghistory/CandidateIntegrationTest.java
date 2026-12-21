@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CountDownLatch;
 
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterEach;
@@ -125,6 +126,180 @@ class CandidateIntegrationTest {
         var film = new Film("Q" + n, "Fictício " + n, null, 2026, null, null, List.of(genre), List.of(), 2);
         Instant now = Instant.now();
         catalog.save(new Snapshot(film, now, now.plusSeconds(86400)));
+    }
+
+    @Test void dismissCreatesOnlyAnIdentityAndUndoRestoresEligibilityWithoutHttpOrProfileChanges() {
+        service.refresh();
+        var evidence = repository.evidence();
+        var before = jdbc.queryForMap("SELECT (SELECT count(*) FROM viewing_event) AS viewings, (SELECT count(*) FROM personal_rating) AS ratings");
+        service.dismiss("Q980001", 0L);
+        UUID id = catalog.localId("Q980001").orElseThrow();
+        movies.add(id);
+        assertThat(ids()).doesNotContain("Q980001").contains("Q980002");
+        var entry = service.feedback(0).items().getFirst();
+        assertThat(entry.movieId()).isEqualTo(id);
+        assertThat(entry.version()).isOne();
+        assertThat(entry.updatedAt()).isNotNull();
+        assertThat(jdbc.queryForObject("SELECT version FROM recommendation_feedback WHERE movie_id = ?", Long.class, id)).isOne();
+        service.undoFeedback(id, entry.version());
+        assertThat(ids()).contains("Q980001");
+        assertThat(catalog.localId("Q980001")).contains(id);
+        assertThat(ratings.rating(id).version()).isEqualTo(2);
+        assertThat(service.feedback(0).items()).isEmpty();
+        assertThat(repository.evidence()).isEqualTo(evidence);
+        assertThat(jdbc.queryForMap("SELECT (SELECT count(*) FROM viewing_event) AS viewings, (SELECT count(*) FROM personal_rating) AS ratings")).isEqualTo(before);
+        assertThat(client.requests).isOne();
+    }
+
+    @Test void feedbackPreservesZeroRatingAndEveryViewingAndUndoStillExcludesWatchedMovies() {
+        service.refresh();
+        UUID id = local("Q980001");
+        ratings.save(id, "0", 0L);
+        var rating = jdbc.queryForMap("SELECT * FROM personal_rating WHERE movie_id = ?", id);
+        service.dismiss("Q980001", 1L);
+        viewing(id, Completion.INCOMPLETE);
+        history.add(new ViewingForm(id, UUID.randomUUID(), 0L, LocalDate.of(2026, 12, 2),
+                null, null, null, Precision.DATE, null, Completion.UNKNOWN, false));
+        var events = jdbc.queryForList("SELECT * FROM viewing_event WHERE movie_id = ? ORDER BY id", id);
+        service.undoFeedback(id, 2L);
+        assertThat(jdbc.queryForMap("SELECT * FROM personal_rating WHERE movie_id = ?", id)).isEqualTo(rating);
+        assertThat(jdbc.queryForList("SELECT * FROM viewing_event WHERE movie_id = ? ORDER BY id", id)).isEqualTo(events);
+        assertThat(ids()).doesNotContain("Q980001").contains("Q980002");
+        assertThat(history.summary(id).total()).isEqualTo(2);
+        assertThat(ratings.rating(id).scoreTenths()).isZero();
+        assertThat(client.requests).isOne();
+    }
+
+    @Test void staleFormsCannotRecreateFeedbackAfterUndoOrUndoANewerDecision() {
+        service.refresh();
+        UUID id = local("Q980001");
+        assertThatThrownBy(() -> service.undoFeedback(id, 0L)).isInstanceOfSatisfying(HistoryProblem.class,
+                e -> assertThat(e.status()).isEqualTo(409));
+        service.dismiss("Q980001", 0L);
+        assertThatThrownBy(() -> service.dismiss("Q980001", 0L)).isInstanceOfSatisfying(HistoryProblem.class,
+                e -> assertThat(e.status()).isEqualTo(409));
+        service.undoFeedback(id, 1L);
+        assertThatThrownBy(() -> service.dismiss("Q980001", 0L)).isInstanceOfSatisfying(HistoryProblem.class,
+                e -> assertThat(e.status()).isEqualTo(409));
+        service.dismiss("Q980001", 2L);
+        assertThatThrownBy(() -> service.undoFeedback(id, 1L)).isInstanceOfSatisfying(HistoryProblem.class,
+                e -> assertThat(e.status()).isEqualTo(409));
+        ratings.save(id, "9,5", 3L);
+        assertThatThrownBy(() -> service.undoFeedback(id, 3L)).isInstanceOfSatisfying(HistoryProblem.class,
+                e -> assertThat(e.status()).isEqualTo(409));
+        service.undoFeedback(id, 4L);
+        assertThat(ratings.rating(id).scoreTenths()).isEqualTo(95);
+        assertThat(ratings.rating(id).version()).isEqualTo(5);
+    }
+
+    @Test void failedFeedbackRollsBackItsNewMovieIdentityAndFeedbackAndInvalidInputWritesNothing() {
+        service.refresh();
+        long before = jdbc.queryForObject("SELECT count(*) FROM movie", Long.class);
+        assertThatThrownBy(() -> service.dismiss("Q980001", 9L)).isInstanceOfSatisfying(HistoryProblem.class,
+                e -> assertThat(e.status()).isEqualTo(409));
+        assertThat(catalog.localId("Q980001")).isEmpty();
+        assertThatThrownBy(() -> service.dismiss("Q980999", 0L)).isInstanceOfSatisfying(HistoryProblem.class,
+                e -> assertThat(e.status()).isEqualTo(404));
+        assertThatThrownBy(() -> service.undoFeedback(UUID.randomUUID(), 0L)).isInstanceOfSatisfying(HistoryProblem.class,
+                e -> assertThat(e.status()).isEqualTo(404));
+        doAnswer(invocation -> {
+            invocation.callRealMethod();
+            throw new HistoryProblem(503, "Falha fictícia após gravar feedback.");
+        }).when(repository).saveFeedback(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyLong());
+        assertThatThrownBy(() -> service.dismiss("Q980001", 0L)).isInstanceOf(HistoryProblem.class);
+        assertThat(catalog.localId("Q980001")).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM movie", Long.class)).isEqualTo(before);
+        assertThat(service.feedback(0).items()).isEmpty();
+        assertThat(ids()).hasSize(5);
+    }
+
+    @Test void concurrentDismissalsCreateOneIdentityAndConcurrentUndoHasOnlyOneWinner() throws Exception {
+        service.refresh();
+        var start = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var actions = java.util.stream.IntStream.range(0, 2).mapToObj(i -> executor.submit(() -> {
+                assertThat(start.await(10, TimeUnit.SECONDS)).isTrue();
+                try { service.dismiss("Q980001", 0L); return 303; }
+                catch (HistoryProblem problem) { return problem.status(); }
+            })).toList();
+            start.countDown();
+            var results = new ArrayList<Integer>();
+            for (var action : actions) results.add(action.get(10, TimeUnit.SECONDS));
+            UUID id = catalog.localId("Q980001").orElseThrow();
+            movies.add(id);
+            assertThat(results).containsExactlyInAnyOrder(303, 409);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM movie_external_identity WHERE external_id = 'Q980001'", Long.class)).isOne();
+            var undoStart = new CountDownLatch(1);
+            var undos = java.util.stream.IntStream.range(0, 2).mapToObj(i -> executor.submit(() -> {
+                assertThat(undoStart.await(10, TimeUnit.SECONDS)).isTrue();
+                try { service.undoFeedback(id, 1L); return 303; }
+                catch (HistoryProblem problem) { return problem.status(); }
+            })).toList();
+            undoStart.countDown();
+            results.clear();
+            for (var action : undos) results.add(action.get(10, TimeUnit.SECONDS));
+            assertThat(results).containsExactlyInAnyOrder(303, 409);
+            assertThat(ratings.rating(id).version()).isEqualTo(2);
+            assertThat(ids()).contains("Q980001");
+        }
+    }
+
+    @Test void feedbackIsPaginatedAndRemainsUndoableAfterTheMovieLeavesThePool() throws Exception {
+        service.refresh();
+        for (int n = 980100; n < 980126; n++) {
+            features(n, new Named("Q900010", "Fictício"));
+            service.dismiss("Q" + n, 0L);
+            movies.add(catalog.localId("Q" + n).orElseThrow());
+        }
+        var first = service.feedback(0);
+        var second = service.feedback(1);
+        assertThat(first.total()).isEqualTo(26);
+        assertThat(first.items()).hasSize(25);
+        assertThat(first.hasNext()).isTrue();
+        assertThat(second.items()).hasSize(1).doesNotContainAnyElementsOf(first.items());
+        assertThat(second.hasNext()).isFalse();
+        assertThat(service.feedback(2).items()).isEmpty();
+        mvc.perform(get("/recommendations/feedback?page=1")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Anterior")))
+                .andExpect(content().string(containsString("Desfazer desinteresse")));
+        mvc.perform(get("/recommendations/feedback?page=-1")).andExpect(status().isBadRequest());
+        var entry = second.items().getFirst();
+        service.undoFeedback(entry.movieId(), entry.version());
+        assertThat(service.feedback(0).total()).isEqualTo(25);
+        assertThat(ids()).hasSize(5);
+        assertThat(client.requests).isOne();
+    }
+
+    @Test void realHttpFeedbackFormsPersistAndUndoWithCsrfAndWithoutRemoteCalls() throws Exception {
+        service.refresh();
+        try (var http = HttpClient.newBuilder().cookieHandler(new CookieManager()).connectTimeout(Duration.ofSeconds(5)).build()) {
+            String base = "http://127.0.0.1:" + port;
+            var page = http.send(HttpRequest.newBuilder(URI.create(base + "/recommendations")).build(), HttpResponse.BodyHandlers.ofString());
+            var token = Pattern.compile("name=\"_csrf\" value=\"([^\"]+)\"").matcher(page.body());
+            assertThat(token.find()).isTrue();
+            var mark = HttpRequest.newBuilder(URI.create(base + "/recommendations/Q980001/feedback"))
+                    .header("Content-Type", "application/x-www-form-urlencoded");
+            assertThat(http.send(mark.POST(HttpRequest.BodyPublishers.ofString("version=0")).build(), HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(403);
+            assertThat(http.send(mark.POST(HttpRequest.BodyPublishers.ofString("version=0&_csrf=" + token.group(1))).build(), HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(303);
+            UUID id = catalog.localId("Q980001").orElseThrow();
+            movies.add(id);
+            assertThat(ids()).doesNotContain("Q980001");
+            var blocked = http.send(HttpRequest.newBuilder(URI.create(base + "/recommendations/feedback")).build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(blocked.statusCode()).isEqualTo(200);
+            var undoToken = Pattern.compile("name=\"_csrf\" value=\"([^\"]+)\"").matcher(blocked.body());
+            assertThat(undoToken.find()).isTrue();
+            assertThat(blocked.body()).contains("name=\"version\" value=\"1\"");
+            var undo = HttpRequest.newBuilder(URI.create(base + "/movies/" + id + "/feedback/delete"))
+                    .header("Content-Type", "application/x-www-form-urlencoded");
+            assertThat(http.send(undo.POST(HttpRequest.BodyPublishers.ofString("version=1")).build(), HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(403);
+            var result = http.send(undo.POST(HttpRequest.BodyPublishers.ofString("version=1&_csrf=" + undoToken.group(1))).build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(result.statusCode()).isEqualTo(303);
+            assertThat(result.headers().firstValue("Location")).contains("/recommendations/feedback");
+            assertThat(ids()).contains("Q980001");
+            assertThat(history.summary(id).total()).isZero();
+            assertThat(ratings.rating(id).scoreTenths()).isNull();
+            assertThat(client.requests).isOne();
+        }
     }
 
     @Test void ranksTheSameEligiblePoolAndUsesCommittedRatingAndMetadataChangesWithoutHttp() throws Exception {

@@ -11,7 +11,8 @@ import com.mayezer.streaminghistory.catalog.CatalogData.Named;
 
 public final class CandidateData {
     private CandidateData() {}
-    public record Candidate(Snapshot snapshot, UUID localId) {}
+    public record Candidate(Snapshot snapshot, UUID localId, long version) {}
+    public record Feedback(UUID movieId, String title, Integer year, long version, Instant updatedAt) {}
     public record Refresh(Instant attemptedAt, Instant succeededAt, String errorCode) {}
     public record Pool(List<Candidate> items, int total, long unresolved, Refresh refresh, Instant generatedAt) {}
     public record Evidence(UUID movieId, Film film, Integer scoreTenths, List<LocalDate> dates) {}

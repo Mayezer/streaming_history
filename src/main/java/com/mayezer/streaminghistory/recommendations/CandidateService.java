@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.mayezer.streaminghistory.catalog.CatalogData.Film;
 import com.mayezer.streaminghistory.catalog.WikidataClient;
 import com.mayezer.streaminghistory.history.HistoryProblem;
+import com.mayezer.streaminghistory.history.HistoryData.Page;
 import static com.mayezer.streaminghistory.recommendations.CandidateData.*;
 
 @Service
@@ -45,6 +47,40 @@ public class CandidateService {
     }
     public boolean running() { return running.get(); }
     public boolean enabled() { return enabled; }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Page<Feedback> feedback(int page) {
+        if (page < 0 || page > 1_000_000) throw new HistoryProblem(400, "Página inválida.");
+        return repository.feedback(page);
+    }
+
+    @Transactional
+    public void dismiss(String externalId, Long version) {
+        requireVersion(version);
+        if (externalId == null || !externalId.matches("Q[1-9][0-9]{0,14}")) {
+            throw new HistoryProblem(400, "Identificador Wikidata inválido.");
+        }
+        UUID movieId = repository.feedbackMovie(externalId);
+        Feedback current = repository.lockFeedback(movieId);
+        if (current.version() != version || current.updatedAt() != null) conflict();
+        repository.saveFeedback(movieId, current.version() + 1);
+    }
+
+    @Transactional
+    public void undoFeedback(UUID movieId, Long version) {
+        requireVersion(version);
+        Feedback current = repository.lockFeedback(movieId);
+        if (current.version() != version || current.updatedAt() == null) conflict();
+        repository.deleteFeedback(movieId);
+    }
+
+    private static void requireVersion(Long version) {
+        if (version == null || version < 0) throw new HistoryProblem(422, "Versão: recarregue a página antes de alterar o desinteresse.");
+    }
+
+    private static void conflict() {
+        throw new HistoryProblem(409, "O filme ou o desinteresse foi alterado. Recarregue a página antes de tentar novamente.");
+    }
 
     public void refresh() {
         if (!enabled) throw new HistoryProblem(503, "O catálogo externo está desativado. Os candidatos locais continuam disponíveis.");

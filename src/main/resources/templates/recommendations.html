@@ -3,7 +3,8 @@
 <head th:replace="~{fragments :: head('Recomendações')}"></head>
 <body><main>
     <nav th:replace="~{fragments :: nav}"></nav>
-    <h1>Recomendações — M3.1</h1>
+    <h1>Recomendações — M3.2</h1>
+    <p><a th:href="@{/recommendations/feedback}">Filmes sem interesse — desfazer</a></p>
     <p th:text="'Estratégia: ' + ${ranking.strategy} + ' — baseline local, sem treino de modelo.'"></p>
     <div th:switch="${ranking.mode.name()}" role="status">
         <p th:case="'PERSONALIZED'">Ordenação por afinidade com suas notas e visualizações identificadas.</p>
@@ -12,7 +13,7 @@
         <p th:case="'EMPTY'">Seleção geral, não personalizada: conjunto sem candidatos elegíveis.</p>
     </div>
     <p>Gêneros e direção conhecidos entram no cálculo. Palavras-chave e popularidade não estão disponíveis nesta fonte.
-        A pontuação expressa afinidade, sem probabilidade de gostar. Recarregue para aplicar alterações nas notas ou no histórico.</p>
+        A pontuação expressa afinidade, sem probabilidade de gostar. Recarregue para aplicar alterações nas notas, no histórico ou no desinteresse.</p>
     <p>Fonte: <a href="https://www.wikidata.org/wiki/Wikidata:Licensing">Wikidata, dados estruturados CC0</a>.
         Até 100 filmes por atualização; cobertura parcial, sem medida de popularidade ou informação de onde assistir.</p>
     <p>O histórico e as notas ficam neste computador. A atualização consulta somente o catálogo público de filmes.</p>
@@ -54,6 +55,11 @@
         <p th:text="'Wikidata: ' + ${candidate.snapshot.film.id}"></p>
         <div th:replace="~{catalog-fragments :: metadata(${candidate.snapshot})}"></div>
         <a th:if="${candidate.localId != null}" th:href="@{/movies/{id}(id=${candidate.localId})}">Abrir filme local</a>
+        <form th:action="@{/recommendations/{id}/feedback(id=${candidate.snapshot.film.id})}" method="post">
+            <input type="hidden" name="version" th:value="${candidate.version}">
+            <button type="submit" th:aria-label="'Sem interesse em ' + ${candidate.snapshot.film.title}">Sem interesse</button>
+        </form>
     </article>
+    <p>Marcar sem interesse exclui somente esta obra das próximas sugestões. Não registra visualização, não atribui nota e não penaliza gêneros ou direção.</p>
 </main></body>
 </html>

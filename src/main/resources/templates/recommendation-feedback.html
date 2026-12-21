@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Filmes sem interesse')}"></head>
+<body><main>
+    <nav th:replace="~{fragments :: nav}"></nav>
+    <h1>Filmes sem interesse</h1>
+    <p><a th:href="@{/recommendations}">Voltar às recomendações</a></p>
+    <p>Desfazer permite novas sugestões desta obra se ela estiver no conjunto atual e não tiver visualizações registradas.
+        A ação preserva notas e visualizações. O filme continua cadastrado para manter sua identidade.</p>
+    <p th:if="${feedback.items.isEmpty()}" role="status">Nenhum filme sem interesse nesta página.</p>
+    <article th:each="item : ${feedback.items}">
+        <h2><a th:href="@{/movies/{id}(id=${item.movieId})}" th:text="${item.title}"></a></h2>
+        <p th:text="'Ano: ' + ${item.year ?: 'desconhecido'}"></p>
+        <p th:text="'Marcado em (UTC): ' + ${item.updatedAt}"></p>
+        <form th:action="@{/movies/{id}/feedback/delete(id=${item.movieId})}" method="post">
+            <input type="hidden" name="version" th:value="${item.version}">
+            <button type="submit" th:aria-label="'Desfazer desinteresse em ' + ${item.title}">Desfazer desinteresse</button>
+        </form>
+    </article>
+    <nav aria-label="Paginação de filmes sem interesse">
+        <a th:if="${feedback.number > 0}" th:href="@{/recommendations/feedback(page=${feedback.number - 1})}">Anterior</a>
+        <span th:text="'Página ' + ${feedback.number + 1}"></span>
+        <a th:if="${feedback.hasNext()}" th:href="@{/recommendations/feedback(page=${feedback.number + 1})}">Próxima</a>
+    </nav>
+</main></body>
+</html>

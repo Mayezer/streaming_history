@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -27,6 +28,53 @@ class CandidateServiceTest {
     final CandidateService service = new CandidateService(repository, client, true, Clock.fixed(NOW, ZoneOffset.UTC));
 
     static Film film(int n) { return new Film("Q" + n, "Fictício " + n, null, null, null, null, List.of(), List.of(), 1); }
+
+    @Test void feedbackRejectsInvalidIdentifiersVersionsAndPagesBeforeWriting() {
+        for (String id : new String[]{null, "Q0", "Q-1", "Q1234567890123456", "<script>"}) {
+            assertThatThrownBy(() -> service.dismiss(id, 0L)).isInstanceOfSatisfying(HistoryProblem.class,
+                    e -> assertThat(e.status()).isEqualTo(400));
+        }
+        for (Long version : new Long[]{null, -1L}) {
+            assertThatThrownBy(() -> service.dismiss("Q900001", version)).isInstanceOfSatisfying(HistoryProblem.class,
+                    e -> assertThat(e.status()).isEqualTo(422));
+            assertThatThrownBy(() -> service.undoFeedback(UUID.randomUUID(), version)).isInstanceOfSatisfying(HistoryProblem.class,
+                    e -> assertThat(e.status()).isEqualTo(422));
+        }
+        for (int page : new int[]{-1, 1_000_001}) {
+            assertThatThrownBy(() -> service.feedback(page)).isInstanceOfSatisfying(HistoryProblem.class,
+                    e -> assertThat(e.status()).isEqualTo(400));
+        }
+        verifyNoInteractions(repository, client);
+    }
+
+    @Test void feedbackRemainsAvailableWithTheRemoteSourceDisabled() {
+        UUID id = UUID.randomUUID();
+        var disabled = new CandidateService(repository, client, false);
+        when(repository.feedbackMovie("Q900001")).thenReturn(id);
+        when(repository.lockFeedback(id)).thenReturn(new Feedback(id, null, null, 3, null));
+        disabled.dismiss("Q900001", 3L);
+        verify(repository).saveFeedback(id, 4);
+        when(repository.lockFeedback(id)).thenReturn(new Feedback(id, null, null, 4, NOW));
+        disabled.undoFeedback(id, 4L);
+        verify(repository).deleteFeedback(id);
+        verifyNoInteractions(client);
+    }
+
+    @Test void feedbackRejectsStaleVersionsRepeatedDismissalsAndUndoWithoutFeedback() {
+        UUID id = UUID.randomUUID();
+        when(repository.feedbackMovie("Q900001")).thenReturn(id);
+        for (Feedback current : List.of(new Feedback(id, null, null, 2, null), new Feedback(id, null, null, 1, NOW))) {
+            when(repository.lockFeedback(id)).thenReturn(current);
+            assertThatThrownBy(() -> service.dismiss("Q900001", 1L)).isInstanceOfSatisfying(HistoryProblem.class,
+                    e -> assertThat(e.status()).isEqualTo(409));
+        }
+        when(repository.lockFeedback(id)).thenReturn(new Feedback(id, null, null, 2, null));
+        assertThatThrownBy(() -> service.undoFeedback(id, 2L)).isInstanceOfSatisfying(HistoryProblem.class,
+                e -> assertThat(e.status()).isEqualTo(409));
+        verify(repository, never()).saveFeedback(any(), anyLong());
+        verify(repository, never()).deleteFeedback(any());
+        verifyNoInteractions(client);
+    }
 
     @Test void discoveryIsBoundedToFivePagesAndOneHundredMovies() {
         for (int page = 0; page < 5; page++) {

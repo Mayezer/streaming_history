@@ -25,7 +25,7 @@ class ContentRankingTest {
     static Film science(String id) { return film(id, List.of(SCIENCE), List.of()); }
     static Pool pool(Film... films) {
         return new Pool(java.util.Arrays.stream(films).map(f ->
-                new Candidate(new Snapshot(f, NOW, NOW.plusSeconds(86400)), null)).toList(), films.length, 0, null, NOW);
+                new Candidate(new Snapshot(f, NOW, NOW.plusSeconds(86400)), null, 0)).toList(), films.length, 0, null, NOW);
     }
     static Evidence evidence(Film film, Integer score, LocalDate... dates) {
         return new Evidence(UUID.nameUUIDFromBytes(film.id().getBytes(java.nio.charset.StandardCharsets.UTF_8)), film, score, List.of(dates));
