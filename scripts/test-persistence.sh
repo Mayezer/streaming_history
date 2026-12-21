@@ -49,6 +49,7 @@ check_volume "$first_container"
 "${psql[@]}" < src/main/resources/db/migration/V5__create_import_staging.sql
 "${psql[@]}" < src/main/resources/db/migration/V6__create_import_reconciliation.sql
 "${psql[@]}" < src/main/resources/db/migration/V7__create_candidate_pool.sql
+"${psql[@]}" < src/main/resources/db/migration/V8__create_watch_availability.sql
 "${psql[@]}" <<'SQL'
 BEGIN;
 INSERT INTO movie (id, user_title, user_year) VALUES
@@ -75,6 +76,9 @@ INSERT INTO movie_external_identity(movie_id, provider, media_type, external_id)
 INSERT INTO catalog_metadata(provider, external_id, document, fetched_at, expires_at) VALUES
     ('WIKIDATA', 'Q900002', '{"id":"Q900002","title":"Candidato fictício","revision":1}', '2026-12-21 00:00:00+00', '2026-12-22 00:00:00+00');
 INSERT INTO candidate_pool VALUES ('WIKIDATA', 'Q900002');
+INSERT INTO watch_availability(external_id, country, source, document, fetched_at, expires_at, attempted_at, error_code) VALUES
+    ('Q900002', 'BR', 'MOVIE_OF_THE_NIGHT', '{"imdbId":"tt1234567","offers":[{"service":"Serviço fictício","modality":"RENT","addon":null,"link":"https://example.com/film","expiresAt":null}]}',
+     '2026-12-21 00:00:00+00', '2026-12-22 00:00:00+00', '2026-12-21 01:00:00+00', 'SOURCE_UNAVAILABLE');
 INSERT INTO candidate_refresh(singleton, attempted_at, succeeded_at, error_code) VALUES
     (true, '2026-12-21 01:00:00+00', '2026-12-21 00:00:00+00', 'SOURCE_UNAVAILABLE');
 INSERT INTO recommendation_feedback(movie_id, kind, version) VALUES
@@ -116,6 +120,7 @@ SELECT 'receipt|' || to_jsonb(r)::text FROM source_record r ORDER BY id;
 SELECT 'candidate|' || to_jsonb(p)::text FROM candidate_pool p ORDER BY provider, external_id;
 SELECT 'refresh|' || to_jsonb(r)::text FROM candidate_refresh r;
 SELECT 'feedback|' || to_jsonb(f)::text FROM recommendation_feedback f ORDER BY movie_id;
+SELECT 'availability|' || to_jsonb(a)::text FROM watch_availability a ORDER BY external_id, country, source;
 SELECT 'total|' || count(*) || '|last|' || max(observed_date) FROM viewing_event;
 SQL
 }
@@ -124,7 +129,7 @@ python3 - "$test_dir/before" <<'PY'
 import json, sys
 from pathlib import Path
 lines = Path(sys.argv[1]).read_text().splitlines()
-assert len(lines) == 22 and lines[-1] == 'total|3|last|2026-12-10', 'Fixture inicial incorreta'
+assert len(lines) == 23 and lines[-1] == 'total|3|last|2026-12-10', 'Fixture inicial incorreta'
 events = [json.loads(line.split('|', 1)[1]) for line in lines if line.startswith('viewing|')]
 assert {event['time_precision'] for event in events} == {'DATE', 'LOCAL_TIME', 'INSTANT'}
 date = next(event for event in events if event['time_precision'] == 'DATE')
@@ -153,6 +158,12 @@ assert candidate == {'provider': 'WIKIDATA', 'external_id': 'Q900002'}
 assert refresh['error_code'] == 'SOURCE_UNAVAILABLE' and refresh['succeeded_at'] is not None
 assert refresh['attempted_at'] > refresh['succeeded_at']
 assert feedback['kind'] == 'NOT_INTERESTED' and feedback['version'] == 0
+availability = json.loads(next(line.split('|', 1)[1] for line in lines if line.startswith('availability|')))
+assert availability['country'] == 'BR' and availability['source'] == 'MOVIE_OF_THE_NIGHT'
+assert availability['document']['imdbId'] == 'tt1234567'
+assert availability['document']['offers'][0]['modality'] == 'RENT'
+assert availability['error_code'] == 'SOURCE_UNAVAILABLE' and availability['fetched_at'] is not None
+assert availability['attempted_at'] > availability['fetched_at']
 PY
 
 "${compose[@]}" up -d --force-recreate --wait --wait-timeout 60
@@ -172,4 +183,4 @@ check_volume "$third_container"
 snapshot > "$test_dir/after-down-up"
 cmp "$test_dir/before" "$test_dir/after-down-up"
 printf 'PASS: down/up preservou o volume e todos os registros.\n'
-printf 'PASS: filme, visualizações, nota zero, versões, datas, precisão, plataforma, comando, metadados, identidade, staging, procedência/supressão, candidatos, atualização e filtro de feedback preservados.\n'
+printf 'PASS: filme, visualizações, nota zero, versões, datas, precisão, plataforma, comando, metadados, identidade, staging, procedência/supressão, candidatos, atualização, feedback e disponibilidade BR preservados.\n'

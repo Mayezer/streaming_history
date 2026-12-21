@@ -18,6 +18,8 @@ import com.mayezer.streaminghistory.catalog.CatalogData.Named;
 import com.mayezer.streaminghistory.config.SecurityConfiguration;
 import com.mayezer.streaminghistory.history.HistoryProblem;
 import com.mayezer.streaminghistory.history.HistoryData.Page;
+import com.mayezer.streaminghistory.availability.AvailabilityService;
+import com.mayezer.streaminghistory.availability.AvailabilityData.*;
 import static com.mayezer.streaminghistory.recommendations.CandidateData.*;
 import static org.hamcrest.Matchers.*;
 import static org.mockito.Mockito.*;
@@ -31,13 +33,52 @@ class CandidateWebTest {
     static final Instant NOW = Instant.parse("2026-12-21T12:00:00Z");
     @Autowired MockMvc mvc;
     @MockitoBean CandidateService service;
+    @MockitoBean AvailabilityService availability;
 
     @BeforeEach void setup() {
         when(service.enabled()).thenReturn(true);
+        when(availability.cached(anyList())).thenAnswer(call -> {
+            java.util.Map<String, View> views = new java.util.HashMap<>();
+            List<String> ids = call.getArgument(0);
+            for (String id : ids) views.put(id, new View(null, null, true, false));
+            return views;
+        });
         setPool(new Pool(List.of(), 0, 0, null, NOW));
     }
 
     void setPool(Pool pool) { when(service.recommendations()).thenReturn(ContentRanking.rank(pool, List.of())); }
+
+    @Test void availabilityRequiresCsrfAndOriginAndReturnsAnEscapedFragmentOrFullPage() throws Exception {
+        var offers = List.of(new Offer("<script>Serviço</script>", Modality.ADDON, "Canal adicional", "https://example.com/film", null));
+        var view = new View(new Entry(new Result("tt1234567", offers), NOW, NOW.plusSeconds(86400), NOW, null), null, true, true);
+        when(availability.lookup("Q900001")).thenReturn(view);
+        when(availability.local("Q900001")).thenReturn(view);
+        String path = "/recommendations/Q900001/availability";
+        mvc.perform(post(path)).andExpect(status().isForbidden());
+        mvc.perform(post(path).with(csrf()).header("Origin", "https://example.com")).andExpect(status().isForbidden());
+        verify(availability, never()).lookup(anyString());
+        mvc.perform(post(path).with(csrf()).header("X-Availability-Fragment", "true"))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("&lt;script&gt;Serviço")))
+                .andExpect(content().string(not(containsString("<script>"))))
+                .andExpect(content().string(not(containsString("<main>"))))
+                .andExpect(content().string(containsString("Assinatura adicional")))
+                .andExpect(content().string(containsString("Disponibilidade desatualizada")))
+                .andExpect(content().string(containsString("name=\"_csrf\"")))
+                .andExpect(content().string(containsString("Consulta (UTC)")));
+        mvc.perform(post(path).with(csrf())).andExpect(status().isOk()).andExpect(content().string(containsString("Voltar às recomendações")));
+        mvc.perform(get(path)).andExpect(status().isOk());
+        verify(availability, times(2)).lookup("Q900001");
+        verify(availability).local("Q900001");
+    }
+
+    @Test void unavailableAndUnidentifiedAvailabilityDoNotClaimUniversalAbsence() throws Exception {
+        String path = "/recommendations/Q900001/availability";
+        when(availability.local("Q900001")).thenReturn(new View(new Entry(new Result(null, List.of()), NOW, NOW.plusSeconds(86400), NOW, null), null, false, false));
+        mvc.perform(get(path)).andExpect(status().isOk()).andExpect(content().string(containsString("Identidade IMDb ausente ou ambígua")))
+                .andExpect(content().string(containsString("sem chave configurada")));
+        when(availability.local("Q900001")).thenReturn(new View(new Entry(new Result("tt1234567", List.of()), NOW, NOW.plusSeconds(86400), NOW, null), null, true, false));
+        mvc.perform(get(path)).andExpect(status().isOk()).andExpect(content().string(containsString("Não há informação de oferta BR nesta fonte")));
+    }
 
     @Test void feedbackPageEscapesTitlesAndRendersVersionedUndoAndPagination() throws Exception {
         UUID id = UUID.randomUUID();

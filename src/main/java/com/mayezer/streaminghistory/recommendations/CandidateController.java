@@ -9,12 +9,18 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.servlet.view.RedirectView;
+import com.mayezer.streaminghistory.availability.AvailabilityService;
 
 @Controller
 public class CandidateController {
     private final CandidateService candidates;
-    public CandidateController(CandidateService candidates) { this.candidates = candidates; }
+    private final AvailabilityService availability;
+    public CandidateController(CandidateService candidates, AvailabilityService availability) {
+        this.candidates = candidates;
+        this.availability = availability;
+    }
 
     @GetMapping("/recommendations")
     String list(Model model) {
@@ -23,7 +29,23 @@ public class CandidateController {
         model.addAttribute("ranking", ranking);
         model.addAttribute("running", candidates.running());
         model.addAttribute("enabled", candidates.enabled());
+        model.addAttribute("availability", availability.cached(ranking.items().stream()
+                .map(item -> item.candidate().snapshot().film().id()).toList()));
         return "recommendations";
+    }
+
+    @GetMapping("/recommendations/{id}/availability")
+    String availability(@PathVariable String id, Model model) {
+        model.addAttribute("id", id);
+        model.addAttribute("availability", availability.local(id));
+        return "availability";
+    }
+
+    @PostMapping("/recommendations/{id}/availability")
+    String lookup(@PathVariable String id, @RequestHeader(name = "X-Availability-Fragment", defaultValue = "false") boolean fragment, Model model) {
+        model.addAttribute("id", id);
+        model.addAttribute("availability", availability.lookup(id));
+        return fragment ? "availability-fragments :: availability(id=${id}, availability=${availability})" : "availability";
     }
 
     @PostMapping("/recommendations/refresh")

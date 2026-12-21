@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org"><body>
+<section th:fragment="availability(id, availability)" th:id="'availability-' + ${id}" aria-live="polite" aria-atomic="true">
+    <h3>Onde assistir no Brasil</h3>
+    <p th:if="${availability == null or !availability.enabled}">Consulta externa desativada ou sem chave configurada. Informação atual desconhecida.</p>
+    <p th:if="${availability != null and availability.warning != null}" role="status" th:text="${availability.warning}"></p>
+    <th:block th:if="${availability != null and availability.cache != null and availability.cache.result != null}" th:with="cache=${availability.cache}">
+        <p th:if="${availability.stale}" role="status">Disponibilidade desatualizada. Estas são informações anteriores, sem confirmação de oferta atual.</p>
+        <p th:if="${!availability.stale}">Consulta recente; a oferta pode ter mudado.</p>
+        <p th:if="${cache.result.imdbId == null}">Identidade IMDb ausente ou ambígua no Wikidata. A fonte de disponibilidade não foi consultada.</p>
+        <th:block th:if="${cache.result.imdbId != null}">
+            <p th:if="${cache.result.offers.isEmpty()}">Não há informação de oferta BR nesta fonte. Isso não significa que o filme não esteja em nenhum serviço.</p>
+            <ul th:if="${!cache.result.offers.isEmpty()}">
+                <li th:each="offer : ${cache.result.offers}">
+                    <span th:text="${offer.service} + ' — ' + ${offer.modality.label()}"></span>
+                    <span th:if="${offer.addon != null}" th:text="' (' + ${offer.addon} + ')'"></span>
+                    <a th:if="${offer.link != null}" th:href="${offer.link}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Conferir na fonte</a>
+                </li>
+            </ul>
+        </th:block>
+        <p th:text="'Consulta (UTC): ' + ${cache.fetchedAt} + '; validade do cache (UTC): ' + ${cache.expiresAt}"></p>
+    </th:block>
+    <p th:if="${availability != null and (availability.cache == null or availability.cache.result == null)}">Disponibilidade ainda desconhecida.</p>
+    <p>Informações de disponibilidade fornecidas por <a href="https://www.movieofthenight.com/about/api" rel="noreferrer">Streaming Availability API by Movie of the Night</a>.
+        Identificação: Wikidata/IMDb. Cobertura parcial; assinatura não confirma inclusão no seu plano. Confirme região, preço e condições no serviço.</p>
+    <form th:action="@{/recommendations/{id}/availability(id=${id})}" method="post" data-availability>
+        <button type="submit" th:disabled="${availability == null or !availability.enabled}">Consultar disponibilidade BR</button>
+        <p data-progress role="status">Uma consulta por filme solicitado; cache válido é reutilizado por até 24 horas.</p>
+    </form>
+</section>
+</body></html>

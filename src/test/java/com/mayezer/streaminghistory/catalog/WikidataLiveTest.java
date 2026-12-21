@@ -6,6 +6,10 @@ import static org.assertj.core.api.Assertions.*;
 
 @Tag("liveCatalog")
 class WikidataLiveTest {
+    @Test void resolvesPublicImdbIdentityForAvailability() {
+        assertThat(new WikidataClient().imdbId("Q47703")).contains("tt0068646");
+    }
+
     @Test void discoversVerifiedMoviesWithoutUsingAnyPersonalInput() {
         var films = new WikidataClient().discover(0).films();
         assertThat(films).isNotEmpty().hasSizeLessThanOrEqualTo(20);

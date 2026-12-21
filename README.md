@@ -1,8 +1,8 @@
 # Streaming History
 
-A personal application for keeping movie viewing history and ratings in one place and recommending unwatched candidates from local preference signals. Future milestones will train a recommendation model and show where to watch movies in Brazil. Built by Mayezer Santana de Souza as a learning and Software Engineering portfolio project.
+A personal application for keeping movie viewing history and ratings in one place and recommending unwatched candidates from local preference signals. Recommendations include an optional, on-demand where-to-watch lookup for Brazil. Future milestones will train a recommendation model. Built by Mayezer Santana de Souza as a learning and Software Engineering portfolio project.
 
-**Current milestone: M3.2 — recommendation feedback, approved for publication.** Recommendations now support **Sem interesse** and **Desfazer desinteresse**, with durable identity-based exclusions that preserve ratings and viewings. The local `content-v1` baseline, Netflix reconciliation, and provenance remain available. The application interface is in Brazilian Portuguese. The author approved the tests and authorized publication and local Git synchronization on 21 December 2026.
+**Current milestone: M3A.0 — where to watch in Brazil, approved for publication.** Recommendation cards support explicit regional availability lookups through Streaming Availability API by Movie of the Night, with separate modalities, dated local cache, and honest unknown/stale states. **341 deterministic tests, the separate persistence check, and real-source validation passed.** The local `content-v1` ranking, feedback, Netflix reconciliation, and provenance remain available. The interface is in Brazilian Portuguese. The author approved this milestone’s tests and authorized publication and local Git synchronization on 21 December 2026.
 
 ## Technology stack
 
@@ -49,7 +49,7 @@ set +a
 ./gradlew bootRun
 ```
 
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080). PostgreSQL and the application listen only on loopback. Flyway applies V1 (movie identities), V2 (viewing history), V3 (personal ratings), V4 (Wikidata metadata, external identities, and a display view), V5 (Netflix profile scopes, batches, and staged items), V6 (reconciliation states, provenance, and deletion suppression), and V7 (candidate membership, refresh state, and the feedback exclusion table). V1–V6 remain unchanged. V7 preserves existing personal/catalog data and starts with an empty pool; startup does not fetch external data. Use a dedicated database.
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080). PostgreSQL and the application listen only on loopback. Flyway applies V1 (movie identities), V2 (viewing history), V3 (personal ratings), V4 (Wikidata metadata, external identities, and a display view), V5 (Netflix profile scopes, batches, and staged items), V6 (reconciliation states, provenance, and deletion suppression), V7 (candidate membership, refresh state, and the feedback exclusion table), and V8 (separate BR availability cache). V1–V7 remain unchanged by M3A.0. V8 starts empty and preserves personal/catalog data; startup does not fetch external data. Use a dedicated database.
 
 The named `postgres_data` volume preserves data across `docker compose down` and subsequent startup. It is not a backup. Changing initialization credentials does not change passwords in an existing volume; use the current database credentials. Existing native PostgreSQL data is not automatically moved into Docker. Do not delete an existing database or volume to switch runtimes.
 
@@ -90,6 +90,14 @@ Gradle reports after a complete run:
 
 - `build/reports/tests/test/index.html`
 - `build/reports/tests/integrationTest/index.html`
+
+### M3A.0 validation — 21 December 2026
+
+`./scripts/test-local.sh --offline` completed with **BUILD SUCCESSFUL** in 33 seconds: **341 tests passed** (249 unit/MVC and 92 real PostgreSQL integration tests), with zero failures, errors, or skipped tests. The run built the executable JAR and removed the isolated test container/network. New coverage includes exact Wikidata/IMDb identity, BR-only modalities, missing regions, invalid/oversized responses, credential-safe errors, unsafe links, source pauses and `Retry-After`, configuration absence, cache TTL/offer expiry, preserved snapshots after failure, HTML and fragment responses, CSRF/origin checks, real session-based HTTP, and V7→V8 upgrades that preserve personal records. Earlier migration tests remain covered.
+
+`./scripts/test-persistence.sh` passed `--force-recreate` and `down`/`up`, preserving the same named volume and byte-identical snapshots, including normalized BR availability, source, timestamps, and a failed refresh alongside the earlier fixtures. Its disposable container/network/volume were removed. The JAR includes V8, both availability templates, and the local JavaScript. A separate JavaScript syntax check and six assert-based UI self-checks passed (success, HTTP error, network error, invalid fragment, disabled button, and unrelated form); these do not constitute a visual browser test. Only fictional fixtures and isolated databases were used.
+
+A separate public identity smoke test passed in 3 seconds, verifying Wikidata Q47703 → IMDb tt0068646. After the author configured the private direct API key locally, `./gradlew --offline availabilitySmokeTest` passed in **4 seconds**, verifying the public film’s Wikidata/IMDb identity and at least one real BR offer through the production adapter. This authenticated test is excluded from the deterministic suite and CI; normal tests need no credentials. No personal history was sent, and the key was not printed or committed. This confirms a real regional response, without claiming universal coverage. The author approved these results and authorized publication and local Git synchronization on 21 December 2026.
 
 ### M3.2 validation — 21 December 2026
 
@@ -185,7 +193,7 @@ A separate persistence check uses the actual `compose.yaml` under a unique proje
 ./scripts/test-persistence.sh
 ```
 
-It seeds one fictional movie, a personal zero rating, three viewings with different temporal precision, fictional catalog metadata/external identity, and a Netflix batch with waiting, rejected, linked and duplicate items plus active and suppressed provenance. M3.0 adds an independent fictional candidate, refresh success/failure state, and feedback exclusion. The script recreates the container with `--force-recreate`, then repeats with `down`/`up`. It requires new container IDs, the same named volume, and byte-identical snapshots of all fixture records, including the rating, versions, null times, platform, and command identity. Cleanup removes only the isolated test project's resources. CI runs this check after the Gradle suite. It applies V1–V7 directly with `psql`; Flyway behavior is covered by the integration suite. No personal database is accessed. Hosted CI results are available through [GitHub Actions](https://github.com/Mayezer/streaming_history/actions).
+It seeds one fictional movie, a personal zero rating, three viewings with different temporal precision, fictional catalog metadata/external identity, and a Netflix batch with waiting, rejected, linked and duplicate items plus active and suppressed provenance. M3.0 adds an independent fictional candidate, refresh success/failure state, and feedback exclusion. M3A.0 adds normalized BR availability and a preserved snapshot after a failed refresh. The script recreates the container with `--force-recreate`, then repeats with `down`/`up`. It requires new container IDs, the same named volume, and byte-identical snapshots of all fixture records, including the rating, versions, null times, platform, and command identity. Cleanup removes only the isolated test project's resources. CI runs this check after the Gradle suite. It applies V1–V8 directly with `psql`; Flyway behavior is covered by the integration suite. No personal database is accessed. Hosted CI results are available through [GitHub Actions](https://github.com/Mayezer/streaming_history/actions).
 
 ## Netflix CSV source contract — M2.0
 
@@ -248,7 +256,7 @@ Calls use a fixed HTTPS endpoint, an identifying User-Agent, gzip decoding, seri
 
 Wikidata's [structured-data licensing](https://www.wikidata.org/wiki/Wikidata:Licensing) publishes these data under CC0; [access guidance](https://www.wikidata.org/wiki/Wikidata:Data_access) and [API etiquette](https://www.mediawiki.org/wiki/API:Etiquette) govern requests. This supports reuse of structured metadata in future recommendation work; data quality, training labels, evaluation, and the model remain separate future milestones.
 
-Wikidata replaced the proposed TMDB source with the author's approval on 18 December 2026. The [TMDB API terms](https://www.themoviedb.org/api-terms-of-use), last updated 20 October 2023 and read directly on that date of review, restrict API/content use in AI/ML applications (1.C.x), conflicting with the planned recommender without a specific agreement. No TMDB API calls, credentials, or content are used. Where-to-watch data still requires a separately validated source in M3A; Wikidata does not deliver that integration.
+Wikidata replaced the proposed TMDB source with the author's approval on 18 December 2026. The [TMDB API terms](https://www.themoviedb.org/api-terms-of-use), last updated 20 October 2023 and read directly on that date of review, restrict API/content use in AI/ML applications (1.C.x), conflicting with the planned recommender without a specific agreement. No TMDB API calls, credentials, or content are used. M3A.0 uses a separate availability source described below; Wikidata supplies only its CC0 identity mapping.
 
 ## Discover movie candidates — M3.0
 
@@ -256,7 +264,7 @@ Open **Recomendações** (`/recommendations`) and choose **Atualizar candidatos*
 
 Opening or reloading the list reads PostgreSQL only. The pool and its last complete refresh survive application restarts. Any mapped movie with a viewing is excluded, including imported, incomplete, and unknown-completion activities. A mapped `NOT_INTERESTED` entry is also excluded; M3.2 provides the marking and undo actions described below. A rating without a viewing does not prove consumption and does not exclude a movie. Homonyms are not merged by title. Unresolved imports and watched local movies without a confirmed Wikidata identity prevent an absolute guarantee of unseen results; the page explains this limitation and links to pending imports.
 
-M3.0 provides the pool; M3.1 adds the local affinity ranking described below. There is no source popularity score, trained model, or where-to-watch data yet. Empty or fully excluded pools show an explicit insufficiency message. Inspect a candidate through the existing catalog detail/confirmation workflow; discovery itself creates no local movie, viewing, or rating.
+M3.0 provides the pool; M3.1 adds the local affinity ranking described below. There is no source popularity score or trained model. M3A.0 adds a separate, on-demand availability lookup. Empty or fully excluded pools show an explicit insufficiency message. Inspect a candidate through the existing catalog detail/confirmation workflow; discovery itself creates no local movie, viewing, or rating.
 
 Refresh is synchronous and allows one active request in the local application process. A second concurrent refresh returns HTTP 409; attempts less than a minute apart return HTTP 429. Reading the previous pool and using the history remain available during source requests. All source calls finish before the atomic cache/membership write. A source failure on any page preserves the complete previous pool and cache and records a sanitized failure; a successful empty response replaces membership with an empty set and records success. Database write errors roll back cache and membership together.
 
@@ -295,6 +303,31 @@ Both actions use a database transaction, row locking, versioned forms, and a 303
 
 Marking, reviewing, and undoing feedback make no external HTTP requests and remain available with `CATALOG_ENABLED=false`. M3.2 reuses the V7 table and existing exclusion filter, without new dependencies or database migrations.
 
+## Where to watch in Brazil — M3A.0
+
+Each recommendation card has **Onde assistir no Brasil** and **Consultar disponibilidade BR**. Opening recommendations reads the local cache only. The button submits a CSRF-protected POST for that film; JavaScript shows progress and replaces only the availability section. Without JavaScript, the same form returns a complete HTML page with a link back. `GET /recommendations/{wikidataId}/availability` reads the local snapshot; `POST` on the same path requests a lookup, reusing a valid cache.
+
+The backend resolves the film’s P345/IMDb identifier from Wikidata and requests `GET https://api.movieofthenight.com/v4/shows/{imdbId}?country=br` with `X-API-Key`. It requires the returned IMDb ID to match and the source to identify a movie. Missing or ambiguous identities remain unknown; there is no title-based matching or fabricated offer. Only `streamingOptions.br` is used. Subscription, rental, purchase, free access, add-on subscription, and ads (if supplied) stay distinct. Add-on names are shown separately; free access does not imply an ads-free plan. Only valid source-provided HTTPS reference links are displayed, without loading remote artwork.
+
+V8 stores normalized offers by film/country/source with query and expiry timestamps. A successful snapshot is reused for at most 24 hours, shortened by an explicit offer expiry. Missing BR data, an empty offer list, or source 404 means no information in this source, not universal unavailability. Failures preserve the previous snapshot, label it stale, and retain a sanitized failure status. There is a one-minute per-film failure cooldown; availability HTTP calls are serialized, separated by at least one second, and respect longer `Retry-After` pauses. Connection/read limits are 2/5 seconds, response bodies are limited to 1 MB, and authenticated redirects are rejected. There are no automatic retries or bulk availability scans. The source can still be incomplete or outdated; verify the service’s region, price, and plan.
+
+### Configure the optional source
+
+1. Create your own **Free** account at the [official developer portal](https://developers.movieofthenight.com/). At the time of review, the [direct Free plan](https://www.movieofthenight.com/about/api/pricing) includes 1,000 requests/month, all supported catalogs, and requires no payment information. Quotas are hard limits; this application does not purchase or upgrade plans. Use a direct portal key, not a RapidAPI key.
+2. Add `STREAMING_AVAILABILITY_API_KEY=your_private_key` to your local, ignored `.env`. Keep the value out of Git, screenshots, chat, and logs. The backend reads it as an environment variable; it never sends it to the browser. Load the environment as shown below before restarting the application. `CATALOG_ENABLED=false` also disables availability calls.
+3. Run the separate real-source check after loading your local environment:
+
+```bash
+set -a
+source .env
+set +a
+./gradlew --offline availabilitySmokeTest
+```
+
+The smoke check queries public film *The Godfather* (Wikidata Q47703 / IMDb tt0068646), verifies the identity, and requires at least one real BR offer. It makes no request using personal history. With no API key the task fails explicitly before the smoke test runs; deterministic tests and local features remain available.
+
+Availability information is provided by [Streaming Availability API by Movie of the Night](https://www.movieofthenight.com/about/api), whose [coverage](https://www.movieofthenight.com/about/api/services) includes Brazil. Its [terms](https://developers.movieofthenight.com/terms-and-conditions), dated 7 December 2026 and reviewed on 21 December 2026, permit display in recommendation applications and local caching with attribution, and prohibit using these data to train models. Availability stays outside ranking features, personal ratings, model training, and personal exports. The integration does not use source artwork, descriptions, or ratings. Streaming service names identify their respective services and do not imply affiliation. No TMDB integration is activated.
+
 ## CI and releases
 
 GitHub Actions workflows are included before the first commit:
@@ -329,10 +362,10 @@ Workflow YAML, action inputs/commit pins, job permissions/dependencies, environm
 
 | Path | Purpose |
 |---|---|
-| `src/main/java/com/mayezer/streaminghistory` | Application entry point, local security, MVC pages, history, personal ratings, Wikidata catalog, Netflix reconciliation, independent candidates, affinity ranking, and recommendation feedback |
+| `src/main/java/com/mayezer/streaminghistory` | Application entry point, local security, MVC pages, history, personal ratings, Wikidata catalog, Netflix reconciliation, independent candidates, affinity ranking, recommendation feedback, and regional availability |
 | `src/main/resources/db/migration` | Versioned Flyway migrations |
 | `src/main/resources/templates` | Thymeleaf pages |
-| `src/main/resources/static` | Local CSS |
+| `src/main/resources/static` | Local CSS and progressive availability JavaScript |
 | `src/test` | Tests without a real database |
 | `src/test/resources/imports` | Fictional Netflix CSV fixture shared by parser and integration tests; contains intentional invalid items |
 | `src/integrationTest` | Tests with real PostgreSQL and an HTTP server |
@@ -353,4 +386,4 @@ Repository: [Mayezer/streaming_history](https://github.com/Mayezer/streaming_his
 
 Each increment is published to GitHub after its tests are approved. M1.1 passed all 65 tests in the author's terminal and is approved for publication under the agreed workflow. Tokens, `.env`, real viewing history, database dumps, datasets, and private models stay out of Git. M1.2 passed all 112 tests in the author's terminal and is approved for publication under the agreed workflow. M1.3 uses Wikidata as the catalog source and passed local unit, integration, persistence, and real-source verification. The author approved publication through the agreed test workflow. M2.0 source-contract documentation and its fictional fixture are preserved. M2.1 is implemented and its tests are approved for publication. M2.2 passed 235 tests and the persistence checks; the author approved publication and local Git synchronization on 21 December 2026.
 
-M3.0 passed 263 deterministic tests, two separate real Wikidata smoke tests, and persistence checks. The author approved the tests and authorized publication and local Git synchronization on 21 December 2026. M3.1 passed all 281 tests and implements the local profile/ranking; the author approved publication and local Git synchronization on 21 December 2026. M3.2 passed 294 tests and the separate persistence checks; the author approved publication and local Git synchronization on 21 December 2026. Model training, regional availability, and export/restore remain future milestones.
+M3.0 passed 263 deterministic tests, two separate real Wikidata smoke tests, and persistence checks. The author approved the tests and authorized publication and local Git synchronization on 21 December 2026. M3.1 passed all 281 tests and implements the local profile/ranking; the author approved publication and local Git synchronization on 21 December 2026. M3.2 passed 294 tests and the separate persistence checks; the author approved publication and local Git synchronization on 21 December 2026. M3A.0 implements regional availability and passed 341 deterministic tests, persistence checks, a public identity smoke test, and an authenticated real BR availability smoke test. The author approved this milestone’s tests and authorized publication and local Git synchronization on 21 December 2026. Model training and export/restore remain future milestones.

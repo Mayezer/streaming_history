@@ -3,7 +3,7 @@
 <head th:replace="~{fragments :: head('Recomendações')}"></head>
 <body><main>
     <nav th:replace="~{fragments :: nav}"></nav>
-    <h1>Recomendações — M3.2</h1>
+    <h1>Recomendações — M3A.0</h1>
     <p><a th:href="@{/recommendations/feedback}">Filmes sem interesse — desfazer</a></p>
     <p th:text="'Estratégia: ' + ${ranking.strategy} + ' — baseline local, sem treino de modelo.'"></p>
     <div th:switch="${ranking.mode.name()}" role="status">
@@ -15,7 +15,7 @@
     <p>Gêneros e direção conhecidos entram no cálculo. Palavras-chave e popularidade não estão disponíveis nesta fonte.
         A pontuação expressa afinidade, sem probabilidade de gostar. Recarregue para aplicar alterações nas notas, no histórico ou no desinteresse.</p>
     <p>Fonte: <a href="https://www.wikidata.org/wiki/Wikidata:Licensing">Wikidata, dados estruturados CC0</a>.
-        Até 100 filmes por atualização; cobertura parcial, sem medida de popularidade ou informação de onde assistir.</p>
+        Até 100 filmes por atualização; cobertura parcial, sem medida de popularidade. A disponibilidade tem fonte própria abaixo.</p>
     <p>O histórico e as notas ficam neste computador. A atualização consulta somente o catálogo público de filmes.</p>
     <p th:if="${!enabled}" role="status">O catálogo externo está desativado. A consulta aos candidatos locais continua disponível.</p>
     <p th:if="${running}" role="status">Atualização em andamento. O conjunto anterior continua disponível; recarregue ao terminar.</p>
@@ -54,6 +54,7 @@
         </ul>
         <p th:text="'Wikidata: ' + ${candidate.snapshot.film.id}"></p>
         <div th:replace="~{catalog-fragments :: metadata(${candidate.snapshot})}"></div>
+        <section th:replace="~{availability-fragments :: availability(${candidate.snapshot.film.id}, ${availability[candidate.snapshot.film.id]})}"></section>
         <a th:if="${candidate.localId != null}" th:href="@{/movies/{id}(id=${candidate.localId})}">Abrir filme local</a>
         <form th:action="@{/recommendations/{id}/feedback(id=${candidate.snapshot.film.id})}" method="post">
             <input type="hidden" name="version" th:value="${candidate.version}">
@@ -61,5 +62,5 @@
         </form>
     </article>
     <p>Marcar sem interesse exclui somente esta obra das próximas sugestões. Não registra visualização, não atribui nota e não penaliza gêneros ou direção.</p>
-</main></body>
+</main><script th:src="@{/js/availability.js}" defer></script></body>
 </html>

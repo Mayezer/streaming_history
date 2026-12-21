@@ -90,7 +90,7 @@ tasks.named('wrapper') {
 
 // A verificação da fonte real é explícita para não tornar a CI dependente da rede externa.
 tasks.named('test') {
-    useJUnitPlatform { excludeTags 'liveCatalog' }
+    useJUnitPlatform { excludeTags 'liveCatalog', 'liveAvailability' }
 }
 
 tasks.register('catalogSmokeTest', Test) {
@@ -100,4 +100,18 @@ tasks.register('catalogSmokeTest', Test) {
     classpath = sourceSets.test.runtimeClasspath
     useJUnitPlatform { includeTags 'liveCatalog' }
     outputs.upToDateWhen { false }
+}
+
+tasks.register('availabilitySmokeTest', Test) {
+    description = 'Valida identidade pública e disponibilidade BR; requer chave privada da fonte configurada explicitamente.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'liveAvailability' }
+    outputs.upToDateWhen { false }
+    doFirst {
+        if (!System.getenv('STREAMING_AVAILABILITY_API_KEY')?.trim()) {
+            throw new GradleException('Configure STREAMING_AVAILABILITY_API_KEY no ambiente privado antes do teste real. Não cole a chave em logs ou no Git.')
+        }
+    }
 }

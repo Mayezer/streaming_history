@@ -35,6 +35,29 @@ class WikidataClientTest {
     }
     static String response(String extras) { return "{\"entities\":{\"Q900001\":" + entity(extras) + "}}"; }
 
+    @Test void availabilityIdentityUsesOnlyOneVerifiedNonDeprecatedImdbClaim() {
+        server.expect(request -> assertThat(java.net.URLDecoder.decode(request.getURI().getRawQuery(), java.nio.charset.StandardCharsets.UTF_8))
+                .contains("ids=Q900001", "props=claims", "redirects=no"))
+                .andRespond(withSuccess(response(",\"P345\":[" + value("\"tt1234567\"") + ","
+                        + value("\"tt7654321\"").replace("normal", "deprecated") + "]"), MediaType.APPLICATION_JSON));
+        assertThat(client.imdbId("Q900001")).contains("tt1234567");
+        server.verify();
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"", ",\"P345\":[{}]", ",\"P345\":[CLAIM1,CLAIM2]"})
+    void missingOrAmbiguousImdbIdentityRemainsUnknown(String extras) {
+        extras = extras.replace("CLAIM1", value("\"tt1234567\"")).replace("CLAIM2", value("\"tt7654321\""));
+        server.expect(anything()).andRespond(withSuccess(response(extras), MediaType.APPLICATION_JSON));
+        assertThat(client.imdbId("Q900001")).isEmpty();
+    }
+
+    @Test void redirectedIdentityAndNonMovieAreRejectedForAvailability() {
+        server.expect(anything()).andRespond(withSuccess(response(",\"P345\":[" + value("\"tt1234567\"") + "]")
+                .replace("Q11424", "Q5"), MediaType.APPLICATION_JSON));
+        assertThatThrownBy(() -> client.imdbId("Q900001")).isInstanceOf(HistoryProblem.class);
+        assertThatThrownBy(() -> client.imdbId("../invalid")).isInstanceOf(HistoryProblem.class);
+    }
+
     @Test void mapsDeclaredTitleYearPrecisionGenresDirectorsAndExactMinutes() {
         String extras = ",\"P1476\":[" + value("{\"text\":\"Original fictício\",\"language\":\"en\"}") + "]"
                 + ",\"P577\":[" + value("{\"time\":\"+2026-00-00T00:00:00Z\",\"precision\":9}") + ","

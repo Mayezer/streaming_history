@@ -562,7 +562,7 @@ class CandidateIntegrationTest {
             jdbc.update("INSERT INTO " + schema + ".source_record(id,source,source_scope,source_fingerprint,viewing_event_id) VALUES (?,'NETFLIX','anterior',repeat('a',64),?)", UUID.randomUUID(), event);
             var tables = List.of("movie", "personal_rating", "viewing_event", "source_record", "import_scope");
             var before = tables.stream().map(table -> jdbc.queryForList("SELECT * FROM " + schema + "." + table)).toList();
-            var current = Flyway.configure().dataSource(url, user, password).defaultSchema(schema).schemas(schema).load();
+            var current = Flyway.configure().dataSource(url, user, password).defaultSchema(schema).schemas(schema).target("7").load();
             assertThat(current.migrate().migrationsExecuted).isOne();
             assertThat(current.migrate().migrationsExecuted).isZero();
             assertThat(tables.stream().map(table -> jdbc.queryForList("SELECT * FROM " + schema + "." + table)).toList()).isEqualTo(before);
