@@ -73,7 +73,7 @@ class FoundationIntegrationTest {
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
             assertThat(response.statusCode()).isEqualTo(200);
-            assertThat(response.body()).contains("Streaming History", "pt-BR", "M3.0");
+            assertThat(response.body()).contains("Streaming History", "pt-BR", "M3.1");
         }
     }
 

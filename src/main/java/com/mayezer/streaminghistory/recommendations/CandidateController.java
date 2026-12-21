@@ -14,7 +14,9 @@ public class CandidateController {
 
     @GetMapping("/recommendations")
     String list(Model model) {
-        model.addAttribute("pool", candidates.pool());
+        var ranking = candidates.recommendations();
+        model.addAttribute("pool", ranking.pool());
+        model.addAttribute("ranking", ranking);
         model.addAttribute("running", candidates.running());
         model.addAttribute("enabled", candidates.enabled());
         return "recommendations";

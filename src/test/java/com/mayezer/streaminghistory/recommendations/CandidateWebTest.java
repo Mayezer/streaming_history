@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.mayezer.streaminghistory.catalog.CatalogData.Film;
 import com.mayezer.streaminghistory.catalog.CatalogData.Snapshot;
+import com.mayezer.streaminghistory.catalog.CatalogData.Named;
 import com.mayezer.streaminghistory.config.SecurityConfiguration;
 import com.mayezer.streaminghistory.history.HistoryProblem;
 import static com.mayezer.streaminghistory.recommendations.CandidateData.*;
@@ -32,8 +33,10 @@ class CandidateWebTest {
 
     @BeforeEach void setup() {
         when(service.enabled()).thenReturn(true);
-        when(service.pool()).thenReturn(new Pool(List.of(), 0, 0, null, NOW));
+        setPool(new Pool(List.of(), 0, 0, null, NOW));
     }
+
+    void setPool(Pool pool) { when(service.recommendations()).thenReturn(ContentRanking.rank(pool, List.of())); }
 
     @Test void firstReadIsHonestAboutColdStartWithoutFetchingAnything() throws Exception {
         mvc.perform(get("/recommendations")).andExpect(status().isOk())
@@ -48,7 +51,7 @@ class CandidateWebTest {
     @Test void rendersSourceDatesStaleFailureAndUnresolvedWarningsAndEscapesMetadata() throws Exception {
         var film = new Film("Q900001", "<script>título</script>", null, null, null, "<script>descrição</script>", List.of(), List.of(), 1);
         var old = NOW.minusSeconds(172800);
-        when(service.pool()).thenReturn(new Pool(List.of(new Candidate(new Snapshot(film, old, old.plusSeconds(86400)), UUID.randomUUID())),
+        setPool(new Pool(List.of(new Candidate(new Snapshot(film, old, old.plusSeconds(86400)), UUID.randomUUID())),
                 1, 2, new Refresh(NOW, old, "SOURCE_UNAVAILABLE"), NOW));
         mvc.perform(get("/recommendations")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Fonte indisponível")))
@@ -69,6 +72,37 @@ class CandidateWebTest {
         mvc.perform(post("/recommendations/refresh").with(csrf())).andExpect(status().isSeeOther())
                 .andExpect(redirectedUrl("/recommendations"));
         verify(service).refresh();
+    }
+
+    @Test void rendersRealReasonsAndScoresAndEscapesPersonalEvidence() throws Exception {
+        var genre = new Named("Q900010", "<script>gênero</script>");
+        var film = new Film("Q900001", "Candidato fictício", null, null, null, null, List.of(genre), List.of(), 1);
+        var source = new Film("Q900002", "<script>origem</script>", null, null, null, null, List.of(genre), List.of(), 1);
+        var pool = new Pool(List.of(new Candidate(new Snapshot(film, NOW, NOW.plusSeconds(86400)), null)), 1, 0, null, NOW);
+        var evidence = new Evidence(UUID.randomUUID(), source, 95, List.of(java.time.LocalDate.of(2026, 12, 21)));
+        when(service.recommendations()).thenReturn(ContentRanking.rank(pool, List.of(evidence)));
+        mvc.perform(get("/recommendations").locale(java.util.Locale.forLanguageTag("pt-BR"))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("content-v1")))
+                .andExpect(content().string(containsString("Ordenação por afinidade")))
+                .andExpect(content().string(containsString("Sua nota usada: 9,5")))
+                .andExpect(content().string(containsString("Compartilha gênero")))
+                .andExpect(content().string(containsString("&lt;script&gt;origem")))
+                .andExpect(content().string(containsString("&lt;script&gt;gênero")))
+                .andExpect(content().string(not(containsString("<script>"))))
+                .andExpect(content().string(containsString("Consulta gerada em (UTC)")));
+        verify(service, never()).refresh();
+    }
+
+    @Test void negativeOnlyAffinityDoesNotInventAPositiveReason() throws Exception {
+        var genre = new Named("Q900010", "Ficção científica");
+        var film = new Film("Q900001", "Candidato fictício", null, null, null, null, List.of(genre), List.of(), 1);
+        var pool = new Pool(List.of(new Candidate(new Snapshot(film, NOW, NOW.plusSeconds(86400)), null)), 1, 0, null, NOW);
+        when(service.recommendations()).thenReturn(ContentRanking.rank(pool,
+                List.of(new Evidence(UUID.randomUUID(), film, 0, List.of()))));
+        mvc.perform(get("/recommendations")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Afinidade positiva insuficiente")))
+                .andExpect(content().string(not(containsString("Compartilha gênero"))))
+                .andExpect(content().string(not(containsString("Sua nota usada"))));
     }
 
     @Test void displaysDisabledAndRunningStatesAndLocalizedCooldown() throws Exception {

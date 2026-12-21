@@ -1,10 +1,18 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments :: head('Candidatos a descobrir')}"></head>
+<head th:replace="~{fragments :: head('Recomendações')}"></head>
 <body><main>
     <nav th:replace="~{fragments :: nav}"></nav>
-    <h1>Candidatos a descobrir — M3.0</h1>
-    <p>Seleção geral, não personalizada, em ordem de identificador. Ranking por preferências será entregue em uma próxima etapa.</p>
+    <h1>Recomendações — M3.1</h1>
+    <p th:text="'Estratégia: ' + ${ranking.strategy} + ' — baseline local, sem treino de modelo.'"></p>
+    <div th:switch="${ranking.mode.name()}" role="status">
+        <p th:case="'PERSONALIZED'">Ordenação por afinidade com suas notas e visualizações identificadas.</p>
+        <p th:case="'GENERAL'">Seleção geral, não personalizada, em ordem de identificador: não há sinais compartilhados suficientes.</p>
+        <p th:case="'INSUFFICIENT'">Afinidade positiva insuficiente. Os sinais locais disponíveis ordenam a lista, mas não sustentam uma recomendação positiva.</p>
+        <p th:case="'EMPTY'">Seleção geral, não personalizada: conjunto sem candidatos elegíveis.</p>
+    </div>
+    <p>Gêneros e direção conhecidos entram no cálculo. Palavras-chave e popularidade não estão disponíveis nesta fonte.
+        A pontuação expressa afinidade, sem probabilidade de gostar. Recarregue para aplicar alterações nas notas ou no histórico.</p>
     <p>Fonte: <a href="https://www.wikidata.org/wiki/Wikidata:Licensing">Wikidata, dados estruturados CC0</a>.
         Até 100 filmes por atualização; cobertura parcial, sem medida de popularidade ou informação de onde assistir.</p>
     <p>O histórico e as notas ficam neste computador. A atualização consulta somente o catálogo público de filmes.</p>
@@ -30,8 +38,19 @@
     <p>Filmes vistos sem identidade Wikidata e itens ainda não conciliados podem aparecer nesta lista; títulos iguais não comprovam a mesma obra.</p>
     <p th:if="${pool.unresolved > 0}"><a th:href="@{/imports}" th:text="${pool.unresolved} + ' itens de importação aguardam conciliação.'"></a></p>
     <p th:if="${pool.items.isEmpty()}" role="status">Não há candidatos elegíveis no conjunto local. Isso não significa que você já viu todos os filmes; confira a atualização e as exclusões.</p>
-    <article th:each="candidate : ${pool.items}">
+    <article th:each="item : ${ranking.items}" th:with="candidate=${item.candidate}">
         <h2><a th:href="@{/catalog/{id}(id=${candidate.snapshot.film.id})}" th:text="${candidate.snapshot.film.title}"></a></h2>
+        <p th:text="'Afinidade: ' + ${#numbers.formatDecimal(item.score, 1, 4)}"></p>
+        <p th:if="${item.score <= 0}">Sem afinidade positiva suficiente; esta sugestão não tem justificativa positiva personalizada.</p>
+        <ul th:if="${!item.reasons().isEmpty()}">
+            <li th:each="reason : ${item.reasons()}">
+                <span th:text="'Compartilha ' + ${reason.block} + ': ' + ${reason.feature.label} + ' com '"></span>
+                <a th:href="@{/movies/{id}(id=${reason.movieId})}" th:text="${reason.title}"></a>.
+                <span th:if="${reason.scoreTenths != null}" th:text="'Sua nota usada: ' + ${#numbers.formatDecimal(reason.scoreTenths / 10.0, 1, 1)} + '.'"></span>
+                <span th:if="${reason.scoreTenths == null}">Consumo sem nota: sinal fraco, sem presumir que você gostou.</span>
+                <span th:text="'Visualizações: ' + ${reason.viewings} + '; contribuição: ' + ${#numbers.formatDecimal(reason.value, 1, 4)} + '.'"></span>
+            </li>
+        </ul>
         <p th:text="'Wikidata: ' + ${candidate.snapshot.film.id}"></p>
         <div th:replace="~{catalog-fragments :: metadata(${candidate.snapshot})}"></div>
         <a th:if="${candidate.localId != null}" th:href="@{/movies/{id}(id=${candidate.localId})}">Abrir filme local</a>

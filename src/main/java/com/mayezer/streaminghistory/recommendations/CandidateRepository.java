@@ -1,9 +1,11 @@
 package com.mayezer.streaminghistory.recommendations;
 
 import java.sql.Timestamp;
+import java.sql.Date;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Arrays;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -60,6 +62,22 @@ public class CandidateRepository {
                         rs.getTimestamp("fetched_at").toInstant(), rs.getTimestamp("expires_at").toInstant()),
                         rs.getObject("movie_id", UUID.class)));
         return new Pool(items, total, unresolved, refresh, now);
+    }
+
+    public List<Evidence> evidence() {
+        return jdbc.query("""
+                SELECT m.id, c.document, r.score_tenths,
+                    ARRAY(SELECT v.observed_date FROM viewing_event v WHERE v.movie_id = m.id
+                        ORDER BY v.observed_date, v.id) AS dates
+                FROM movie m
+                JOIN movie_external_identity e ON e.movie_id = m.id AND e.provider = 'WIKIDATA'
+                JOIN catalog_metadata c ON c.provider = e.provider AND c.external_id = e.external_id
+                LEFT JOIN personal_rating r ON r.movie_id = m.id
+                WHERE r.movie_id IS NOT NULL OR EXISTS (SELECT 1 FROM viewing_event v WHERE v.movie_id = m.id)
+                ORDER BY m.id
+                """, (rs, n) -> new Evidence(rs.getObject("id", UUID.class),
+                        JSON.readValue(rs.getString("document"), Film.class), rs.getObject("score_tenths", Integer.class),
+                        Arrays.stream((Date[]) rs.getArray("dates").getArray()).map(Date::toLocalDate).toList()));
     }
 
     @Transactional

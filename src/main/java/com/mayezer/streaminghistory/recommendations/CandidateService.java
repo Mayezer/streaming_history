@@ -9,6 +9,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.mayezer.streaminghistory.catalog.CatalogData.Film;
 import com.mayezer.streaminghistory.catalog.WikidataClient;
@@ -37,6 +39,10 @@ public class CandidateService {
     }
 
     public Pool pool() { return repository.pool(); }
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Ranking recommendations() {
+        return ContentRanking.rank(repository.pool(), repository.evidence());
+    }
     public boolean running() { return running.get(); }
     public boolean enabled() { return enabled; }
 
