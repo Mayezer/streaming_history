@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.mayezer.streaminghistory.history.HistoryData.Page;
@@ -38,7 +40,9 @@ public class ImportService {
     }
 
     public List<String> scopes() { return repository.scopes(); }
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Page<Batch> batches(int page) { validatePage(page); return repository.batches(page); }
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Report report(UUID id, int page) { validatePage(page); return repository.report(id, page); }
     private static void validatePage(int page) {
         if (page < 0) throw new HistoryProblem(400, "Página inválida.");

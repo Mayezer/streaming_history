@@ -47,6 +47,7 @@ check_volume "$first_container"
 "${psql[@]}" < src/main/resources/db/migration/V3__create_personal_rating.sql
 "${psql[@]}" < src/main/resources/db/migration/V4__create_catalog.sql
 "${psql[@]}" < src/main/resources/db/migration/V5__create_import_staging.sql
+"${psql[@]}" < src/main/resources/db/migration/V6__create_import_reconciliation.sql
 "${psql[@]}" <<'SQL'
 BEGIN;
 INSERT INTO movie (id, user_title, user_year) VALUES
@@ -79,6 +80,15 @@ INSERT INTO import_item(id, batch_id, row_number, original_title, search_title, 
 INSERT INTO import_item(id, batch_id, row_number, original_title, search_title, original_date_text, state, reason) VALUES
     ('00000000-0000-0000-0000-000000000109', '00000000-0000-0000-0000-000000000107', 3,
      ' ', '', '2/29/25', 'REJECTED', 'Título vazio. Data inválida.');
+INSERT INTO source_record(id, source, source_scope, source_fingerprint, viewing_event_id) VALUES
+    ('00000000-0000-0000-0000-000000000110', 'NETFLIX', 'perfil-ficticio', repeat('b',64), '00000000-0000-0000-0000-000000000104');
+INSERT INTO source_record(id, source, source_scope, source_fingerprint, suppressed) VALUES
+    ('00000000-0000-0000-0000-000000000111', 'NETFLIX', 'perfil-ficticio', repeat('c',64), true);
+INSERT INTO import_item(id, batch_id, row_number, original_title, search_title, original_date_text, observed_date, state, source_record_id) VALUES
+    ('00000000-0000-0000-0000-000000000112', '00000000-0000-0000-0000-000000000107', 4,
+     'Filme confirmado', 'Filme confirmado', '12/1/26', '2026-12-01', 'LINKED_EXISTING', '00000000-0000-0000-0000-000000000110'),
+    ('00000000-0000-0000-0000-000000000113', '00000000-0000-0000-0000-000000000107', 5,
+     'Origem suprimida', 'Origem suprimida', '1/2/26', '2026-01-02', 'DUPLICATE', '00000000-0000-0000-0000-000000000111');
 COMMIT;
 SQL
 
@@ -94,6 +104,7 @@ SELECT 'external|' || to_jsonb(e)::text FROM movie_external_identity e ORDER BY 
 SELECT 'scope|' || to_jsonb(s)::text FROM import_scope s ORDER BY source, code;
 SELECT 'batch|' || to_jsonb(b)::text FROM import_batch b ORDER BY id;
 SELECT 'item|' || to_jsonb(i)::text FROM import_item i ORDER BY batch_id, row_number;
+SELECT 'receipt|' || to_jsonb(r)::text FROM source_record r ORDER BY id;
 SELECT 'total|' || count(*) || '|last|' || max(observed_date) FROM viewing_event;
 SQL
 }
@@ -102,7 +113,7 @@ python3 - "$test_dir/before" <<'PY'
 import json, sys
 from pathlib import Path
 lines = Path(sys.argv[1]).read_text().splitlines()
-assert len(lines) == 14 and lines[-1] == 'total|3|last|2026-12-10', 'Fixture inicial incorreta'
+assert len(lines) == 18 and lines[-1] == 'total|3|last|2026-12-10', 'Fixture inicial incorreta'
 events = [json.loads(line.split('|', 1)[1]) for line in lines if line.startswith('viewing|')]
 assert {event['time_precision'] for event in events} == {'DATE', 'LOCAL_TIME', 'INSTANT'}
 date = next(event for event in events if event['time_precision'] == 'DATE')
@@ -116,9 +127,14 @@ assert metadata['document']['title'] == 'Metadado fictício'
 batch = json.loads(next(line.split('|', 1)[1] for line in lines if line.startswith('batch|')))
 items = [json.loads(line.split('|', 1)[1]) for line in lines if line.startswith('item|')]
 assert batch['source_scope'] == 'perfil-ficticio' and batch['state'] == 'RECEIVED'
-assert {item['state'] for item in items} == {'WAITING', 'REJECTED'}
+assert {item['state'] for item in items} == {'WAITING', 'REJECTED', 'LINKED_EXISTING', 'DUPLICATE'}
 assert items[0]['original_title'] == '  Filme fictício  ' and items[0]['observed_date'] == '2026-01-02'
 assert all(item['time_precision'] == 'DATE' and item['completion'] == 'UNKNOWN' for item in items)
+receipts = [json.loads(line.split('|', 1)[1]) for line in lines if line.startswith('receipt|')]
+assert len(receipts) == 2 and {r['suppressed'] for r in receipts} == {False, True}
+assert next(r for r in receipts if r['suppressed'])['viewing_event_id'] is None
+assert next(r for r in receipts if not r['suppressed'])['viewing_event_id'] == date['id']
+assert {i['source_record_id'] for i in items if i['source_record_id']} == {r['id'] for r in receipts}
 PY
 
 "${compose[@]}" up -d --force-recreate --wait --wait-timeout 60
@@ -138,4 +154,4 @@ check_volume "$third_container"
 snapshot > "$test_dir/after-down-up"
 cmp "$test_dir/before" "$test_dir/after-down-up"
 printf 'PASS: down/up preservou o volume e todos os registros.\n'
-printf 'PASS: 1 filme, 3 visualizações, nota zero, versões, datas, precisão temporal, plataforma, comando, metadados, identidade externa e staging Netflix preservados.\n'
+printf 'PASS: 1 filme, 3 visualizações, nota zero, versões, datas, precisão temporal, plataforma, comando, metadados, identidade externa, staging Netflix, procedência ativa e supressão preservados.\n'

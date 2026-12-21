@@ -34,11 +34,11 @@ class FoundationIntegrationTest {
 
     @Test
     void migratesAnEmptyDatabaseAndRepeatedMigrationIsANoOp() {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("5");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("6");
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success", Long.class))
-                .isEqualTo(5L);
+                .isEqualTo(6L);
         assertThat(jdbc.queryForList("SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'movie'", String.class))
                 .containsExactlyInAnyOrder("id", "user_title", "user_year", "created_at", "updated_at", "version");
     }
@@ -73,7 +73,7 @@ class FoundationIntegrationTest {
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
             assertThat(response.statusCode()).isEqualTo(200);
-            assertThat(response.body()).contains("Streaming History", "pt-BR", "M2.1");
+            assertThat(response.body()).contains("Streaming History", "pt-BR", "M2.2");
         }
     }
 

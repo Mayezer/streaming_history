@@ -4,6 +4,7 @@
 <body><main><nav th:replace="~{fragments :: nav}"></nav><h1>Excluir visualização</h1>
 <p th:text="${movie.title ?: 'Título desconhecido'} + ' — ' + ${#temporals.format(event.observedDate, 'dd/MM/yyyy')}"></p>
 <p>A exclusão remove somente esta visualização. O filme e as outras sessões são preservados.</p>
+<p>Origens importadas serão suprimidas para impedir recriação por reimportação; a nota e outras sessões serão preservadas.</p>
 <form method="post" th:action="@{/viewings/{id}/delete(id=${event.id})}">
     <input type="hidden" name="version" th:value="${event.version}">
     <label class="check"><input type="checkbox" name="confirmed" value="true" required>Confirmo a exclusão desta visualização.</label>

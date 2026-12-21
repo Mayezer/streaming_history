@@ -51,7 +51,12 @@ public class ImportRepository {
     private static final String SUMMARY = """
             SELECT b.*, count(i.id) AS total,
                 count(i.id) FILTER (WHERE i.state = 'WAITING') AS waiting,
-                count(i.id) FILTER (WHERE i.state = 'REJECTED') AS rejected
+                count(i.id) FILTER (WHERE i.state = 'REJECTED') AS rejected,
+                count(i.id) FILTER (WHERE i.state = 'ADDED') AS added,
+                count(i.id) FILTER (WHERE i.state = 'LINKED_EXISTING') AS linked,
+                count(i.id) FILTER (WHERE i.state = 'DUPLICATE') AS duplicates,
+                count(i.id) FILTER (WHERE i.state = 'IGNORED') AS ignored,
+                count(i.id) FILTER (WHERE i.state IN ('PENDING_MATCH', 'PENDING_DUPLICATE', 'CONFLICT')) AS pending
             FROM import_batch b LEFT JOIN import_item i ON i.batch_id = b.id
             """;
 
@@ -65,15 +70,21 @@ public class ImportRepository {
                 .stream().findFirst().orElseThrow(() -> new HistoryProblem(404, "Lote de importação não encontrado."));
         var items = jdbc.query("""
                 SELECT * FROM import_item WHERE batch_id = ? ORDER BY row_number LIMIT 25 OFFSET ?
-                """, (rs, n) -> new Item(rs.getInt("row_number"), rs.getString("original_title"), rs.getString("search_title"),
-                        rs.getString("original_date_text"), rs.getObject("observed_date", java.time.LocalDate.class),
-                        State.valueOf(rs.getString("state")), rs.getString("reason")), id, (long) page * 25);
+                """, ImportRepository::item, id, (long) page * 25);
         return new Report(batch, items, page);
+    }
+
+    static Item item(ResultSet rs, int n) throws SQLException {
+        return new Item(rs.getInt("row_number"), rs.getString("original_title"), rs.getString("search_title"),
+                rs.getString("original_date_text"), rs.getObject("observed_date", java.time.LocalDate.class),
+                State.valueOf(rs.getString("state")), rs.getString("reason"), rs.getObject("id", UUID.class),
+                rs.getLong("version"), rs.getObject("source_record_id", UUID.class));
     }
 
     private static Batch batch(ResultSet rs, int n) throws SQLException {
         return new Batch(rs.getObject("id", UUID.class), rs.getString("source_scope"), rs.getString("format_version"),
                 rs.getString("parser_version"), rs.getTimestamp("created_at").toInstant(),
-                rs.getLong("total"), rs.getLong("waiting"), rs.getLong("rejected"));
+                rs.getLong("total"), rs.getLong("waiting"), rs.getLong("rejected"), rs.getString("state"), rs.getString("last_error"),
+                rs.getLong("added"), rs.getLong("linked"), rs.getLong("duplicates"), rs.getLong("ignored"), rs.getLong("pending"));
     }
 }

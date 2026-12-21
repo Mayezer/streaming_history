@@ -17,8 +17,9 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 import com.mayezer.streaminghistory.ratings.RatingController;
 import com.mayezer.streaminghistory.catalog.CatalogController;
 import com.mayezer.streaminghistory.imports.ImportController;
+import com.mayezer.streaminghistory.imports.ReconciliationController;
 
-@ControllerAdvice(assignableTypes = {HistoryController.class, RatingController.class, CatalogController.class, ImportController.class})
+@ControllerAdvice(assignableTypes = {HistoryController.class, RatingController.class, CatalogController.class, ImportController.class, ReconciliationController.class})
 public class HistoryErrorHandler {
     private static final Logger LOG = LoggerFactory.getLogger(HistoryErrorHandler.class);
 

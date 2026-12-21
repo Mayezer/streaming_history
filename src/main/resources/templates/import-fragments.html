@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org"><body>
+<th:block th:fragment="fields">
+    <input type="hidden" name="version" th:value="${review.item.version}">
+    <input th:if="${review.receipt != null}" type="hidden" name="receiptVersion" th:value="${review.receipt.version}">
+    <label class="check"><input type="checkbox" name="confirmed" value="true" required> Confirmo esta decisão após revisar a obra, as datas e as possíveis sobreposições.</label>
+</th:block>
+<th:block th:fragment="orphan">
+    <label>Se a visualização anterior ficar sem evidências
+        <select name="orphan"><option value="">Escolha quando aplicável</option><option value="KEEP">Manter como confirmação manual</option><option value="DELETE">Remover a visualização anterior</option></select>
+    </label>
+</th:block>
+</body></html>

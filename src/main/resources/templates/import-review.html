@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Conciliar importação')}"></head>
+<body><main><nav th:replace="~{fragments :: nav}"></nav>
+<h1>Conciliar registro</h1>
+<a th:href="@{/imports/{id}(id=${review.batchId})}">Voltar ao relatório</a>
+<p>Registro CSV <strong th:text="${review.item.rowNumber}"></strong>: <strong class="source-value" th:text="${review.item.originalTitle}"></strong>.</p>
+<p>Data original: <span th:text="${review.item.originalDateText}"></span>. Data em revisão: <strong th:text="${review.item.observedDate ?: 'Não interpretada'}"></strong>.</p>
+<p>Situação: <strong th:text="${review.item.state.label}"></strong>. <span th:text="${review.item.reason}"></span></p>
+<p>Um título pode representar episódio ou obra homônima. Escolha somente filmes confirmados. Data sem horário e conclusão desconhecida serão preservadas.</p>
+<p>Linhas iguais, arquivos reordenados e plataformas diferentes não provam sessões distintas. Revise as procedências e visualizações abaixo antes de decidir.</p>
+<section th:if="${review.receipt != null}">
+    <h2>Procedência confirmada</h2>
+    <p>ID: <span th:text="${review.receipt.id}"></span>. <strong th:text="${review.receipt.suppressed ? 'Suprimida: a visualização foi excluída e não será recriada por reimportação.' : 'Ativa'}"></strong></p>
+    <div th:if="${review.event != null}">
+        <p>Visualização <span th:text="${review.event.id}"></span>: <a th:href="@{/movies/{id}(id=${review.event.movieId})}" th:text="${review.event.title}"></a>, <span th:text="${review.event.year ?: 'ano desconhecido'}"></span>.</p>
+        <p th:text="${review.event.date} + ' · ' + ${review.event.details}"></p>
+        <p>Evidências ligadas: <strong th:text="${review.event.sources}"></strong>. Corrigir a obra afeta esta visualização inteira e todas as suas origens; notas permanecem em suas obras.</p>
+    </div>
+</section>
+<section>
+<h2>Buscar e confirmar a obra</h2>
+<form method="get" th:action="@{/imports/{batch}/items/{id}(batch=${review.batchId},id=${review.item.id})}">
+    <label>Título <input name="title" th:value="${title}" maxlength="300"></label><button type="submit">Buscar filmes locais</button>
+</form>
+<p><a th:href="@{/catalog/search(title=${title})}">Buscar no catálogo Wikidata</a> ou <a th:href="@{/movies/new}">cadastrar filme local</a>. Depois volte à revisão.</p>
+<ul><li th:each="movie : ${movies.items}"><a th:href="@{/imports/{batch}/items/{id}(batch=${review.batchId},id=${review.item.id},title=${title},movieId=${movie.id})}" th:text="${movie.title} + ' (' + ${movie.year ?: 'ano desconhecido'} + ')'"></a></li></ul>
+<nav aria-label="Paginação de filmes">
+    <a th:if="${movies.number > 0}" th:href="@{/imports/{batch}/items/{id}(batch=${review.batchId},id=${review.item.id},title=${title},page=${movies.number - 1},movieId=${movieId})}">Anterior</a>
+    <a th:if="${movies.hasNext()}" th:href="@{/imports/{batch}/items/{id}(batch=${review.batchId},id=${review.item.id},title=${title},page=${movies.number + 1},movieId=${movieId})}">Próxima</a>
+</nav>
+<div th:if="${selectedMovie != null}">
+    <h3 th:text="${selectedMovie.title} + ' (' + ${selectedMovie.year ?: 'ano desconhecido'} + ')'"></h3>
+    <p>Prévia de nova sessão: Netflix, <span th:text="${review.item.observedDate}"></span>, somente data, conclusão desconhecida. Confirmar nova sessão declara que ela é distinta de todas as possíveis sobreposições, inclusive origens suprimidas.</p>
+    <form th:if="${review.receipt == null}" method="post" th:action="@{/imports/{batch}/items/{id}(batch=${review.batchId},id=${review.item.id})}">
+        <input type="hidden" name="action" value="NEW"><input type="hidden" name="movieId" th:value="${movieId}">
+        <th:block th:replace="~{import-fragments :: fields}"></th:block><button type="submit">Confirmar nova sessão distinta</button>
+    </form>
+    <form th:if="${review.receipt != null and review.receipt.suppressed}" method="post" th:action="@{/imports/{batch}/items/{id}(batch=${review.batchId},id=${review.item.id})}">
+        <input type="hidden" name="action" value="RECREATE"><input type="hidden" name="movieId" th:value="${movieId}">
+        <th:block th:replace="~{import-fragments :: fields}"></th:block><button type="submit">Recriar explicitamente a origem suprimida</button>
+    </form>
+    <div th:if="${review.event != null}">
+        <form method="post" th:action="@{/imports/{batch}/items/{id}(batch=${review.batchId},id=${review.item.id})}">
+            <input type="hidden" name="action" value="MOVE"><input type="hidden" name="movieId" th:value="${movieId}">
+            <input type="hidden" name="targetVersion" th:value="${review.event.version}">
+            <th:block th:replace="~{import-fragments :: fields}"></th:block><button type="submit">Corrigir a obra da visualização inteira</button>
+        </form>
+        <form method="post" th:action="@{/imports/{batch}/items/{id}(batch=${review.batchId},id=${review.item.id})}">
+            <input type="hidden" name="action" value="REASSIGN"><input type="hidden" name="movieId" th:value="${movieId}">
+            <input type="hidden" name="targetVersion" th:value="${review.event.version}">
+            <th:block th:replace="~{import-fragments :: orphan}"></th:block>
+            <th:block th:replace="~{import-fragments :: fields}"></th:block><button type="submit">Destacar esta origem para uma nova sessão distinta</button>
+        </form>
+    </div>
+</div>
+</section>
+<section><h2>Procedências com os mesmos campos originais neste perfil</h2>
+<p th:if="${review.receipts.items.isEmpty()}">Nenhuma procedência candidata. Isso não comprova que a sessão é inédita.</p>
+<div th:each="candidate : ${review.receipts.items}">
+    <p>Origem <span th:text="${candidate.receipt.id}"></span>: <strong th:text="${candidate.receipt.suppressed ? 'Suprimida; confirmar duplicado mantém a exclusão' : 'Ativa'}"></strong>.</p>
+    <p th:if="${candidate.event != null}" th:text="${candidate.event.title} + ' (' + ${candidate.event.year ?: 'ano desconhecido'} + ') · ' + ${candidate.event.date} + ' · ' + ${candidate.event.details}"></p>
+    <form th:if="${review.receipt == null}" method="post" th:action="@{/imports/{batch}/items/{id}(batch=${review.batchId},id=${review.item.id})}">
+        <input type="hidden" name="action" value="DUPLICATE"><input type="hidden" name="receiptId" th:value="${candidate.receipt.id}">
+        <input type="hidden" name="targetVersion" th:value="${candidate.receipt.version}">
+        <input th:if="${candidate.event != null}" type="hidden" name="eventVersion" th:value="${candidate.event.version}">
+        <th:block th:replace="~{import-fragments :: fields}"></th:block><button type="submit">Confirmar a mesma origem / duplicado</button>
+    </form>
+</div>
+<nav aria-label="Paginação de procedências">
+    <a th:if="${review.receipts.number > 0}" th:href="@{/imports/{batch}/items/{id}(batch=${review.batchId},id=${review.item.id},movieId=${movieId},title=${title},receiptPage=${review.receipts.number - 1})}">Anterior</a>
+    <a th:if="${review.receipts.hasNext()}" th:href="@{/imports/{batch}/items/{id}(batch=${review.batchId},id=${review.item.id},movieId=${movieId},title=${title},receiptPage=${review.receipts.number + 1})}">Próxima</a>
+</nav></section>
+<section><h2>Possíveis visualizações do mesmo dia</h2>
+<p>Selecionar uma obra acima limita esta lista à obra. A plataforma não comprova que a sessão é diferente.</p>
+<p th:if="${review.events.items.isEmpty()}">Nenhuma visualização nesta página.</p>
+<div th:each="event : ${review.events.items}">
+    <p><a th:href="@{/movies/{id}(id=${event.movieId})}" th:text="${event.title}"></a> (<span th:text="${event.year ?: 'ano desconhecido'}"></span>), <span th:text="${event.date}"></span>.</p>
+    <p th:text="${event.id} + ' · ' + ${event.details}"></p>
+    <form th:if="${review.receipt == null or review.event != null}" method="post" th:action="@{/imports/{batch}/items/{id}(batch=${review.batchId},id=${review.item.id})}">
+        <input type="hidden" name="action" th:value="${review.receipt == null ? 'LINK' : 'REASSIGN'}">
+        <input type="hidden" name="eventId" th:value="${event.id}">
+        <input type="hidden" name="targetVersion" th:value="${review.event == null ? event.version : review.event.version}">
+        <input type="hidden" name="eventVersion" th:value="${event.version}">
+        <th:block th:if="${review.event != null}"><th:block th:replace="~{import-fragments :: orphan}"></th:block></th:block>
+        <th:block th:replace="~{import-fragments :: fields}"></th:block><button type="submit">Confirmar vínculo com esta visualização</button>
+    </form>
+</div>
+<nav aria-label="Paginação de visualizações">
+    <a th:if="${review.events.number > 0}" th:href="@{/imports/{batch}/items/{id}(batch=${review.batchId},id=${review.item.id},movieId=${movieId},title=${title},eventPage=${review.events.number - 1})}">Anterior</a>
+    <a th:if="${review.events.hasNext()}" th:href="@{/imports/{batch}/items/{id}(batch=${review.batchId},id=${review.item.id},movieId=${movieId},title=${title},eventPage=${review.events.number + 1})}">Próxima</a>
+</nav></section>
+<section th:if="${review.receipt == null}"><h2>Corrigir entrada ou ignorar</h2>
+<p>Valores originais serão preservados. Corrigir reabre a análise e não cria visualização.</p>
+<form method="post" th:action="@{/imports/{batch}/items/{id}(batch=${review.batchId},id=${review.item.id})}">
+    <input type="hidden" name="action" value="CORRECT">
+    <label>Título corrigido <input name="title" th:value="${review.item.searchTitle}" maxlength="500" required></label>
+    <label>Data corrigida <input name="date" type="date" th:value="${review.item.observedDate}" min="2000-01-01" max="2099-12-31" required></label>
+    <th:block th:replace="~{import-fragments :: fields}"></th:block><button type="submit">Salvar correção para nova análise</button>
+</form>
+<form method="post" th:action="@{/imports/{batch}/items/{id}(batch=${review.batchId},id=${review.item.id})}">
+    <input type="hidden" name="action" value="IGNORE"><label>Motivo (ex.: episódio) <input name="reason" maxlength="500" required></label>
+    <th:block th:replace="~{import-fragments :: fields}"></th:block><button type="submit">Ignorar explicitamente este item</button>
+</form></section>
+<section th:if="${review.receipt != null}"><h2>Excluir procedência</h2>
+<p>Remove o recibo de todos os itens que o compartilham. O sistema perderá a capacidade de reconhecer essa origem em reimportações. Se a visualização ficar sem evidências, escolha seu destino.</p>
+<form method="post" th:action="@{/imports/{batch}/items/{id}(batch=${review.batchId},id=${review.item.id})}">
+    <input type="hidden" name="action" value="FORGET">
+    <input th:if="${review.event != null}" type="hidden" name="targetVersion" th:value="${review.event.version}">
+    <label>Motivo <input name="reason" maxlength="500" required></label>
+    <th:block th:replace="~{import-fragments :: orphan}"></th:block>
+    <th:block th:replace="~{import-fragments :: fields}"></th:block><button type="submit">Excluir este recibo de procedência</button>
+</form></section>
+</main></body></html>

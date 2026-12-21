@@ -5,22 +5,30 @@
 <nav th:replace="~{fragments :: nav}"></nav>
 <h1>Relatório de importação</h1>
 <p>Lote <span th:text="${report.batch.id}"></span> — Netflix, perfil <strong th:text="${report.batch.sourceScope}"></strong>.</p>
-<p>Recebido: registros salvos para revisão. A conciliação ainda não está disponível; nenhum filme, nota ou visualização foi criado por este lote.</p>
+<p>Situação: <strong th:text="${report.batch.stateLabel()}"></strong>.</p>
+<p class="error" role="alert" th:if="${report.batch.lastError != null}" th:text="${report.batch.lastError}"></p>
+<form method="post" th:action="@{/imports/{id}/process(id=${report.batch.id})}">
+    <button type="submit">Processar / retomar pendências</button>
+</form>
+<p>O processamento prepara as decisões; só sua confirmação cria ou associa visualizações. Atualize esta página para consultar o progresso.</p>
 <p>Precisão: somente data. Horário, fuso e identidade da obra desconhecidos; conclusão desconhecida. Títulos repetidos e conteúdos episódicos permanecem separados para revisão.</p>
 <h2>Resumo</h2>
-<p>Total: <strong th:text="${report.batch.total}"></strong> = aguardando conciliação: <strong th:text="${report.batch.waiting}"></strong> + rejeitados: <strong th:text="${report.batch.rejected}"></strong>.</p>
-<p>Adicionados: 0; associados: 0; duplicados confirmados: 0; ignorados: 0; pendentes de decisão: 0.</p>
-<p class="detail">Os rejeitados também foram preservados. Motivos aparecem abaixo; correções e decisões serão disponibilizadas na etapa de conciliação.</p>
+<p>Total: <strong th:text="${report.batch.total}"></strong> = aguardando: <strong th:text="${report.batch.waiting}"></strong>
+ + rejeitados: <strong th:text="${report.batch.rejected}"></strong> + adicionados: <strong th:text="${report.batch.added}"></strong>
+ + associados: <strong th:text="${report.batch.linked}"></strong> + duplicados confirmados: <strong th:text="${report.batch.duplicates}"></strong>
+ + ignorados: <strong th:text="${report.batch.ignored}"></strong> + pendentes de decisão: <strong th:text="${report.batch.pending}"></strong>.</p>
+<p class="detail">O resumo conta decisões dos itens, incluindo origens suprimidas; o histórico conta somente visualizações ainda existentes.</p>
 <p>Formato: <span th:text="${report.batch.formatVersion}"></span>; parser: <span th:text="${report.batch.parserVersion}"></span>.</p>
 <h2>Registros do CSV</h2>
 <p>O número identifica o registro CSV, incluindo o cabeçalho como registro 1. Um título entre aspas pode ocupar várias linhas físicas.</p>
 <div class="table-wrap"><table>
-    <thead><tr><th>Registro CSV</th><th>Título original</th><th>Data original</th><th>Data interpretada</th><th>Situação</th><th>Motivo</th></tr></thead>
+    <thead><tr><th>Registro CSV</th><th>Título original</th><th>Data original</th><th>Data interpretada</th><th>Situação</th><th>Motivo</th><th>Revisão</th></tr></thead>
     <tbody><tr th:each="item : ${report.items}">
         <td th:text="${item.rowNumber}"></td><td class="source-value" th:text="${item.originalTitle}"></td>
         <td class="source-value" th:text="${item.originalDateText}"></td>
         <td th:text="${item.observedDate == null ? 'Não interpretada' : #temporals.format(item.observedDate, 'dd/MM/yyyy')}"></td>
         <td th:text="${item.state.label}"></td><td th:text="${item.reason ?: 'Identidade e tipo de conteúdo ainda não confirmados.'}"></td>
+        <td><a th:if="${item.id != null}" th:href="@{/imports/{batch}/items/{id}(batch=${report.batch.id},id=${item.id})}">Revisar</a></td>
     </tr></tbody>
 </table></div>
 <nav aria-label="Paginação dos registros">

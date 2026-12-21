@@ -42,7 +42,8 @@
     <p th:if="${event.utcOffsetMinutes != null}" th:text="'Deslocamento UTC em minutos: ' + ${event.utcOffsetMinutes}"></p>
     <p th:if="${event.zoneId != null}" th:text="'Fuso informado: ' + ${event.zoneId}"></p>
     <p th:text="'Plataforma: ' + ${event.platform ?: 'desconhecida'}"></p>
-    <p th:text="${event.completion.label}"></p><p>Origem: registro manual</p>
+    <p th:text="${event.completion.label}"></p><p th:text="${event.origin == 'IMPORTED' ? 'Origem: atividade importada e confirmada' : 'Origem: registro manual'}"></p>
+    <p><a th:href="@{/imports}">Consultar procedência nas importações</a></p>
     <a th:href="@{/viewings/{id}/edit(id=${event.id})}">Editar</a>
     <a th:href="@{/viewings/{id}/delete(id=${event.id})}">Excluir esta visualização</a>
 </section>

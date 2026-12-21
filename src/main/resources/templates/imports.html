@@ -4,7 +4,7 @@
 <body><main>
 <nav th:replace="~{fragments :: nav}"></nav>
 <h1>Importações</h1>
-<p>Prepare o CSV de atividade da Netflix para revisão. Esta etapa salva os registros e seus problemas; ainda não adiciona visualizações ao histórico.</p>
+<p>Prepare o CSV de atividade da Netflix para revisão. Depois de preparar o lote, processe as pendências e confirme cada identificação ou sobreposição antes de adicionar visualizações.</p>
 <form method="post" enctype="multipart/form-data" th:action="@{/imports(_csrf=${_csrf.token})}">
     <label>Fonte <select name="source"><option value="NETFLIX">Netflix CSV</option></select></label>
     <input type="hidden" name="format" th:value="${format}">
@@ -19,11 +19,11 @@
 <h2>Lotes salvos</h2>
 <p th:if="${batches.items.isEmpty()}">Nenhum lote nesta página.</p>
 <div class="table-wrap" th:unless="${batches.items.isEmpty()}"><table>
-    <thead><tr><th>Lote</th><th>Perfil</th><th>Total</th><th>Aguardando conciliação</th><th>Rejeitados</th></tr></thead>
+    <thead><tr><th>Lote</th><th>Perfil</th><th>Total</th><th>Situação</th><th>Aguardando processamento</th><th>Rejeitados</th></tr></thead>
     <tbody><tr th:each="batch : ${batches.items}">
         <td><a th:href="@{/imports/{id}(id=${batch.id})}" th:text="${batch.id}"></a></td>
         <td th:text="${batch.sourceScope}"></td><td th:text="${batch.total}"></td>
-        <td th:text="${batch.waiting}"></td><td th:text="${batch.rejected}"></td>
+        <td th:text="${batch.stateLabel()}"></td><td th:text="${batch.waiting}"></td><td th:text="${batch.rejected}"></td>
     </tr></tbody>
 </table></div>
 <nav aria-label="Paginação dos lotes">

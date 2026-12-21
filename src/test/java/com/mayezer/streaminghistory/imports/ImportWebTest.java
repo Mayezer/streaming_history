@@ -76,7 +76,7 @@ class ImportWebTest {
         @Bean ImportService imports() {
             return new ImportService(new NetflixCsvParser(), new ImportRepository(null) {
                 final Batch batch = new Batch(ID, "pessoal", NetflixCsvParser.FORMAT, NetflixCsvParser.VERSION,
-                        Instant.EPOCH, 26, 25, 1);
+                        Instant.EPOCH, 26, 25, 1, "RECEIVED", null, 0, 0, 0, 0, 0);
                 @Override public UUID save(String scope, boolean confirmed, String hash, List<Item> items) { return ID; }
                 @Override public List<String> scopes() { return List.of("pessoal"); }
                 @Override public Page<Batch> batches(int page) { return new Page<>(List.of(batch), page, 1); }

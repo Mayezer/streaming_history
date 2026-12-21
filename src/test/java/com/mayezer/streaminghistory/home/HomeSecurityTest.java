@@ -30,7 +30,7 @@ class HomeSecurityTest {
         mvc.perform(get("/"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("lang=\"pt-BR\"")))
-                .andExpect(content().string(containsString("M2.1")))
+                .andExpect(content().string(containsString("M2.2")))
                 .andExpect(header().string("X-Frame-Options", "DENY"))
                 .andExpect(header().string("Content-Security-Policy", containsString("form-action 'self'")))
                 .andExpect(header().string("Referrer-Policy", "no-referrer"));
