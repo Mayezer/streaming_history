@@ -93,6 +93,17 @@ tasks.register('trainingTest', Exec) {
             '-m', 'unittest', 'discover', '-s', 'training', '-p', 'test_*.py', '-v'
 }
 
+tasks.register('modelParityFixture', Exec) {
+    description = 'Gera fixture fictícia e previsões Ridge Python para verificar a inferência Java.'
+    inputs.files('training/train.py', 'training/parity_fixture.py', 'training/fixtures/experiment.json', 'training/requirements.txt')
+    outputs.file(layout.buildDirectory.file('model-parity.json'))
+    commandLine providers.gradleProperty('trainingPython').getOrElse('.venv-training/bin/python'),
+            'training/parity_fixture.py', layout.buildDirectory.file('model-parity.json').get().asFile.absolutePath
+}
+
+tasks.named('test') { dependsOn 'modelParityFixture' }
+tasks.named('integrationTest') { dependsOn 'modelParityFixture' }
+
 tasks.named('bootJar') {
     archiveFileName = 'streaming-history.jar'
 }

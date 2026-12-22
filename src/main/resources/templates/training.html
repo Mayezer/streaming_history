@@ -5,6 +5,7 @@
     <nav th:replace="~{fragments :: nav}"></nav>
     <h1>Dados para treino — M3A.1</h1>
     <p><a th:href="@{/recommendations}">Voltar às recomendações</a></p>
+    <p><a th:href="@{/recommendations/model}">Modelo — estado e ativação</a></p>
     <p>Prepare uma cópia privada dos dados locais para o futuro experimento. Esta ação não treina nem ativa um modelo.</p>
     <p th:text="'Consulta gerada em (UTC): ' + ${dataset.generatedAt}"></p>
     <section aria-labelledby="coverage-title" th:with="c=${dataset.coverage}">

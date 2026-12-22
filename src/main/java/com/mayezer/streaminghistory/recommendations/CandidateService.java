@@ -25,25 +25,27 @@ public class CandidateService {
     private final WikidataClient client;
     private final boolean enabled;
     private final Clock clock;
+    private final ModelService models;
     private final AtomicBoolean running = new AtomicBoolean();
 
     @Autowired
     public CandidateService(CandidateRepository repository, WikidataClient client,
-            @Value("${catalog.enabled:true}") boolean enabled) {
-        this(repository, client, enabled, Clock.systemUTC());
+            @Value("${catalog.enabled:true}") boolean enabled, ModelService models) {
+        this(repository, client, enabled, models, Clock.systemUTC());
     }
 
-    CandidateService(CandidateRepository repository, WikidataClient client, boolean enabled, Clock clock) {
+    CandidateService(CandidateRepository repository, WikidataClient client, boolean enabled, ModelService models, Clock clock) {
         this.repository = repository;
         this.client = client;
         this.enabled = enabled;
         this.clock = clock;
+        this.models = models;
     }
 
     public Pool pool() { return repository.pool(); }
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Ranking recommendations() {
-        return ContentRanking.rank(repository.pool(), repository.evidence());
+        return models.rank(repository.pool(), repository.evidence());
     }
     public boolean running() { return running.get(); }
     public boolean enabled() { return enabled; }

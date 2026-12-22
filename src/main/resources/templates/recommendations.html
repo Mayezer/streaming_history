@@ -3,12 +3,15 @@
 <head th:replace="~{fragments :: head('Recomendações')}"></head>
 <body><main>
     <nav th:replace="~{fragments :: nav}"></nav>
-    <h1>Recomendações — M3A.0</h1>
+    <h1>Recomendações — M3A.3</h1>
+    <p><a th:href="@{/recommendations/model}">Modelo — estado e ativação</a></p>
     <p><a th:href="@{/recommendations/training}">Dados para treino — cobertura e snapshot privado</a></p>
     <p><a th:href="@{/recommendations/feedback}">Filmes sem interesse — desfazer</a></p>
-    <p th:text="'Estratégia: ' + ${ranking.strategy} + ' — baseline local, sem treino de modelo.'"></p>
+    <p th:text="'Estratégia: ' + ${ranking.strategy}"></p>
+    <p th:if="${ranking.modelStatus != null}" role="status" th:text="${ranking.modelStatus.message}"></p>
     <div th:switch="${ranking.mode.name()}" role="status">
         <p th:case="'PERSONALIZED'">Ordenação por afinidade com suas notas e visualizações identificadas.</p>
+        <p th:case="'TRAINED'">Ordenação pelo modelo treinado: estimativa linear de preferência, sem probabilidade calibrada ou garantia de qualidade.</p>
         <p th:case="'GENERAL'">Seleção geral, não personalizada, em ordem de identificador: não há sinais compartilhados suficientes.</p>
         <p th:case="'INSUFFICIENT'">Afinidade positiva insuficiente. Os sinais locais disponíveis ordenam a lista, mas não sustentam uma recomendação positiva.</p>
         <p th:case="'EMPTY'">Seleção geral, não personalizada: conjunto sem candidatos elegíveis.</p>
@@ -42,8 +45,15 @@
     <p th:if="${pool.items.isEmpty()}" role="status">Não há candidatos elegíveis no conjunto local. Isso não significa que você já viu todos os filmes; confira a atualização e as exclusões.</p>
     <article th:each="item : ${ranking.items}" th:with="candidate=${item.candidate}">
         <h2><a th:href="@{/catalog/{id}(id=${candidate.snapshot.film.id})}" th:text="${candidate.snapshot.film.title}"></a></h2>
-        <p th:text="'Afinidade: ' + ${#numbers.formatDecimal(item.score, 1, 4)}"></p>
-        <p th:if="${item.score <= 0}">Sem afinidade positiva suficiente; esta sugestão não tem justificativa positiva personalizada.</p>
+        <p th:text="(${ranking.modelStatus != null and ranking.modelStatus.state == 'ACTIVE'} ? 'Score do modelo: ' : 'Afinidade: ') + ${#numbers.formatDecimal(item.score, 1, 4)}"></p>
+        <th:block th:if="${ranking.modelStatus != null and ranking.modelStatus.state == 'ACTIVE'}">
+            <p th:text="'Intercepto: ' + ${#numbers.formatDecimal(ranking.modelStatus.intercept, 1, 4)} + '. Não é uma nota pessoal; o score pode ficar fora de 0–10.'"></p>
+            <ul th:if="${!item.modelContributions.isEmpty()}">
+                <li th:each="reason : ${item.modelContributions}" th:text="${reason.block} + ': ' + ${reason.feature.label} + '; contribuição aprendida: ' + ${#numbers.formatDecimal(reason.value, 1, 4)}"></li>
+            </ul>
+            <p th:if="${item.modelContributions.isEmpty()}">Sem características conhecidas pelo modelo; somente o intercepto contribuiu.</p>
+        </th:block>
+        <p th:if="${item.score <= 0 and item.modelContributions.isEmpty() and (ranking.modelStatus == null or ranking.modelStatus.state != 'ACTIVE')}">Sem afinidade positiva suficiente; esta sugestão não tem justificativa positiva personalizada.</p>
         <ul th:if="${!item.reasons().isEmpty()}">
             <li th:each="reason : ${item.reasons()}">
                 <span th:text="'Compartilha ' + ${reason.block} + ': ' + ${reason.feature.label} + ' com '"></span>

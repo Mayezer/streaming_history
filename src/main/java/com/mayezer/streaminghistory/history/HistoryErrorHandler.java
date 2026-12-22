@@ -20,8 +20,9 @@ import com.mayezer.streaminghistory.imports.ImportController;
 import com.mayezer.streaminghistory.imports.ReconciliationController;
 import com.mayezer.streaminghistory.recommendations.CandidateController;
 import com.mayezer.streaminghistory.recommendations.TrainingController;
+import com.mayezer.streaminghistory.recommendations.ModelController;
 
-@ControllerAdvice(assignableTypes = {HistoryController.class, RatingController.class, CatalogController.class, ImportController.class, ReconciliationController.class, CandidateController.class, TrainingController.class})
+@ControllerAdvice(assignableTypes = {HistoryController.class, RatingController.class, CatalogController.class, ImportController.class, ReconciliationController.class, CandidateController.class, TrainingController.class, ModelController.class})
 public class HistoryErrorHandler {
     private static final Logger LOG = LoggerFactory.getLogger(HistoryErrorHandler.class);
 

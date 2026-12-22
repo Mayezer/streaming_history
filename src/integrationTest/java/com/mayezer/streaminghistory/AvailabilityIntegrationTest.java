@@ -152,7 +152,7 @@ class AvailabilityIntegrationTest {
             jdbc.update("INSERT INTO " + schema + ".recommendation_feedback(movie_id,kind,version) VALUES (?,'NOT_INTERESTED',0)", movie);
             var tables = List.of("movie", "personal_rating", "viewing_event", "recommendation_feedback");
             var before = tables.stream().map(table -> jdbc.queryForList("SELECT * FROM " + schema + "." + table)).toList();
-            var current = Flyway.configure().dataSource(url, user, password).defaultSchema(schema).schemas(schema).load();
+            var current = Flyway.configure().dataSource(url, user, password).defaultSchema(schema).schemas(schema).target("8").load();
             assertThat(current.migrate().migrationsExecuted).isOne();
             assertThat(current.migrate().migrationsExecuted).isZero();
             assertThat(tables.stream().map(table -> jdbc.queryForList("SELECT * FROM " + schema + "." + table)).toList()).isEqualTo(before);

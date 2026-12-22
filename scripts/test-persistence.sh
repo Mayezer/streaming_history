@@ -50,6 +50,7 @@ check_volume "$first_container"
 "${psql[@]}" < src/main/resources/db/migration/V6__create_import_reconciliation.sql
 "${psql[@]}" < src/main/resources/db/migration/V7__create_candidate_pool.sql
 "${psql[@]}" < src/main/resources/db/migration/V8__create_watch_availability.sql
+"${psql[@]}" < src/main/resources/db/migration/V9__create_recommendation_model.sql
 "${psql[@]}" <<'SQL'
 BEGIN;
 INSERT INTO movie (id, user_title, user_year) VALUES
@@ -83,6 +84,9 @@ INSERT INTO candidate_refresh(singleton, attempted_at, succeeded_at, error_code)
     (true, '2026-12-21 01:00:00+00', '2026-12-21 00:00:00+00', 'SOURCE_UNAVAILABLE');
 INSERT INTO recommendation_feedback(movie_id, kind, version) VALUES
     ('00000000-0000-0000-0000-000000000101', 'NOT_INTERESTED', 0);
+INSERT INTO recommendation_model(artifact, sha256) VALUES
+    (convert_to('{"fixture":"model-persistence"}', 'UTF8'),
+     encode(sha256(convert_to('{"fixture":"model-persistence"}', 'UTF8')), 'hex'));
 INSERT INTO import_scope(source, code) VALUES ('NETFLIX', 'perfil-ficticio');
 INSERT INTO import_batch(id, source, source_scope, format_version, parser_version, file_sha256) VALUES
     ('00000000-0000-0000-0000-000000000107', 'NETFLIX', 'perfil-ficticio', 'netflix-viewing-history/v1', 'netflix-csv/1', repeat('a', 64));
@@ -121,15 +125,16 @@ SELECT 'candidate|' || to_jsonb(p)::text FROM candidate_pool p ORDER BY provider
 SELECT 'refresh|' || to_jsonb(r)::text FROM candidate_refresh r;
 SELECT 'feedback|' || to_jsonb(f)::text FROM recommendation_feedback f ORDER BY movie_id;
 SELECT 'availability|' || to_jsonb(a)::text FROM watch_availability a ORDER BY external_id, country, source;
+SELECT 'model|' || to_jsonb(m)::text FROM recommendation_model m;
 SELECT 'total|' || count(*) || '|last|' || max(observed_date) FROM viewing_event;
 SQL
 }
 snapshot > "$test_dir/before"
 python3 - "$test_dir/before" <<'PY'
-import json, sys
+import hashlib, json, sys
 from pathlib import Path
 lines = Path(sys.argv[1]).read_text().splitlines()
-assert len(lines) == 23 and lines[-1] == 'total|3|last|2026-12-10', 'Fixture inicial incorreta'
+assert len(lines) == 24 and lines[-1] == 'total|3|last|2026-12-10', 'Fixture inicial incorreta'
 events = [json.loads(line.split('|', 1)[1]) for line in lines if line.startswith('viewing|')]
 assert {event['time_precision'] for event in events} == {'DATE', 'LOCAL_TIME', 'INSTANT'}
 date = next(event for event in events if event['time_precision'] == 'DATE')
@@ -164,6 +169,11 @@ assert availability['document']['imdbId'] == 'tt1234567'
 assert availability['document']['offers'][0]['modality'] == 'RENT'
 assert availability['error_code'] == 'SOURCE_UNAVAILABLE' and availability['fetched_at'] is not None
 assert availability['attempted_at'] > availability['fetched_at']
+model = json.loads(next(line.split('|', 1)[1] for line in lines if line.startswith('model|')))
+raw_model = bytes.fromhex(model['artifact'][2:])
+assert json.loads(raw_model) == {'fixture': 'model-persistence'}
+assert model['sha256'] == hashlib.sha256(raw_model).hexdigest() and model['activated_at']
+
 PY
 
 "${compose[@]}" up -d --force-recreate --wait --wait-timeout 60
@@ -183,4 +193,4 @@ check_volume "$third_container"
 snapshot > "$test_dir/after-down-up"
 cmp "$test_dir/before" "$test_dir/after-down-up"
 printf 'PASS: down/up preservou o volume e todos os registros.\n'
-printf 'PASS: filme, visualizações, nota zero, versões, datas, precisão, plataforma, comando, metadados, identidade, staging, procedência/supressão, candidatos, atualização, feedback e disponibilidade BR preservados.\n'
+printf 'PASS: filme, visualizações, nota zero, versões, datas, precisão, plataforma, comando, metadados, identidade, staging, procedência/supressão, candidatos, atualização, feedback, disponibilidade BR e bytes/checksum/ativação do modelo preservados.\n'

@@ -346,7 +346,7 @@ class ReconciliationIntegrationTest {
             jdbc.update("INSERT INTO " + schema + ".import_batch(id,source,source_scope,format_version,parser_version,file_sha256) VALUES (?, 'NETFLIX','anterior','netflix-viewing-history/v1','netflix-csv/1',repeat('a',64))", b);
             jdbc.update("INSERT INTO " + schema + ".import_item(id,batch_id,row_number,original_title,search_title,original_date_text,observed_date,state) VALUES (?, ?, 2,'Anterior','Anterior','1/2/26','2026-01-02','WAITING')", i,b);
             var current = Flyway.configure().dataSource(url,user,password).defaultSchema(schema).schemas(schema).load();
-            assertThat(current.migrate().migrationsExecuted).isEqualTo(3); assertThat(current.migrate().migrationsExecuted).isZero();
+            assertThat(current.migrate().migrationsExecuted).isEqualTo(4); assertThat(current.migrate().migrationsExecuted).isZero();
             assertThat(jdbc.queryForObject("SELECT state FROM " + schema + ".import_item WHERE id = ?", String.class,i)).isEqualTo("WAITING");
             assertThat(jdbc.queryForObject("SELECT user_title FROM " + schema + ".movie WHERE id = ?", String.class,m)).isEqualTo("Anterior");
         } finally { jdbc.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE"); }

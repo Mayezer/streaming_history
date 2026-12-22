@@ -21,7 +21,15 @@ public final class CandidateData {
             int viewings, double signal, double repetition, double recency, double value) {
         public String ratingLabel() { return PersonalRating.label(scoreTenths); }
     }
-    public record Suggestion(Candidate candidate, double score, List<Contribution> contributions) {
+    public record ModelContribution(String block, Named feature, double value) {}
+    public record ModelMetrics(int count, double mae, double meanMae) {}
+    public record ModelStatus(String state, String message, String version, Instant activatedAt,
+            Double intercept, int trainingCount, ModelMetrics validation, ModelMetrics test) {}
+    public record Suggestion(Candidate candidate, double score, List<Contribution> contributions,
+            List<ModelContribution> modelContributions) {
+        public Suggestion(Candidate candidate, double score, List<Contribution> contributions) {
+            this(candidate, score, contributions, List.of());
+        }
         public List<Contribution> reasons() {
             if (score <= 0) return List.of();
             return contributions.stream().filter(c -> c.value() > 0)
@@ -31,6 +39,10 @@ public final class CandidateData {
                     .limit(3).toList();
         }
     }
-    public enum Mode { PERSONALIZED, GENERAL, INSUFFICIENT, EMPTY }
-    public record Ranking(Pool pool, List<Suggestion> items, Mode mode, String strategy) {}
+    public enum Mode { PERSONALIZED, GENERAL, INSUFFICIENT, EMPTY, TRAINED }
+    public record Ranking(Pool pool, List<Suggestion> items, Mode mode, String strategy, ModelStatus modelStatus) {
+        public Ranking(Pool pool, List<Suggestion> items, Mode mode, String strategy) {
+            this(pool, items, mode, strategy, null);
+        }
+    }
 }

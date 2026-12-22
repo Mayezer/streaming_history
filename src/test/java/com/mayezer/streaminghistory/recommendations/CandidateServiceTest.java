@@ -25,7 +25,8 @@ class CandidateServiceTest {
     static final Instant NOW = Instant.parse("2026-12-21T12:00:00Z");
     final CandidateRepository repository = mock(CandidateRepository.class);
     final WikidataClient client = mock(WikidataClient.class);
-    final CandidateService service = new CandidateService(repository, client, true, Clock.fixed(NOW, ZoneOffset.UTC));
+    final ModelService models = mock(ModelService.class);
+    final CandidateService service = new CandidateService(repository, client, true, models, Clock.fixed(NOW, ZoneOffset.UTC));
 
     static Film film(int n) { return new Film("Q" + n, "Fictício " + n, null, null, null, null, List.of(), List.of(), 1); }
 
@@ -49,7 +50,7 @@ class CandidateServiceTest {
 
     @Test void feedbackRemainsAvailableWithTheRemoteSourceDisabled() {
         UUID id = UUID.randomUUID();
-        var disabled = new CandidateService(repository, client, false);
+        var disabled = new CandidateService(repository, client, false, models);
         when(repository.feedbackMovie("Q900001")).thenReturn(id);
         when(repository.lockFeedback(id)).thenReturn(new Feedback(id, null, null, 3, null));
         disabled.dismiss("Q900001", 3L);
@@ -115,7 +116,7 @@ class CandidateServiceTest {
     }
 
     @Test void disabledSourceKeepsLocalReadsAvailableWithoutHttp() {
-        var disabled = new CandidateService(repository, client, false);
+        var disabled = new CandidateService(repository, client, false, models);
         var pool = new Pool(List.of(), 0, 0, null, NOW);
         when(repository.pool()).thenReturn(pool);
         assertThat(disabled.pool()).isSameAs(pool);
