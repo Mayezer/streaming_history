@@ -30,7 +30,7 @@ public final class HistoryData {
     public record Movie(UUID id, String title, Integer year) {}
     public record Summary(UUID id, String title, Integer year, long total, LocalDate lastDate, Integer scoreTenths) {
         public String ratingLabel() {
-            return scoreTenths == null ? "Sem nota" : PersonalRating.format(scoreTenths) + " / 10";
+            return PersonalRating.label(scoreTenths);
         }
     }
     public record Page<T>(List<T> items, int number, long total) {

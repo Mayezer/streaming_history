@@ -86,6 +86,42 @@ class CatalogIntegrationTest {
         movies.add(id);
         return id;
     }
+
+    @Test void approvedBulkImportReusesIdentityAndPreservesPersonalRatingFieldsAndEvents() {
+        UUID id = local();
+        cache();
+        catalog.select(ID, id, true);
+        ratings.save(id, "0", 0L);
+        UUID viewing = history.add(new ViewingForm(id, UUID.randomUUID(), 0L, LocalDate.of(2026, 12, 1),
+                null, null, null, Precision.DATE, "Fonte fictícia", Completion.UNKNOWN, false));
+        var eventBefore = history.viewing(viewing);
+        var metadataBefore = repository.snapshot(ID);
+        var before = jdbc.queryForMap("SELECT * FROM movie WHERE id = ?", id);
+        var transaction = new org.springframework.transaction.support.TransactionTemplate(
+                new org.springframework.jdbc.datasource.DataSourceTransactionManager(jdbc.getDataSource()));
+        var loaderRepository = new CatalogRepository(jdbc);
+        assertThat(CatalogBulkImport.importFilm(loaderRepository, transaction, FILM)).isEqualTo(id);
+        assertThat(CatalogBulkImport.importFilm(loaderRepository, transaction, FILM)).isEqualTo(id);
+        assertThat(jdbc.queryForMap("SELECT * FROM movie WHERE id = ?", id)).isEqualTo(before);
+        assertThat(ratings.rating(id).scoreTenths()).isZero();
+        assertThat(history.summary(id).total()).isOne();
+        assertThat(history.viewing(viewing)).isEqualTo(eventBefore);
+        assertThat(repository.snapshot(ID)).isEqualTo(metadataBefore);
+    }
+
+    @Test void failedBulkAssociationRollsBackNewMetadataMovieAndIdentity() {
+        var transaction = new org.springframework.transaction.support.TransactionTemplate(
+                new org.springframework.jdbc.datasource.DataSourceTransactionManager(jdbc.getDataSource()));
+        var failing = new CatalogRepository(jdbc) {
+            @Override public UUID associate(String externalId, UUID target) {
+                super.associate(externalId, target);
+                throw new IllegalStateException("Falha fictícia depois da associação");
+            }
+        };
+        assertThatThrownBy(() -> CatalogBulkImport.importFilm(failing, transaction, FILM)).isInstanceOf(IllegalStateException.class);
+        assertThat(repository.localId(ID)).isEmpty();
+        assertThat(repository.snapshot(ID)).isEmpty();
+    }
     @Test void newCatalogIdentityIsIdempotentAndDoesNotCopyPublicDataIntoPersonalFields() {
         cache();
         UUID id = catalog.select(ID, null, true);

@@ -62,7 +62,7 @@ public class HistoryService {
                 || !java.util.Set.of("last", "title", "count").contains(filter.sortOrder())
                 || (minRating != null && maxRating != null && minRating > maxRating)
                 || (Boolean.TRUE.equals(filter.unrated()) && (minRating != null || maxRating != null))) {
-            throw new HistoryProblem(400, "Filtros inválidos: confira o período, as contagens, as notas e a ordenação. Sem nota não pode ser combinado com faixa de notas.");
+            throw new HistoryProblem(400, "Filtros inválidos: confira o período, as contagens, as avaliações e a ordenação. Sem avaliação não pode ser combinado com faixa de avaliações.");
         }
         return repository.history(filter, minRating, maxRating);
     }

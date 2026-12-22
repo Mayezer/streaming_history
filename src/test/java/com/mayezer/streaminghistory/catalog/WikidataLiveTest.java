@@ -6,6 +6,16 @@ import static org.assertj.core.api.Assertions.*;
 
 @Tag("liveCatalog")
 class WikidataLiveTest {
+    @Test void bulkVerifiesAPublicTmdbIdentityWithBackgroundPolicy() {
+        var films = new WikidataBulkClient().verifiedFilms(
+                java.util.List.of(new WikidataBulkClient.Match("Q47703", "movie/238")));
+        assertThat(films).singleElement().satisfies(film -> {
+            assertThat(film.id()).isEqualTo("Q47703");
+            assertThat(film.title()).isNotBlank();
+            assertThat(film.year()).isEqualTo(1972);
+        });
+    }
+
     @Test void resolvesPublicImdbIdentityForAvailability() {
         assertThat(new WikidataClient().imdbId("Q47703")).contains("tt0068646");
     }

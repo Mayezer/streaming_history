@@ -1,5 +1,12 @@
 package com.mayezer.streaminghistory;
 
+import java.net.CookieManager;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,6 +23,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.env.Environment;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -24,6 +32,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.mayezer.streaminghistory.history.HistoryProblem;
 import com.mayezer.streaminghistory.history.HistoryService;
 import com.mayezer.streaminghistory.ratings.RatingService;
+import com.mayezer.streaminghistory.ratings.PersonalRating;
 
 import static com.mayezer.streaminghistory.history.HistoryData.*;
 import static org.assertj.core.api.Assertions.*;
@@ -32,7 +41,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = {
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.datasource.url=${TEST_DB_URL}", "spring.datasource.username=${TEST_DB_USERNAME}",
         "spring.datasource.password=${TEST_DB_PASSWORD}"
 })
@@ -43,6 +52,7 @@ class RatingIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired MockMvc mvc;
     @Autowired Environment environment;
+    @LocalServerPort int port;
     private final List<UUID> movies = new ArrayList<>();
 
     private UUID movie(String title) {
@@ -185,7 +195,7 @@ class RatingIntegrationTest {
             assertThat(row.scoreTenths()).isEqualTo(95);
         });
         mvc.perform(get("/history").param("title", title).param("minRating", "0").param("maxRating", "0"))
-                .andExpect(status().isOk()).andExpect(content().string(containsString("0,0 / 10")));
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Deslike")));
         mvc.perform(get("/history").param("minRating", "9,55")).andExpect(status().isBadRequest());
         mvc.perform(get("/history").param("minRating", "0").param("unrated", "true"))
                 .andExpect(status().isBadRequest());
@@ -214,10 +224,12 @@ class RatingIntegrationTest {
     void mvcSavesRejectsAndRemovesTheActualStoredRating() throws Exception {
         UUID id = movie("Avaliação MVC fictícia");
         String path = "/movies/" + id;
-        mvc.perform(get(path)).andExpect(content().string(containsString("Sem nota")));
+        mvc.perform(get(path)).andExpect(content().string(containsString("Sem avaliação")));
         mvc.perform(post(path + "/rating").with(csrf()).param("score", "9,5").param("version", "0"))
                 .andExpect(status().isSeeOther()).andExpect(redirectedUrl(path));
-        mvc.perform(get(path)).andExpect(content().string(containsString("9,5 / 10")));
+        var preserved = ratings.rating(id);
+        mvc.perform(get(path)).andExpect(content().string(containsString("Amei")));
+        assertThat(ratings.rating(id)).isEqualTo(preserved);
         mvc.perform(post(path + "/rating").with(csrf()).param("score", "9,55").param("version", "1"))
                 .andExpect(status().isUnprocessableContent());
         assertThat(ratings.rating(id).scoreTenths()).isEqualTo(95);
@@ -225,8 +237,89 @@ class RatingIntegrationTest {
                 .andExpect(status().isConflict());
         mvc.perform(post(path + "/rating/delete").with(csrf()).param("version", "1"))
                 .andExpect(status().isSeeOther());
-        mvc.perform(get(path)).andExpect(content().string(containsString("Sem nota")));
+        mvc.perform(get(path)).andExpect(content().string(containsString("Sem avaliação")));
         assertThat(history.summary(id).total()).isZero();
+    }
+
+    @Test
+    void fourReactionButtonsSaveTheirExactScoresAndCanBeRemovedWithoutConsumption() throws Exception {
+        UUID id = movie("Quatro reações fictícias");
+        String path = "/movies/" + id;
+        String[] scores = {"2,5", "5,0", "7,5", "10,0"};
+        int[] tenths = {25, 50, 75, 100};
+        for (int i = 0; i < scores.length; i++) {
+            mvc.perform(post(path + "/rating").with(csrf()).param("score", scores[i]).param("version", Integer.toString(i)))
+                    .andExpect(status().isSeeOther()).andExpect(redirectedUrl(path));
+            assertThat(ratings.rating(id).scoreTenths()).isEqualTo(tenths[i]);
+            assertThat(ratings.rating(id).version()).isEqualTo(i + 1);
+            String html = mvc.perform(get(path)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            var buttons = java.util.regex.Pattern.compile("<button\\b[^>]*\\bname=\"score\"[^>]*>")
+                    .matcher(html).results().map(java.util.regex.MatchResult::group).toList();
+            assertThat(buttons).hasSize(4);
+            String selected = "value=\"" + scores[i] + "\"";
+            assertThat(buttons.stream().filter(tag -> tag.contains("aria-pressed=\"true\"")))
+                    .singleElement().asString().contains(selected);
+            assertThat(html).doesNotContain("name=\"score\" type=\"text\"", "Nota de 0 a 10");
+            assertThat(history.summary(id).total()).isZero();
+        }
+        mvc.perform(post(path + "/rating/delete").with(csrf()).param("version", "4"))
+                .andExpect(status().isSeeOther());
+        assertThat(ratings.rating(id).scoreTenths()).isNull();
+        assertThat(history.summary(id).total()).isZero();
+    }
+
+    @Test
+    void opaqueOriginRatingUsesRenderedCsrfAndSession() throws Exception {
+        UUID id = movie("Like HTTP fictício");
+        URI page = URI.create("http://127.0.0.1:" + port + "/movies/" + id);
+        URI target = URI.create(page + "/rating");
+        try (var client = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
+                var otherSession = HttpClient.newHttpClient()) {
+            var rendered = client.send(HttpRequest.newBuilder(page).GET().build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(rendered.statusCode()).isEqualTo(200);
+            var token = java.util.regex.Pattern.compile("name=\"_csrf\"[^>]*value=\"([^\"]+)\"").matcher(rendered.body());
+            assertThat(token.find()).isTrue();
+            String fields = "score=7%2C5&version=0";
+            String body = fields + "&_csrf=" + URLEncoder.encode(token.group(1), StandardCharsets.UTF_8);
+            var request = HttpRequest.newBuilder(target).header("Content-Type", "application/x-www-form-urlencoded")
+                    .header("Origin", "null");
+            assertThat(client.send(request.POST(HttpRequest.BodyPublishers.ofString(fields)).build(),
+                    HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(403);
+            assertThat(client.send(request.POST(HttpRequest.BodyPublishers.ofString(fields + "&_csrf=invalid")).build(),
+                    HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(403);
+            assertThat(otherSession.send(request.POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+                    HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(403);
+            assertThat(client.send(request.setHeader("Origin", "https://example.com")
+                    .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(403);
+            assertThat(ratings.rating(id).scoreTenths()).isNull();
+            var saved = client.send(request.setHeader("Origin", "null").POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+                    HttpResponse.BodyHandlers.discarding());
+            assertThat(saved.statusCode()).isEqualTo(303);
+            assertThat(ratings.rating(id).scoreTenths()).isEqualTo(75);
+            assertThat(ratings.rating(id).version()).isEqualTo(1);
+            assertThat(history.summary(id).total()).isZero();
+        }
+    }
+
+    @Test
+    void reactionRangeFiltersIncludeBothBoundariesAndKeepUnratedSeparate() throws Exception {
+        String title = "Limites das reações " + UUID.randomUUID();
+        for (int score : new int[]{0, 25, 26, 50, 51, 75, 76, 100}) {
+            UUID id = movie(title);
+            viewing(id, "2026-12-01");
+            ratings.save(id, PersonalRating.format(score), 0L);
+        }
+        UUID unrated = movie(title);
+        viewing(unrated, "2026-12-01");
+        for (var choice : PersonalRating.Reaction.values()) {
+            var rows = history.history(filter(title, choice.getMinimumScore(), choice.getScore(), false, 0));
+            assertThat(rows.items()).extracting(Summary::scoreTenths).containsExactlyInAnyOrder(
+                    PersonalRating.parse(choice.getMinimumScore()), PersonalRating.parse(choice.getScore()));
+            assertThat(rows.items()).allSatisfy(row -> assertThat(row.ratingLabel()).isEqualTo(choice.getLabel()));
+            mvc.perform(get("/history").param("title", title).param("minRating", choice.getMinimumScore()).param("maxRating", choice.getScore()))
+                    .andExpect(status().isOk()).andExpect(content().string(containsString("2 filme(s) encontrado(s).")));
+        }
+        assertThat(history.history(filter(title, null, null, true, 0)).items()).extracting(Summary::id).containsExactly(unrated);
     }
 
     @Test

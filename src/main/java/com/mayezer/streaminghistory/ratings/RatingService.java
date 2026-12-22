@@ -26,15 +26,15 @@ public class RatingService {
 
     public void delete(UUID movieId, Long version) {
         PersonalRating current = forChange(movieId, version);
-        if (current.scoreTenths() == null) throw new HistoryProblem(409, "Este filme já está sem nota. Recarregue a página.");
+        if (current.scoreTenths() == null) throw new HistoryProblem(409, "Este filme já está sem avaliação. Recarregue a página.");
         repository.advanceVersion(movieId);
         repository.delete(movieId);
     }
 
     private PersonalRating forChange(UUID movieId, Long version) {
-        if (version == null || version < 0) throw new HistoryProblem(422, "Versão: recarregue o filme antes de alterar a nota.");
+        if (version == null || version < 0) throw new HistoryProblem(422, "Versão: recarregue o filme antes de alterar a avaliação.");
         PersonalRating current = find(movieId, true);
-        if (current.version() != version) throw new HistoryProblem(409, "A nota foi alterada. Recarregue o filme antes de tentar novamente.");
+        if (current.version() != version) throw new HistoryProblem(409, "A avaliação foi alterada. Recarregue o filme antes de tentar novamente.");
         return current;
     }
 

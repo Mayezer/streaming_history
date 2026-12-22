@@ -74,6 +74,11 @@ jobs:
             '3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98' \
             'gradle/wrapper/gradle-wrapper.jar' | sha256sum --check
 
+      - name: Install isolated offline training test dependencies
+        run: |
+          python3 -m venv .venv-training
+          .venv-training/bin/python -m pip install -r training/requirements.txt
+
       - name: Run all tests and build the executable JAR
         env:
           TEST_DB_URL: jdbc:postgresql://127.0.0.1:${{ job.services.postgres.ports[5432] }}/streaming_history_ci

@@ -85,13 +85,18 @@ class HistoryWebTest {
     }
 
     @Test
-    void ratingFormsShowPersonalScoreVersionAndCsrfWithoutRawUserContent() throws Exception {
+    void ratingFormsShowFourReactionsVersionAndCsrfWithoutNumericEntry() throws Exception {
         mvc.perform(get("/movies/" + MOVIE)).andExpect(status().isOk())
-                .andExpect(content().string(containsString("9,5 / 10")))
-                .andExpect(content().string(containsString("inputmode=\"decimal\"")))
+                .andExpect(content().string(containsString("Amei")))
+                .andExpect(content().string(not(containsString("inputmode=\"decimal\""))))
+                .andExpect(content().string(containsString("value=\"2,5\"")))
+                .andExpect(content().string(containsString("value=\"5,0\"")))
+                .andExpect(content().string(containsString("value=\"7,5\"")))
+                .andExpect(content().string(containsString("value=\"10,0\"")))
+                .andExpect(content().string(containsString("aria-pressed=\"true\"")))
                 .andExpect(content().string(containsString("name=\"version\" value=\"0\"")))
                 .andExpect(content().string(containsString("name=\"_csrf\"")))
-                .andExpect(content().string(containsString("Remover nota")));
+                .andExpect(content().string(containsString("Remover avaliação")));
     }
 
     @Test
@@ -109,7 +114,7 @@ class HistoryWebTest {
     void invalidRatingsVersionsAndUnknownMoviesHaveSafeErrors() throws Exception {
         String path = "/movies/" + MOVIE + "/rating";
         mvc.perform(post(path).with(csrf()).param("score", "<script>alert(1)</script>").param("version", "0"))
-                .andExpect(status().isUnprocessableContent()).andExpect(content().string(containsString("Nota:")))
+                .andExpect(status().isUnprocessableContent()).andExpect(content().string(containsString("Avaliação:")))
                 .andExpect(content().string(not(containsString("<script>"))));
         mvc.perform(post(path).with(csrf()).param("score", "9,5"))
                 .andExpect(status().isUnprocessableContent());

@@ -8,6 +8,7 @@ import java.util.UUID;
 import com.mayezer.streaminghistory.catalog.CatalogData.Snapshot;
 import com.mayezer.streaminghistory.catalog.CatalogData.Film;
 import com.mayezer.streaminghistory.catalog.CatalogData.Named;
+import com.mayezer.streaminghistory.ratings.PersonalRating;
 
 public final class CandidateData {
     private CandidateData() {}
@@ -17,7 +18,9 @@ public final class CandidateData {
     public record Pool(List<Candidate> items, int total, long unresolved, Refresh refresh, Instant generatedAt) {}
     public record Evidence(UUID movieId, Film film, Integer scoreTenths, List<LocalDate> dates) {}
     public record Contribution(String block, Named feature, UUID movieId, String title, Integer scoreTenths,
-            int viewings, double signal, double repetition, double recency, double value) {}
+            int viewings, double signal, double repetition, double recency, double value) {
+        public String ratingLabel() { return PersonalRating.label(scoreTenths); }
+    }
     public record Suggestion(Candidate candidate, double score, List<Contribution> contributions) {
         public List<Contribution> reasons() {
             if (score <= 0) return List.of();

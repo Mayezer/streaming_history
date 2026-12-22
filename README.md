@@ -2,7 +2,7 @@
 
 A personal application for keeping movie viewing history and ratings in one place and recommending unwatched candidates from local preference signals. Recommendations include an optional, on-demand where-to-watch lookup for Brazil. Future milestones will train a recommendation model. Built by Mayezer Santana de Souza as a learning and Software Engineering portfolio project.
 
-**Current milestone: M3A.1 — training data and evaluation protocol, approved for publication.** A local coverage page and explicit private JSON download prepare reproducible inputs and film-grouped train/validation/test partitions. Missing labels/features and structural blockers are reported honestly. No model is trained or activated. The existing `content-v1` ranking, feedback, Netflix reconciliation, provenance, and Brazil availability remain available. The interface is in Brazilian Portuguese. The author approved this milestone's tests and authorized GitHub publication and local Git synchronization on 21 December 2026.
+**Current milestone: M3A.2 — offline Ridge training and evaluation, approved for publication.** The offline pipeline validates a frozen M3A.1 snapshot, fits training-only features, selects regularization on validation, measures held-out MAE against the training mean, and compares candidate orders with the existing Java baseline. It exports a private, versioned JSON model without activating it. Personal training has not been run; fictional fixtures demonstrate the pipeline, and eligible personal labels must be reviewed before a real experiment. The existing `content-v1` ranking, feedback, Netflix reconciliation, provenance, and Brazil availability remain available. The interface is in Brazilian Portuguese. The author approved all 419 current tests and authorized GitHub publication and local Git synchronization on 22 December 2026.
 
 ## Technology stack
 
@@ -15,6 +15,7 @@ A personal application for keeping movie viewing history and ratings in one plac
 | User interface | Spring MVC and Thymeleaf |
 | Database migrations | Flyway with PostgreSQL support; Hibernate set to `validate` |
 | Testing | JUnit Jupiter, Spring MVC Test, Spring Security Test, and real PostgreSQL |
+| Offline model training | Python 3.12+ (verified with 3.12.16), scikit-learn 1.10.0; exact numerical dependencies in `training/requirements.txt` |
 
 The application uses one local personal profile. It listens on `127.0.0.1:8080`, validates Host and Origin, keeps CSRF protection enabled, and applies security headers. Local access does not require login. Network access requires a separate authentication and transport security milestone.
 
@@ -26,6 +27,7 @@ Dependencies use the pinned Spring Boot BOM. Version upgrades will be evaluated 
 - Docker with Docker Compose and a running, accessible daemon.
 - Internet access for the first Wrapper run, missing dependencies, and the PostgreSQL image.
 - Bash and Python 3 for the disposable local test workflow.
+- For offline model training and the full `check`: an isolated Python environment installed as described below. Running the Java application does not require it.
 
 A global Gradle installation and a native PostgreSQL installation are not required. The Java application runs on the host; only the database runs in Docker.
 
@@ -79,8 +81,12 @@ Run tests that do not require a real database or HTTP server:
 For the full check with a disposable PostgreSQL database:
 
 ```bash
+python3 -m venv .venv-training
+.venv-training/bin/python -m pip install -r training/requirements.txt
 ./scripts/test-local.sh
 ```
+
+`check` also runs the offline Python training tests with fictional fixtures. CI installs the same pinned dependencies in its isolated environment. To use another prepared Python environment, pass `-PtrainingPython=/absolute/path/to/python` to Gradle. Missing training dependencies fail the check rather than skipping it. Run only these checks with `./gradlew trainingTest`.
 
 The script uses `compose.test.yaml`, a unique Compose project, a random private password, a loopback port assigned by Docker, and temporary database storage. It runs `clean check bootJar`, then removes only that test project. It does not load your personal `.env` or attach the application data volume. Docker daemon access is required; a failure exits before Gradle runs. The `check` task requires integration test variables and never silently skips database tests.
 
@@ -90,6 +96,12 @@ Gradle reports after a complete run:
 
 - `build/reports/tests/test/index.html`
 - `build/reports/tests/integrationTest/index.html`
+
+### M3A.2 validation — 21 December 2026
+
+`./scripts/test-local.sh --offline` completed with **BUILD SUCCESSFUL** in 32 seconds: **375 tests passed** (267 Java unit/MVC, 96 real PostgreSQL integration, and 12 Python training tests), with zero failures, errors or skipped tests. The executable JAR contains the current offline exporter; the disposable database/container/network were removed. New checks cover the real Java baseline, shared fictional fixture, training-only labels/vocabulary, zero and invalid labels, deterministic selection/ties, normalized known features, unknown/missing features, actual Ridge fits, finite JSON, input tampering/duplicate keys, private permissions, failed-write cleanup, checksum, empty candidate pools and refusal to overwrite an experiment.
+
+The documented Gradle export and Python CLI also completed on the frozen **fictional** fixture: six training works, two validation and two test works. Validation MAE was approximately **2.7248** for Ridge versus **5.0000** for the training mean; test MAE was **5.1138** versus **6.6667**. These are fixture measurements only, not evidence about personal taste or discovery quality. The private artifact checksum passed and its status remains inactive. The inspected local installation had zero movies/ratings, so personal training remains blocked. Java inference/activation remains M3A.3. No external client, migration or application database-write path changed; separate volume-persistence and live-provider checks were not repeated. The author approved these tests and authorized GitHub publication and local Git synchronization on 22 December 2026.
 
 ### M3A.1 validation — 21 December 2026
 
@@ -242,13 +254,32 @@ No CSV contents are sent to the catalog. Matching uses the local library; extern
 2. Open a movie and choose **Registrar visualização**. Enter its date, known temporal precision, optional platform, and completion status. Unknown completion stays unknown; date-only events keep all time fields empty.
 3. Register a distinct session with a new form. A second session on the same day requires explicit confirmation. Repeating the same submitted form returns the same event; a changed payload or replay after deletion returns a conflict.
 4. Use **Histórico** to filter by title, inclusive date range, platform name, and minimum/maximum viewing count. Sort by last date, title, or count. Counts and last dates refer to events matching these filters; the movie detail shows all-time totals. Lists use 25 items per page with stable UUID tie-breaking.
-5. Open a movie to set **Minha nota**, an optional current opinion from 0 to 10 with at most one decimal. Both `9,5` and `9.5` are accepted; `0` is a real rating and **Sem nota** means no rating exists. Empty, out-of-range, exponential, or overprecise input is rejected without rounding or deleting the previous score. Use **Remover nota** explicitly. Rating a movie never records a viewing.
-6. Filter history by an inclusive minimum/maximum personal rating, or select **Somente filmes sem nota** with the rating range empty. Zero-rated movies are excluded from the unrated filter. Rating filters preserve event counts and pagination.
+5. Open a movie and choose **Deslike** (👎), **Uma vez só** (🎬), **Like** (👍), or **Amei** (👍👍) under **Minha avaliação**. Each button saves the current opinion immediately and highlights the saved choice; there is no numeric-entry field. **Sem avaliação** means no opinion exists. Use **Remover avaliação** explicitly. Rating a movie never records a viewing.
+6. Filter history by minimum/maximum reaction, or select **Somente filmes sem avaliação** with both limits empty. The category limits include their boundaries and any earlier numerical ratings in the range. An earlier zero belongs to **Deslike**, which remains distinct from no evaluation. Filters preserve event counts and pagination.
 7. Edit or explicitly confirm deletion of an individual viewing. Stale versions return HTTP 409; removing a viewing preserves the movie, personal rating, and other sessions. Date-only, local-time, and known-offset precision remain distinct. Known offsets are entered in minutes; the computer's timezone is never assumed.
 
 Rating changes and removals also reject stale versions with HTTP 409, including forms opened before a rating was removed and recreated. Reload the movie after a conflict. Removing a rating preserves all viewing events.
 
 POST forms use CSRF protection, escaped user content, and redirect after success. Errors are shown in Portuguese with a reference identifier. Platforms are optional local labels, not verified streaming availability. Genre/director history filters and restoring/exporting data await their respective milestones. Personal ratings are stored as exact integer tenths; public scores and recommendation scores do not populate them.
+
+## Four reaction ratings — 22 December 2026
+
+`./scripts/test-local.sh --offline` passed **419 tests** in 30 seconds: 294 Java unit/MVC, 101 real PostgreSQL integration, 12 Python training and 12 catalog collector tests, with zero failures, errors or skipped tests. The checks include category boundaries, the four saved values, the highlighted choice, editing/removal, existing numerical ratings, unchanged viewing counts and inclusive history filters. Disposable test resources were removed. The validated JAR is running locally on port 8080. The author approved these tests and authorized GitHub publication and local Git synchronization on 22 December 2026.
+
+An embedded-browser submission exposed an `Origin: null` compatibility issue: the local-origin check rejected a valid form before CSRF validation. The fix lets local state-changing requests with opaque origins reach the mandatory CSRF filter. A rendered token and its matching session are still required; missing/invalid tokens, tokens from another session, explicit foreign origins, foreign hosts and opaque requests that would skip CSRF remain rejected. No CORS exception or CSRF exemption was added. A real HTTP/session regression failed with the original 403 and passes after the fix; the native browser submission and persistence after reload were also verified without creating a viewing. Temporary diagnostics were removed, and token/cookie values were never logged.
+
+The author chose four buttons with the following ranges and representative internal values:
+
+| Reaction | Range for earlier scores | New internal score |
+|---|---|---:|
+| Deslike | 0–2.5 | 2.5 |
+| Uma vez só | 2.6–5.0 | 5.0 |
+| Like | 5.1–7.5 | 7.5 |
+| Amei | 7.6–10.0 | 10.0 |
+
+The movie page, history and recommendation explanations show the reaction text. **Uma vez só** means it was worth watching once but is not a movie you want to rewatch. Each movie still has one optional, editable current evaluation; future series support will use one evaluation for the entire series.
+
+Existing scores are not rewritten or rounded: an earlier 9.5 displays **Amei** and remains 9.5 until explicitly changed. Database constraints, exact integer tenths, existing numerical requests, CSRF protection, version conflicts and explicit removal remain compatible. No migration or catalog reload is needed. The current baseline and offline Ridge pipeline use the representative numbers as ordered labels. They approximate the categories and do not establish decimal precision of personal opinion; no model is trained or activated by choosing a reaction.
 
 ## Use the Wikidata catalog
 
@@ -323,7 +354,36 @@ The versioned `film-split-v1` protocol orders eligible works by SHA-256 of `film
 
 Feature preparation is specified for M3A.2: separate `genre:<ID>` and `director:<ID>` blocks, unique IDs normalized by known feature count in each block, vocabulary fitted on training only, unseen categories ignored, and uniform weight per film. UUIDs, titles, availability, and labels are not features. Validation chooses hyperparameters; test labels must remain unused until final evaluation. Planned MAE comparisons use the training-mean predictor, with `content-v1` and general ID order compared on the same eligible held-out works; held-out labels must not enter the baseline profile. No vocabulary, model, metrics, or improvement are produced in M3A.1.
 
-Empty partitions, missing usable labels, and constant training targets are explicit blockers. Otherwise the page says **prepared for review**, without declaring the sample statistically sufficient. Coverage, representativeness, and data quality still require inspection. Only the current rating is stored: its last-update time cannot establish earlier rating availability. This protocol therefore cannot claim temporal evaluation of historical discovery; the current catalog also introduces retrospective coverage bias. MAE alone does not prove better recommendations, and Precision@K/Recall@K require a separately defined relevance/candidate protocol. Model training and activation remain M3A.2/M3A.3; `content-v1` continues serving recommendations.
+Empty partitions, missing usable labels, and constant training targets are explicit blockers. Otherwise the page says **prepared for review**, without declaring the sample statistically sufficient. Coverage, representativeness, and data quality still require inspection. Only the current rating is stored: its last-update time cannot establish earlier rating availability. This protocol therefore cannot claim temporal evaluation of historical discovery; the current catalog also introduces retrospective coverage bias. MAE alone does not prove better recommendations, and Precision@K/Recall@K require a separately defined relevance/candidate protocol. Offline training is available in M3A.2 below. Activation remains M3A.3; `content-v1` continues serving recommendations.
+
+## Offline model training — M3A.2
+
+Inspect **Recomendações → Dados para treino** at [the local coverage page](http://127.0.0.1:8080/recommendations/training) and download the private snapshot. Review its labels, missing metadata, partition sizes and representativeness before starting a personal experiment. No movies or ratings were present in the local installation inspected on 21 December 2026, so personal training remains blocked. Do not substitute viewing counts or fictional labels for personal ratings.
+
+Create the isolated Python environment from the Tests section. Save the downloaded snapshot as `datasets/snapshot.json`, then run from the project root:
+
+```bash
+mkdir -p datasets models
+./gradlew --offline prepareTraining \
+  -PtrainingSnapshot=datasets/snapshot.json \
+  -PtrainingOutput=datasets/experiment.json
+.venv-training/bin/python training/train.py \
+  --input datasets/experiment.json \
+  --output models/experiment-001 \
+  --data-kind personal
+```
+
+`prepareTraining` validates the M3A.1 format, canonical input fingerprint, source permissions, deterministic film partitions and structural blockers. It reuses the real Java `ContentRanking` with evidence only from rated training works and exports its scores alongside the frozen dataset. It runs without Spring, a database or external HTTP. Choose a new output file for each export; an existing file is never overwritten. The export limit is 20 MB. Dataset and model directories are private and ignored by Git; they are not anonymized backups.
+
+Python fits the `genre-director-v1` vocabulary on training works only. Each genre/director block uses unique IDs present in that vocabulary, divided by the number of known IDs in that block; unknown IDs and missing blocks contribute zero. Each rated film is one uniformly weighted example, including rating zero. The target is `scoreTenths / 10.0`. Movie IDs, titles, dates, availability and ratings themselves are not learned features. A dense matrix is limited to ten million cells; exceeding the operational limit fails explicitly.
+
+[scikit-learn Ridge](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.Ridge.html) uses an intercept and deterministic SVD solver. Alpha is selected from `0.1`, `1.0`, `10.0` by validation MAE, with smaller alpha breaking ties. Coefficients remain fitted on training only; no refit on validation or test occurs. Test MAE is computed after selection, against the same training-mean predictor. The [separate validation/test protocol](https://scikit-learn.org/stable/modules/cross_validation.html) prevents using test performance to choose parameters. Repeatedly tuning against the reported test result would invalidate its held-out interpretation.
+
+`model.json` records `recommender-model/v1`, model/version hashes, inactive status, personal/fixture provenance, training-code hash, actual package versions, permissions, coverage, partition IDs, feature transformation/vocabulary, finite coefficients/intercept, parameter-selection results and actual validation/test MAEs. Predictions are unclipped linear scores, so they may fall outside 0–10; they are neither saved personal ratings nor calibrated probabilities. `model.json.sha256` verifies the exact artifact bytes. Both files are created with private permissions inside a new private directory; an existing experiment is never replaced. Verify with `cd models/experiment-001 && sha256sum --check model.json.sha256`.
+
+Candidate comparison records Ridge, Java `content-v1`, and general ID order on exactly the same frozen pool after excluding every viewed or not-interested work and entries without metadata. The baseline profile uses only training ratings, without retained labels or the unrated signal. Empty pools remain empty. These orders have no known relevance labels: no Precision/Recall or recommendation-quality improvement is claimed. MAE evaluates held-out rating estimation and cannot establish better discovery. Current ratings/catalog do not support temporal retrospective evaluation. Artifact export does not activate a model; Java parity, artifact loading, stale-model handling and fallback belong to M3A.3.
+
+To exercise the pipeline without personal data, use `--input training/fixtures/experiment.json --data-kind fixture` and a new output directory. This checked-in file contains only fictional records, and Java tests verify its baseline against the current production implementation. No personal dataset, generated model, credential or raw CSV belongs in Git.
 
 ## Where to watch in Brazil — M3A.0
 
@@ -349,6 +409,67 @@ set +a
 The smoke check queries public film *The Godfather* (Wikidata Q47703 / IMDb tt0068646), verifies the identity, and requires at least one real BR offer. It makes no request using personal history. With no API key the task fails explicitly before the smoke test runs; deterministic tests and local features remain available.
 
 Availability information is provided by [Streaming Availability API by Movie of the Night](https://www.movieofthenight.com/about/api), whose [coverage](https://www.movieofthenight.com/about/api/services) includes Brazil. Its [terms](https://developers.movieofthenight.com/terms-and-conditions), dated 7 December 2026 and reviewed on 21 December 2026, permit display in recommendation applications and local caching with attribution, and prohibit using these data to train models. Availability stays outside ranking features, personal ratings, model training, and personal exports. The integration does not use source artwork, descriptions, or ratings. Streaming service names identify their respective services and do not imply affiliation. No TMDB integration is activated.
+
+## Import subscription catalogs in Brazil
+
+The explicit catalog load collects movies included in the Brazilian base subscriptions supported by the configured Movie of the Night API. Rental, purchase, add-on channels, free-only catalogs and series are outside this load; rental/purchase support is planned for a future version. Source coverage is partial and dated, so completing pagination does not establish universal coverage of every streaming service.
+
+The importer retains only source IDs, TMDB movie IDs and matching subscription service IDs in private checkpoints. It discards IMDb fields, public ratings, prizes, descriptions and artwork from the source response. TMDB IDs are identifiers used to resolve Wikidata property P4947; this procedure makes no TMDB API calls. Missing or ambiguous identities remain pending. The Java loader verifies the TMDB claim and movie type in bounded queries to the Wikidata RDF index. It reuses the existing film parser and catalog repository in one transaction per work. New entries receive known titles, publication years, genres and directors; fields not fetched remain unknown. Existing metadata are preserved, and the regular catalog detail page can refresh the complete metadata on demand. It creates local movies/identities without creating personal ratings, viewing events or feedback. Source revision and consultation time are recorded; the query index can lag behind edits. Existing identities and personal fields are preserved.
+
+From the project root, load your private environment and run:
+
+```bash
+set -a
+source .env
+set +a
+python3 scripts/import-streaming-catalog.py \
+  --directory data/streaming-catalog-import/2026-12-22
+```
+
+The script uses Python's standard library; no extra Python dependency is required for this import. It collects pages until the source ends or the current free request quota is fully used, saves the received catalog, resolves IDs in batches, then runs the Gradle Java loader. A quota-limited manifest remains explicitly partial; processing its verified works does not claim complete source coverage. `--collect-only` performs collection/matching without database writes. To run only the database stage after reviewing the private manifest:
+
+```bash
+./gradlew --offline importStreamingCatalog \
+  -PcatalogManifest=data/streaming-catalog-import/2026-12-22/matches.json
+```
+
+Resume with the same directory and frozen manifest. Completed pages and matching batches are reused; committed identities are idempotent. Errors preserve earlier successful work, and source pauses are respected. At the author's explicit request, this run uses the remaining free quota up to 100%. The collector stops on the response reporting the granted limit, without sending an extra request; saved quota/reset headers also prevent repeated consumption in the same window. The configured free API quota is a hard limit: the procedure never upgrades a plan, pays for overages, bypasses a quota or labels partial collection as complete. The data/checkpoint directories remain private and ignored by Git. No complete catalog Markdown fallback is needed with the measured local storage capacity.
+
+After loading, open **Filmes locais** to find a movie and save **Minha avaliação**. Availability fields remain separate from training. Only personal labels and independently retrieved Wikidata CC0 features belong to training; provider data must not be used to train models under the [provider terms](https://developers.movieofthenight.com/terms-and-conditions).
+
+### Saved catalog — 22 December 2026
+
+At the author's request, collection used the complete free quota: **1,000/1,000 requests**. **19,860 unique source movie records across 993 pages** were preserved in the private `data/streaming-catalog-import/2026-12-22/saved-catalog.json` (1,352,358 bytes), with all page checkpoints retained. The source still reported more pages, so this is explicitly a **partial catalog**, not every film in every service. No paid plan was enabled. The source reports its quota reset at 00:00 UTC on 1 January 2027 (21:00 São Paulo on 31 December 2026).
+
+Processing of the saved records is complete: **12,361 movies were registered** with their Wikidata identities. All database identities were checked against the final private checkpoint. The other **7,499 records remain pending**: 5,002 have no exact Wikidata match, six are ambiguous, and 2,491 did not meet the final movie identity/type/metadata checks. No title-based association was made. The database had **zero personal ratings and zero viewing events** after this load; you can now open [Filmes locais](http://127.0.0.1:8080/movies/search), choose a film and save **Minha avaliação**.
+
+The source/TMDB identifiers and service memberships remain private, without IMDb fields, public ratings, prizes, artwork or plot text. The final database occupies approximately **18.8 MB**, so no complete-catalog Markdown alternative was necessary. Matching groups up to 500 IDs while retaining 100-row checkpoints; metadata reads use up to 200 identities, a 2 MB response limit and 15-second spacing. Requested pauses are honored; failures without a waiting header pause for 60 seconds. Unknown RDF values remain unknown while known metadata are preserved.
+
+The following counts refer to the **received partial catalog**, not guaranteed complete or current service inventories. A movie offered by multiple services appears in each applicable row; the service totals are not additive.
+
+| Service | Received movie records | Registered movies |
+|---|---:|---:|
+| Netflix | 4,248 | 3,174 |
+| Prime Video | 4,007 | 3,027 |
+| HBO Max | 1,710 | 1,001 |
+| Disney+ | 1,930 | 1,039 |
+| Apple TV | 119 | 84 |
+| Crunchyroll | 24 | 6 |
+| Curiosity Stream | 368 | 86 |
+| Exxen | 8 | 2 |
+| Globoplay | 532 | 307 |
+| Kanopy | 5,917 | 2,840 |
+| Mubi | 534 | 414 |
+| Paramount+ | 275 | 172 |
+| Rakuten Viki | 188 | 165 |
+| GAİN | 12 | 0 |
+| Zee5 | 733 | 619 |
+
+`./scripts/test-local.sh --offline` passed **398 deterministic tests** in 31 seconds (276 Java unit/MVC, 98 PostgreSQL integration, 12 Python training and 12 catalog collector tests), with zero failures, errors or skipped tests. Disposable test resources were removed. A regression reproduced and fixed the handling of a Wikidata unknown director without inventing metadata; the affected real batch then passed. The public RDF smoke check was verified separately. No personal model was trained or activated, and The author approved these tests and authorized GitHub publication and local Git synchronization on 22 December 2026.
+
+## Planned series ratings
+
+Series support remains a future milestone; the current application supports films. As decided by the author on 22 December 2026, a series will have one current, editable personal rating for the entire series. Episodes will not have separate ratings.
 
 ## CI and releases
 
@@ -408,4 +529,4 @@ Repository: [Mayezer/streaming_history](https://github.com/Mayezer/streaming_his
 
 Each increment is published to GitHub after its tests are approved. M1.1 passed all 65 tests in the author's terminal and is approved for publication under the agreed workflow. Tokens, `.env`, real viewing history, database dumps, datasets, and private models stay out of Git. M1.2 passed all 112 tests in the author's terminal and is approved for publication under the agreed workflow. M1.3 uses Wikidata as the catalog source and passed local unit, integration, persistence, and real-source verification. The author approved publication through the agreed test workflow. M2.0 source-contract documentation and its fictional fixture are preserved. M2.1 is implemented and its tests are approved for publication. M2.2 passed 235 tests and the persistence checks; the author approved publication and local Git synchronization on 21 December 2026.
 
-M3.0 passed 263 deterministic tests, two separate real Wikidata smoke tests, and persistence checks. The author approved the tests and authorized publication and local Git synchronization on 21 December 2026. M3.1 passed all 281 tests and implements the local profile/ranking; the author approved publication and local Git synchronization on 21 December 2026. M3.2 passed 294 tests and the separate persistence checks; the author approved publication and local Git synchronization on 21 December 2026. M3A.0 implements regional availability and passed 341 deterministic tests, persistence checks, a public identity smoke test, and an authenticated real BR availability smoke test. The author approved this milestone’s tests and authorized publication and local Git synchronization on 21 December 2026. M3A.1 adds training-data preparation and a versioned evaluation protocol, with all 358 tests approved by the author and publication/local Git synchronization authorized on 21 December 2026. Model training, Java model inference, and export/restore remain future milestones.
+M3.0 passed 263 deterministic tests, two separate real Wikidata smoke tests, and persistence checks. The author approved the tests and authorized publication and local Git synchronization on 21 December 2026. M3.1 passed all 281 tests and implements the local profile/ranking; the author approved publication and local Git synchronization on 21 December 2026. M3.2 passed 294 tests and the separate persistence checks; the author approved publication and local Git synchronization on 21 December 2026. M3A.0 implements regional availability and passed 341 deterministic tests, persistence checks, a public identity smoke test, and an authenticated real BR availability smoke test. The author approved this milestone’s tests and authorized publication and local Git synchronization on 21 December 2026. M3A.1 adds training-data preparation and a versioned evaluation protocol, with all 358 tests approved by the author and publication/local Git synchronization authorized on 21 December 2026. M3A.2 implements the offline training/evaluation pipeline, the subscription-catalog import procedure and four reaction ratings. The author approved the current 419 tests and authorized publication/local Git synchronization on 22 December 2026. Personal model training has not been run; Java model inference/activation and export/restore remain future milestones.

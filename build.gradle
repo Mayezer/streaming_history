@@ -76,10 +76,52 @@ tasks.register('integrationTest', Test) {
 
 tasks.named('check') {
     dependsOn tasks.named('integrationTest')
+    dependsOn 'trainingTest'
+    dependsOn 'catalogImportTest'
+}
+
+tasks.register('catalogImportTest', Exec) {
+    description = 'Valida coleta e matching de catálogos BR com fixtures e sem credenciais/rede.'
+    group = 'verification'
+    commandLine 'python3', '-m', 'unittest', 'discover', '-s', 'src/test/python', '-v'
+}
+
+tasks.register('trainingTest', Exec) {
+    description = 'Testa treino Ridge offline com fixtures fictícias; requer ambiente Python de training/requirements.txt.'
+    group = 'verification'
+    commandLine providers.gradleProperty('trainingPython').getOrElse('.venv-training/bin/python'),
+            '-m', 'unittest', 'discover', '-s', 'training', '-p', 'test_*.py', '-v'
 }
 
 tasks.named('bootJar') {
     archiveFileName = 'streaming-history.jar'
+}
+
+tasks.register('prepareTraining', JavaExec) {
+    description = 'Valida snapshot privado e exporta baselines locais, sem banco ou rede.'
+    group = 'application'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.mayezer.streaminghistory.recommendations.TrainingBaselines'
+    def snapshotPath = providers.gradleProperty('trainingSnapshot')
+    def outputPath = providers.gradleProperty('trainingOutput')
+    doFirst {
+        if (!snapshotPath.isPresent() || !outputPath.isPresent()) {
+            throw new GradleException('Informe -PtrainingSnapshot=<JSON privado> e -PtrainingOutput=<novo JSON privado>.')
+        }
+        args snapshotPath.get(), outputPath.get()
+    }
+}
+
+tasks.register('importStreamingCatalog', JavaExec) {
+    description = 'Importa identidades verificadas do manifesto privado BR, sem registrar notas ou visualizações.'
+    group = 'application'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.mayezer.streaminghistory.catalog.CatalogBulkImport'
+    def manifestPath = providers.gradleProperty('catalogManifest')
+    doFirst {
+        if (!manifestPath.isPresent()) throw new GradleException('Informe -PcatalogManifest=<matches.json privado>.')
+        args manifestPath.get()
+    }
 }
 
 tasks.named('wrapper') {

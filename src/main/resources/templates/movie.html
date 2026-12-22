@@ -16,20 +16,24 @@
 <p th:text="'Última data: ' + ${summary.lastDate == null ? 'nenhuma' : #temporals.format(summary.lastDate, 'dd/MM/yyyy')}"></p>
 <a class="button" th:href="@{/viewings/new(movieId=${movie.id})}">Registrar visualização</a>
 <section aria-labelledby="rating-title">
-    <h2 id="rating-title">Minha nota</h2>
+    <h2 id="rating-title">Minha avaliação</h2>
     <p th:text="${rating.label()}"></p>
     <p>Avaliação pessoal opcional e atual sobre o filme. Avaliar não registra uma visualização.</p>
     <form method="post" th:action="@{/movies/{id}/rating(id=${movie.id})}">
         <input type="hidden" name="version" th:value="${rating.version}">
-        <label for="score">Nota de 0 a 10</label>
-        <input id="score" name="score" type="text" inputmode="decimal" maxlength="4" required
-               aria-describedby="rating-help" th:value="${rating.score()}">
-        <p id="rating-help">Use no máximo uma casa decimal, com vírgula ou ponto (ex.: 9,5). Zero é uma nota válida.</p>
-        <button type="submit">Salvar nota</button>
+        <fieldset class="rating-choices">
+            <legend>Como foi assistir a este filme?</legend>
+            <button th:each="choice : ${reactions}" type="submit" name="score" th:value="${choice.score}"
+                    th:attr="aria-pressed=${rating.reaction() == choice}">
+                <span aria-hidden="true" th:text="${choice.icon}"></span>
+                <span th:text="${choice.label}"></span>
+            </button>
+        </fieldset>
+        <p>Uma vez só: valeu assistir, mas não é um filme que você gostaria de rever. Você pode mudar sua avaliação depois.</p>
     </form>
     <form th:if="${rating.scoreTenths != null}" method="post" th:action="@{/movies/{id}/rating/delete(id=${movie.id})}">
         <input type="hidden" name="version" th:value="${rating.version}">
-        <button type="submit">Remover nota</button>
+        <button type="submit">Remover avaliação</button>
     </form>
 </section>
 <h2>Visualizações individuais</h2>

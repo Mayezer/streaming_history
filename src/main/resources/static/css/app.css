@@ -21,3 +21,7 @@ table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: .7rem; border-bottom: 1px solid #344255; }
 small.detail { display: block; overflow-wrap: anywhere; }
 .source-value { white-space: pre-wrap; overflow-wrap: anywhere; }
+.rating-choices { display: flex; flex-wrap: wrap; gap: .75rem; border: 0; margin: 0; padding: 0; }
+.rating-choices legend { padding: 0; margin-bottom: .75rem; }
+.rating-choices button { flex: 1 1 8rem; }
+.rating-choices button[aria-pressed="true"] { background: #f4d17b; font-weight: 700; }

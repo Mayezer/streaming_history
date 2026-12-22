@@ -9,6 +9,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.security.web.csrf.CsrfFilter;
 
 /** Restringe Host e Origin ao modo local, inclusive contra DNS rebinding. */
 final class LocalRequestFilter extends OncePerRequestFilter {
@@ -19,18 +20,20 @@ final class LocalRequestFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
         if (!LOCAL_HOSTS.contains(request.getServerName().toLowerCase(java.util.Locale.ROOT))
-                || !hasSameOrigin(request)) {
+                || !hasAllowedOrigin(request)) {
             response.sendError(HttpServletResponse.SC_FORBIDDEN);
             return;
         }
         filterChain.doFilter(request, response);
     }
 
-    private boolean hasSameOrigin(HttpServletRequest request) {
+    private boolean hasAllowedOrigin(HttpServletRequest request) {
         String header = request.getHeader("Origin");
         if (header == null) {
             return true;
         }
+        // Navegadores embutidos usam origem opaca; só mutações seguem para a validação CSRF obrigatória.
+        if ("null".equals(header)) return CsrfFilter.DEFAULT_CSRF_MATCHER.matches(request);
         try {
             URI origin = URI.create(header);
             String scheme = origin.getScheme();

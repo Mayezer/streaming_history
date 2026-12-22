@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.view.RedirectView;
 
 import com.mayezer.streaminghistory.ratings.RatingService;
+import com.mayezer.streaminghistory.ratings.PersonalRating.Reaction;
 import com.mayezer.streaminghistory.catalog.CatalogService;
 
 import static com.mayezer.streaminghistory.history.HistoryData.*;
@@ -34,6 +35,7 @@ public class HistoryController {
     String history(@ModelAttribute("filter") Filter filter, BindingResult binding, Model model) {
         if (binding.hasErrors()) throw new HistoryProblem(400, "Filtros inválidos: confira datas e números.");
         model.addAttribute("results", service.history(filter));
+        model.addAttribute("reactions", Reaction.values());
         return "history";
     }
 
@@ -70,6 +72,7 @@ public class HistoryController {
         model.addAttribute("movie", service.movie(id));
         model.addAttribute("catalogSnapshot", catalog.local(id).orElse(null));
         model.addAttribute("rating", ratings.rating(id));
+        model.addAttribute("reactions", Reaction.values());
         model.addAttribute("summary", service.summary(id));
         model.addAttribute("events", service.viewings(id, page));
         return "movie";

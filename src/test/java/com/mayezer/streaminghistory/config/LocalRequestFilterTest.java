@@ -60,6 +60,32 @@ class LocalRequestFilterTest {
         assertRejected(request("localhost", origin));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"POST", "PUT", "PATCH", "DELETE"})
+    void defersLocalOpaqueMutationsToTheCsrfFilter(String method) throws Exception {
+        var request = request("127.0.0.1", "null");
+        request.setMethod(method);
+        var chain = new MockFilterChain();
+        filter.doFilter(request, new MockHttpServletResponse(), chain);
+        assertThat(chain.getRequest()).isSameAs(request);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"GET", "HEAD", "OPTIONS", "TRACE"})
+    void rejectsOpaqueRequestsThatWouldNotRequireCsrf(String method) throws Exception {
+        var request = request("127.0.0.1", "null");
+        request.setMethod(method);
+        assertRejected(request);
+    }
+
+    @Test
+    void opaqueMutationDoesNotAcceptForeignHostsOrTrustForwardedHost() throws Exception {
+        var request = request("example.com", "null");
+        request.setMethod("POST");
+        request.addHeader("X-Forwarded-Host", "127.0.0.1");
+        assertRejected(request);
+    }
+
     @Test
     void acceptsImplicitDefaultHttpPort() throws Exception {
         MockHttpServletRequest request = request("localhost", "http://localhost");

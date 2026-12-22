@@ -12,10 +12,16 @@
     <label>Plataforma (nome completo) <input th:field="*{platform}" maxlength="100"></label>
     <label>Mínimo de visualizações <input type="number" min="0" th:field="*{minCount}"></label>
     <label>Máximo de visualizações <input type="number" min="0" th:field="*{maxCount}"></label>
-    <label>Nota mínima (0–10) <input type="text" inputmode="decimal" maxlength="4" th:field="*{minRating}"></label>
-    <label>Nota máxima (0–10) <input type="text" inputmode="decimal" maxlength="4" th:field="*{maxRating}"></label>
-    <label><input type="checkbox" th:field="*{unrated}"> Somente filmes sem nota</label>
-    <p>Para buscar filmes sem nota, deixe a faixa de notas vazia.</p>
+    <label>Avaliação mínima <select th:field="*{minRating}">
+        <option value="">Qualquer avaliação</option>
+        <option th:each="choice : ${reactions}" th:value="${choice.minimumScore}" th:text="${choice.label}"></option>
+    </select></label>
+    <label>Avaliação máxima <select th:field="*{maxRating}">
+        <option value="">Qualquer avaliação</option>
+        <option th:each="choice : ${reactions}" th:value="${choice.score}" th:text="${choice.label}"></option>
+    </select></label>
+    <label><input type="checkbox" th:field="*{unrated}"> Somente filmes sem avaliação</label>
+    <p>Para buscar filmes sem avaliação, deixe as avaliações mínima e máxima vazias.</p>
     <label>Ordenar por <select th:field="*{sort}">
         <option value="last">Última data</option><option value="title">Título</option><option value="count">Quantidade</option>
     </select></label>
@@ -24,7 +30,7 @@
 <p th:text="${results.total} + ' filme(s) encontrado(s).'"></p>
 <p th:if="${results.items.isEmpty()}">Nenhuma visualização registrada para estes filtros.</p>
 <div class="table-wrap" th:unless="${results.items.isEmpty()}"><table>
-    <thead><tr><th>Filme</th><th>Ano</th><th>Visualizações</th><th>Última data</th><th>Minha nota</th></tr></thead>
+    <thead><tr><th>Filme</th><th>Ano</th><th>Visualizações</th><th>Última data</th><th>Minha avaliação</th></tr></thead>
     <tbody><tr th:each="film : ${results.items}">
         <td><a th:href="@{/movies/{id}(id=${film.id})}" th:text="${film.title ?: 'Título desconhecido'}"></a></td>
         <td th:text="${film.year ?: 'Desconhecido'}"></td><td th:text="${film.total}"></td>

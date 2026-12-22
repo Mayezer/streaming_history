@@ -48,7 +48,7 @@
             <li th:each="reason : ${item.reasons()}">
                 <span th:text="'Compartilha ' + ${reason.block} + ': ' + ${reason.feature.label} + ' com '"></span>
                 <a th:href="@{/movies/{id}(id=${reason.movieId})}" th:text="${reason.title}"></a>.
-                <span th:if="${reason.scoreTenths != null}" th:text="'Sua nota usada: ' + ${#numbers.formatDecimal(reason.scoreTenths / 10.0, 1, 1)} + '.'"></span>
+                <span th:if="${reason.scoreTenths != null}" th:text="'Sua avaliação usada: ' + ${reason.ratingLabel()} + '.'"></span>
                 <span th:if="${reason.scoreTenths == null}">Consumo sem nota: sinal fraco, sem presumir que você gostou.</span>
                 <span th:text="'Visualizações: ' + ${reason.viewings} + '; contribuição: ' + ${#numbers.formatDecimal(reason.value, 1, 4)} + '.'"></span>
             </li>

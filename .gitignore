@@ -5,6 +5,8 @@ out/
 .idea/
 *.iml
 .vscode/
+.venv-training/
+__pycache__/
 
 # Configuração privada
 .env

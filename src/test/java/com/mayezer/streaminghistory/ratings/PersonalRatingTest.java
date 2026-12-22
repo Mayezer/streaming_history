@@ -33,10 +33,29 @@ class PersonalRatingTest {
     @Test
     void absentZeroAndUpperBoundHaveDistinctLabels() {
         UUID movie = UUID.randomUUID();
-        assertThat(new PersonalRating(movie, null, null, 0).label()).isEqualTo("Sem nota");
-        assertThat(new PersonalRating(movie, 0, null, 1).label()).isEqualTo("0,0 / 10");
+        assertThat(new PersonalRating(movie, null, null, 0).label()).isEqualTo("Sem avaliação");
+        assertThat(new PersonalRating(movie, 0, null, 1).label()).isEqualTo("Deslike");
         assertThat(new PersonalRating(movie, 95, null, 2).score()).isEqualTo("9,5");
-        assertThat(new PersonalRating(movie, 100, null, 3).label()).isEqualTo("10,0 / 10");
+        assertThat(new PersonalRating(movie, 100, null, 3).label()).isEqualTo("Amei");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0,DISLIKE", "25,DISLIKE", "26,ONCE", "50,ONCE", "51,LIKE", "75,LIKE", "76,LOVE", "100,LOVE"})
+    void categorizesLegacyRatingsAtEveryBoundaryWithoutChangingThem(int tenths, PersonalRating.Reaction expected) {
+        var rating = new PersonalRating(UUID.randomUUID(), tenths, null, 7);
+        assertThat(rating.reaction()).isEqualTo(expected);
+        assertThat(rating.label()).isEqualTo(expected.getLabel());
+        assertThat(rating.scoreTenths()).isEqualTo(tenths);
+        assertThat(rating.version()).isEqualTo(7);
+    }
+
+    @Test
+    void choicesUseTheApprovedRepresentativeScoresAndAbsenceHasNoReaction() {
+        assertThat(PersonalRating.Reaction.values()).extracting(PersonalRating.Reaction::getScore)
+                .containsExactly("2,5", "5,0", "7,5", "10,0");
+        assertThat(new PersonalRating(UUID.randomUUID(), null, null, 0).reaction()).isNull();
+        for (var choice : PersonalRating.Reaction.values())
+            assertThat(PersonalRating.Reaction.from(PersonalRating.parse(choice.getScore()))).isEqualTo(choice);
     }
 
     @Test

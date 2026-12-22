@@ -169,7 +169,7 @@ class CandidateWebTest {
         mvc.perform(get("/recommendations").locale(java.util.Locale.forLanguageTag("pt-BR"))).andExpect(status().isOk())
                 .andExpect(content().string(containsString("content-v1")))
                 .andExpect(content().string(containsString("Ordenação por afinidade")))
-                .andExpect(content().string(containsString("Sua nota usada: 9,5")))
+                .andExpect(content().string(containsString("Sua avaliação usada: Amei")))
                 .andExpect(content().string(containsString("Compartilha gênero")))
                 .andExpect(content().string(containsString("&lt;script&gt;origem")))
                 .andExpect(content().string(containsString("&lt;script&gt;gênero")))
@@ -187,7 +187,7 @@ class CandidateWebTest {
         mvc.perform(get("/recommendations")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Afinidade positiva insuficiente")))
                 .andExpect(content().string(not(containsString("Compartilha gênero"))))
-                .andExpect(content().string(not(containsString("Sua nota usada"))));
+                .andExpect(content().string(not(containsString("Sua avaliação usada"))));
     }
 
     @Test void displaysDisabledAndRunningStatesAndLocalizedCooldown() throws Exception {
