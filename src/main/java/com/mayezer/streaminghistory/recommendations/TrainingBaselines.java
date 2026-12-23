@@ -45,7 +45,7 @@ public final class TrainingBaselines {
         var training = Set.copyOf(data.split().train());
         var evidence = inputs.personal().stream().filter(p -> p.externalId() != null && training.contains(p.externalId()))
                 .map(p -> new Evidence(p.movieId(), film(metadata.get(p.externalId())), p.scoreTenths(), p.dates())).toList();
-        var excluded = inputs.personal().stream().filter(p -> !p.dates().isEmpty() || p.notInterested())
+        var excluded = inputs.personal().stream().filter(p -> p.scoreTenths() != null || !p.dates().isEmpty() || p.notInterested())
                 .map(Personal::externalId).collect(Collectors.toSet());
         var candidates = inputs.poolIds().stream().filter(id -> metadata.containsKey(id) && !excluded.contains(id))
                 .map(metadata::get).map(m -> new Candidate(new Snapshot(film(m), m.fetchedAt(), m.expiresAt()), null, 0)).toList();

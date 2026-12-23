@@ -333,12 +333,13 @@ class CandidateIntegrationTest {
         assertThat(client.requests).isOne();
     }
 
-    @Test void isolatedRatingIsProfileEvidenceAndDoesNotExcludeTheCandidate() {
+    @Test void isolatedRatingMovesToRewatchWithoutFabricatingAViewing() {
         service.refresh();
         features(980005, new Named("Q900010", "Ficção científica"));
         UUID rated = local("Q980005");
         ratings.save(rated, "10", 0L);
-        var result = service.recommendations();
+        assertThat(service.recommendations().items()).noneMatch(item -> rated.equals(item.candidate().localId()));
+        var result = service.rewatchRecommendations();
         assertThat(result.items().getFirst().candidate().localId()).isEqualTo(rated);
         assertThat(result.items().getFirst().score()).isEqualTo(0.6);
         assertThat(result.items().getFirst().reasons()).singleElement().satisfies(reason -> assertThat(reason.viewings()).isZero());
@@ -436,7 +437,7 @@ class CandidateIntegrationTest {
         assertThat(client.requests).isEqualTo(requests);
     }
 
-    @Test void excludesEveryViewingCompletionAndImportedIdentityButNotRatingOnlyOrHomonym() {
+    @Test void excludesEveryViewingAndRatingButPreservesUnmappedHomonyms() {
         service.refresh();
         UUID watched = local("Q980001");
         viewing(watched, Completion.UNKNOWN);
@@ -448,7 +449,7 @@ class CandidateIntegrationTest {
         UUID rated = local("Q980004");
         ratings.save(rated, "0", 0L);
         viewing(local(null), Completion.UNKNOWN);
-        assertThat(ids()).containsExactly("Q980004", "Q980005");
+        assertThat(ids()).containsExactly("Q980005");
         assertThat(ratings.rating(rated).scoreTenths()).isZero();
     }
 
@@ -461,7 +462,8 @@ class CandidateIntegrationTest {
         assertThat(history.summary(id).total()).isZero();
         assertThat(ratings.rating(id).scoreTenths()).isEqualTo(95);
         jdbc.update("DELETE FROM recommendation_feedback WHERE movie_id = ?", id);
-        assertThat(ids()).contains("Q980001");
+        assertThat(ids()).doesNotContain("Q980001");
+        assertThat(service.rewatchRecommendations().items()).anyMatch(s -> s.candidate().snapshot().film().id().equals("Q980001"));
     }
 
     @Test void committedDeletionAndCorrectionAreAppliedOnTheNextReadWithoutAnotherRefresh() {

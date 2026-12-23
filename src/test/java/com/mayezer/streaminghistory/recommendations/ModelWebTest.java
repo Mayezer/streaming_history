@@ -24,6 +24,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ModelWebTest {
     @Autowired MockMvc mvc;
     @MockitoBean ModelService service;
+
+    @Test void automaticLearningRequiresProtectedExplicitAuthorizationAndShowsProgressWithoutInventingMetrics() throws Exception {
+        mvc.perform(post("/recommendations/model/automatic")).andExpect(status().isForbidden());
+        mvc.perform(post("/recommendations/model/automatic").with(csrf()).header("Origin", "https://example.com"))
+                .andExpect(status().isForbidden());
+        verify(service, never()).enableAutomatic();
+        mvc.perform(post("/recommendations/model/automatic").with(csrf())).andExpect(status().isSeeOther());
+        verify(service).enableAutomatic();
+        when(service.status()).thenReturn(new ModelStatus("ACTIVE", "Modelo atualizado.", "ridge-v2-0123456789abcdef", java.time.Instant.EPOCH,
+                8.0, 10, null, null));
+        when(service.automaticStatus()).thenReturn(new AutomaticStatus(true, "READY", "Atualizado automaticamente.", "ridge-v2-0123456789abcdef", java.time.Instant.EPOCH));
+        mvc.perform(get("/recommendations/model")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Desativar aprendizado automático e usar baseline")))
+                .andExpect(content().string(containsString("todas as notas utilizáveis")))
+                .andExpect(content().string(not(containsString("MAE Ridge"))))
+                .andExpect(content().string(not(containsString("Revisei os dados pessoais"))));
+    }
     final MockMultipartFile artifact = new MockMultipartFile("artifact", "../../private.json", "application/json", "{}".getBytes(StandardCharsets.UTF_8));
     final MockMultipartFile checksum = new MockMultipartFile("checksum", "model.json.sha256", "text/plain", ("a".repeat(64) + "  model.json\n").getBytes(StandardCharsets.US_ASCII));
 

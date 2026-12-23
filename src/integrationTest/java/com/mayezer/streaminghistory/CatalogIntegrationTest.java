@@ -224,7 +224,7 @@ class CatalogIntegrationTest {
             jdbc.update("INSERT INTO " + schema + ".personal_rating(movie_id, score_tenths, version) VALUES (?, 0, 0)", movie);
             var before = jdbc.queryForMap("SELECT * FROM " + schema + ".movie WHERE id = ?", movie);
             var flyway = Flyway.configure().dataSource(url, user, password).defaultSchema(schema).schemas(schema).load();
-            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(6);
+            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(9);
             assertThat(flyway.migrate().migrationsExecuted).isZero();
             assertThat(jdbc.queryForMap("SELECT * FROM " + schema + ".movie WHERE id = ?", movie)).isEqualTo(before);
             assertThat(jdbc.queryForObject("SELECT score_tenths FROM " + schema + ".personal_rating WHERE movie_id = ?", Integer.class, movie)).isZero();

@@ -25,3 +25,6 @@ small.detail { display: block; overflow-wrap: anywhere; }
 .rating-choices legend { padding: 0; margin-bottom: .75rem; }
 .rating-choices button { flex: 1 1 8rem; }
 .rating-choices button[aria-pressed="true"] { background: #f4d17b; font-weight: 700; }
+.recommendation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: 1.5rem 0; }
+.recommendation-actions form { display: block; margin: 0; }
+nav[aria-label="Tipos de recomendação"] a[aria-current="page"] { color: #f4d17b; font-weight: 700; text-decoration-thickness: .2rem; }

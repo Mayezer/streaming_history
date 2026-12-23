@@ -5,6 +5,7 @@ import java.sql.Date;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.UUID;
@@ -58,6 +59,7 @@ public class CandidateRepository {
                     AND e.media_type = 'MOVIE'
                 LEFT JOIN movie m ON m.id = e.movie_id
                 WHERE NOT EXISTS (SELECT 1 FROM viewing_event v WHERE v.movie_id = e.movie_id)
+                    AND NOT EXISTS (SELECT 1 FROM personal_rating r WHERE r.movie_id = e.movie_id)
                     AND NOT EXISTS (SELECT 1 FROM recommendation_feedback f
                         WHERE f.movie_id = e.movie_id AND f.kind = 'NOT_INTERESTED')
                 ORDER BY p.external_id
@@ -65,6 +67,24 @@ public class CandidateRepository {
                         rs.getTimestamp("fetched_at").toInstant(), rs.getTimestamp("expires_at").toInstant()),
                         rs.getObject("movie_id", UUID.class), rs.getLong("version")));
         return new Pool(items, total, unresolved, refresh, now);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Pool rewatchPool() {
+        var items = jdbc.query("""
+                SELECT c.document, c.fetched_at, c.expires_at, e.movie_id, m.version, r.score_tenths
+                FROM movie_external_identity e
+                JOIN movie m ON m.id = e.movie_id
+                JOIN catalog_metadata c ON c.provider = e.provider AND c.external_id = e.external_id
+                LEFT JOIN personal_rating r ON r.movie_id = m.id
+                WHERE e.provider = 'WIKIDATA' AND e.media_type = 'MOVIE'
+                    AND (r.movie_id IS NOT NULL OR EXISTS (SELECT 1 FROM viewing_event v WHERE v.movie_id = m.id))
+                    AND NOT EXISTS (SELECT 1 FROM recommendation_feedback f WHERE f.movie_id = m.id AND f.kind = 'NOT_INTERESTED')
+                ORDER BY e.external_id
+                """, (rs, n) -> new Candidate(new Snapshot(JSON.readValue(rs.getString("document"), Film.class),
+                        rs.getTimestamp("fetched_at").toInstant(), rs.getTimestamp("expires_at").toInstant()),
+                        rs.getObject("movie_id", UUID.class), rs.getLong("version"), rs.getObject("score_tenths", Integer.class)));
+        return new Pool(items, items.size(), 0, null, Instant.now());
     }
 
     public List<Evidence> evidence() {
@@ -80,7 +100,26 @@ public class CandidateRepository {
                 ORDER BY m.id
                 """, (rs, n) -> new Evidence(rs.getObject("id", UUID.class),
                         JSON.readValue(rs.getString("document"), Film.class), rs.getObject("score_tenths", Integer.class),
-                        Arrays.stream((Date[]) rs.getArray("dates").getArray()).map(Date::toLocalDate).toList()));
+                        Arrays.stream((Date[]) rs.getArray("dates").getArray()).map(d -> d == null ? null : d.toLocalDate()).toList()));
+    }
+
+    public Map<String, Interest> interests(String strategy) {
+        return jdbc.query("SELECT * FROM recommendation_interest WHERE strategy = ?", (rs, n) ->
+                new Interest(rs.getObject("id", UUID.class), rs.getString("external_id"), rs.getDouble("score"),
+                        rs.getTimestamp("created_at").toInstant()), strategy).stream()
+                .collect(java.util.stream.Collectors.toMap(Interest::externalId, java.util.function.Function.identity()));
+    }
+
+    public void saveInterest(String externalId, String strategy, double score) {
+        jdbc.update("""
+                INSERT INTO recommendation_interest(id, external_id, strategy, score) VALUES (?, ?, ?, ?)
+                ON CONFLICT (strategy, external_id) DO NOTHING
+                """, UUID.randomUUID(), externalId, strategy, score);
+    }
+
+    public int deleteInterest(String externalId, String strategy, UUID id) {
+        return jdbc.update("DELETE FROM recommendation_interest WHERE external_id = ? AND strategy = ? AND id = ?",
+                externalId, strategy, id);
     }
 
     public Page<Feedback> feedback(int page) {

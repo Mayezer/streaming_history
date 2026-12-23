@@ -14,7 +14,8 @@ public final class HistoryData {
     private HistoryData() {}
 
     public enum Precision {
-        DATE("Somente data"), LOCAL_TIME("Data e hora local"), INSTANT("Data, hora e deslocamento UTC");
+        DATE("Somente data"), LOCAL_TIME("Data e hora local"), INSTANT("Data, hora e deslocamento UTC"),
+        UNKNOWN("Não lembro a data");
         private final String label;
         Precision(String label) { this.label = label; }
         public String getLabel() { return label; }

@@ -29,7 +29,7 @@ public class TrainingRepository {
                 """, (rs, n) -> new Personal(rs.getObject("id", UUID.class), rs.getString("external_id"),
                         rs.getObject("score_tenths", Integer.class), rs.getTimestamp("rating_updated_at") == null ? null
                                 : rs.getTimestamp("rating_updated_at").toInstant(),
-                        Arrays.stream((Date[]) rs.getArray("dates").getArray()).map(Date::toLocalDate).toList(),
+                        Arrays.stream((Date[]) rs.getArray("dates").getArray()).map(d -> d == null ? null : d.toLocalDate()).toList(),
                         rs.getBoolean("not_interested")));
         var catalog = jdbc.query("""
                 SELECT c.document, c.fetched_at, c.expires_at FROM catalog_metadata c

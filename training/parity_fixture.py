@@ -7,6 +7,7 @@ import numpy as np
 from sklearn.linear_model import Ridge
 
 import train
+import automatic
 
 
 def write(destination):
@@ -19,6 +20,7 @@ def write(destination):
         train.matrix(ids, catalog, vocabulary), [people[key]["scoreTenths"] / 10 for key in ids])
     np.testing.assert_array_equal(model.coef_, artifact["parameters"]["coefficients"])
     assert model.intercept_ == artifact["parameters"]["intercept"]
+    serving = automatic.train_automatic(prepared["dataset"], "fixture", file_sha)
     cases = list(catalog.values()) + [
         {"genres": [], "directors": []},
         {"genres": ["Q9999999999999999999"], "directors": ["Q9999999999999999999"]},
@@ -30,7 +32,14 @@ def write(destination):
         case["expected"] = float(model.predict(train.matrix(["Q1"], {"Q1": case}, vocabulary))[0])
     output = Path(destination)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_bytes(train.encoded({"model": artifact, "cases": cases}) + b"\n")
+    serving_ids = serving["split"]["train"]
+    serving_vocabulary = serving["features"]["vocabulary"]
+    serving_model = Ridge(alpha=1.0, fit_intercept=True, solver="svd").fit(
+        train.matrix(serving_ids, catalog, serving_vocabulary), [people[key]["scoreTenths"] / 10 for key in serving_ids])
+    serving_cases = [{"genres": case["genres"], "directors": case["directors"],
+                      "expected": float(serving_model.predict(train.matrix(["Q1"], {"Q1": case}, serving_vocabulary))[0])}
+                     for case in cases]
+    output.write_bytes(train.encoded({"model": artifact, "cases": cases, "automaticModel": serving, "automaticCases": serving_cases}) + b"\n")
 
 
 if __name__ == "__main__":

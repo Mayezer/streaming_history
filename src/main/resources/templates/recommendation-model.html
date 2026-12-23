@@ -6,18 +6,27 @@
     <h1>Modelo de recomendações</h1>
     <p><a th:href="@{/recommendations}">Voltar às recomendações</a> · <a th:href="@{/recommendations/training}">Dados para treino</a></p>
     <p role="status" th:text="${modelStatus.message}"></p>
+    <section aria-labelledby="automatic-title">
+        <h2 id="automatic-title">Aprendizado automático</h2>
+        <p th:if="${autoLearning != null}" role="status" th:text="${autoLearning.message}"></p>
+        <p>Quando ativado, salvar, editar ou remover notas atualiza o modelo em segundo plano. As sugestões usam o último modelo válido durante a atualização.</p>
+        <form th:if="${autoLearning == null or !autoLearning.enabled}" th:action="@{/recommendations/model/automatic}" method="post">
+            <button type="submit">Ativar aprendizado automático com minhas notas</button>
+        </form>
+    </section>
     <section th:if="${modelStatus.version != null}" aria-labelledby="model-title">
         <h2 id="model-title" th:text="${modelStatus.version}"></h2>
         <p th:text="'Ativação (UTC): ' + ${modelStatus.activatedAt}"></p>
         <p th:text="'Obras no treino: ' + ${modelStatus.trainingCount}"></p>
-        <p th:text="'Validação (' + ${modelStatus.validation.count} + ' obras): MAE Ridge ' + ${modelStatus.validation.mae} + '; média do treino ' + ${modelStatus.validation.meanMae}"></p>
-        <p th:text="'Teste (' + ${modelStatus.test.count} + ' obras): MAE Ridge ' + ${modelStatus.test.mae} + '; média do treino ' + ${modelStatus.test.meanMae}"></p>
+        <p th:if="${modelStatus.validation != null}" th:text="'Validação (' + ${modelStatus.validation.count} + ' obras): MAE Ridge ' + ${modelStatus.validation.mae} + '; média do treino ' + ${modelStatus.validation.meanMae}"></p>
+        <p th:if="${modelStatus.test != null}" th:text="'Teste (' + ${modelStatus.test.count} + ' obras): MAE Ridge ' + ${modelStatus.test.mae} + '; média do treino ' + ${modelStatus.test.meanMae}"></p>
+        <p th:if="${modelStatus.validation == null}">Este modelo de uso aprende com todas as notas utilizáveis. Os testes independentes pertencem ao experimento offline; esta atualização não produz uma nova medida de qualidade.</p>
     </section>
     <p>MAE mede erro de estimativa de notas, sem comprovar melhor descoberta. Partições pequenas ou pouco representativas limitam os resultados.
-        O modelo usa as características conhecidas do treino; características desconhecidas são ignoradas. Não há treino automático.</p>
+        O modelo usa as características conhecidas do treino; características desconhecidas são ignoradas.</p>
     <p>Revise a cobertura, as notas e as métricas no experimento offline antes de ativar. Não é necessário superar a baseline para um experimento de aprendizado,
         mas a ativação exige aceitar suas limitações. Artefatos fictícios não podem representar seu gosto pessoal.</p>
-    <form th:action="@{/recommendations/model/activate}" method="post" enctype="multipart/form-data">
+    <form th:if="${autoLearning == null or !autoLearning.enabled}" th:action="@{/recommendations/model/activate}" method="post" enctype="multipart/form-data">
         <label for="artifact">Modelo privado — model.json (até 10 MB)</label>
         <input id="artifact" name="artifact" type="file" accept=".json" required>
         <label for="checksum">Checksum — model.json.sha256</label>
@@ -25,8 +34,8 @@
         <label><input name="reviewed" type="checkbox" value="true" required> Revisei os dados pessoais, as métricas e as limitações e quero ativar este experimento.</label>
         <button type="submit">Validar e ativar modelo</button>
     </form>
-    <form th:if="${modelStatus.state != 'ABSENT'}" th:action="@{/recommendations/model/deactivate}" method="post">
-        <button type="submit">Desativar modelo e usar baseline</button>
+    <form th:if="${modelStatus.state != 'ABSENT' or (autoLearning != null and autoLearning.enabled)}" th:action="@{/recommendations/model/deactivate}" method="post">
+        <button type="submit" th:text="${autoLearning != null and autoLearning.enabled ? 'Desativar aprendizado automático e usar baseline' : 'Desativar modelo e usar baseline'}"></button>
     </form>
     <p>A ativação guarda uma cópia privada no banco local e substitui somente o modelo anterior. Uma falha preserva a estratégia anterior.
         Desativar remove essa cópia; os arquivos originais, suas avaliações e seu histórico são preservados.</p>

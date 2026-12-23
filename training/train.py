@@ -86,7 +86,7 @@ def validate(prepared):
     require(data["split"] == {"train": ordered[:end], "validation": ordered[end:end + held_out], "test": ordered[end + held_out:]})
     require(all(data["split"].values()))
     require(len({people[key]["scoreTenths"] for key in data["split"]["train"]}) > 1)
-    excluded = {key for key, p in people.items() if p["dates"] or p["notInterested"]}
+    excluded = {key for key, p in people.items() if p["scoreTenths"] is not None or p["dates"] or p["notInterested"]}
     candidates = sorted((set(inputs["poolIds"]) & catalog.keys()) - excluded)
     require(prepared["general"] == candidates)
     scores = prepared["contentV1"]

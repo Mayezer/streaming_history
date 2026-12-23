@@ -16,6 +16,20 @@ import static org.assertj.core.api.Assertions.*;
 class HistoryServiceTest {
     private static final UUID MOVIE = UUID.randomUUID();
 
+    @Test void unknownDateIsExplicitAndDoesNotAcceptInventedTemporalFields() {
+        var form = new ViewingForm(MOVIE, UUID.randomUUID(), 0L, null, null, null, null, Precision.UNKNOWN, null, Completion.UNKNOWN, false);
+        var viewing = HistoryService.validated(UUID.randomUUID(), form);
+        assertThat(viewing.observedDate()).isNull();
+        assertThat(viewing.occurredAt()).isNull();
+        assertThat(viewing.timePrecision()).isEqualTo(Precision.UNKNOWN);
+        assertThatThrownBy(() -> HistoryService.validated(UUID.randomUUID(),
+                new ViewingForm(MOVIE, UUID.randomUUID(), 0L, LocalDate.of(2026, 12, 1), null, null, null,
+                        Precision.UNKNOWN, null, Completion.UNKNOWN, false))).isInstanceOf(HistoryProblem.class);
+        assertThatThrownBy(() -> HistoryService.validated(UUID.randomUUID(),
+                new ViewingForm(MOVIE, UUID.randomUUID(), 0L, null, LocalTime.NOON, null, null,
+                        Precision.UNKNOWN, null, Completion.UNKNOWN, false))).isInstanceOf(HistoryProblem.class);
+    }
+
     static ViewingForm form(Precision precision, LocalTime time, Integer offset, String zone) {
         return new ViewingForm(MOVIE, UUID.randomUUID(), 0L, LocalDate.of(2026, 12, 10), time,
                 offset, zone, precision, "  Plataforma fictícia  ", Completion.UNKNOWN, false);

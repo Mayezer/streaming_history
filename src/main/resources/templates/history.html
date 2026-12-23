@@ -5,6 +5,7 @@
 <nav th:replace="~{fragments :: nav}"></nav>
 <h1>Histórico</h1>
 <p>As contagens e a última data abaixo consideram as atividades que atendem aos filtros. Incluem conclusões desconhecidas e reproduções não concluídas.</p>
+<p>Visualizações com data desconhecida entram na contagem geral; filtros de período incluem somente datas conhecidas.</p>
 <form method="get" th:action="@{/history}" th:object="${filter}">
     <label>Título <input th:field="*{title}" maxlength="300"></label>
     <label>De <input type="date" th:field="*{from}"></label>
@@ -34,7 +35,7 @@
     <tbody><tr th:each="film : ${results.items}">
         <td><a th:href="@{/movies/{id}(id=${film.id})}" th:text="${film.title ?: 'Título desconhecido'}"></a></td>
         <td th:text="${film.year ?: 'Desconhecido'}"></td><td th:text="${film.total}"></td>
-        <td th:text="${#temporals.format(film.lastDate, 'dd/MM/yyyy')}"></td>
+        <td th:text="${film.lastDate == null ? 'Data desconhecida' : #temporals.format(film.lastDate, 'dd/MM/yyyy')}"></td>
         <td th:text="${film.ratingLabel()}"></td>
     </tr></tbody>
 </table></div>

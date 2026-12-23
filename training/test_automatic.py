@@ -1,0 +1,76 @@
+import copy
+import json
+import unittest
+from pathlib import Path
+
+import automatic
+import train
+
+
+class AutomaticTrainingTest(unittest.TestCase):
+    def data(self):
+        return json.loads((Path(__file__).parent / "fixtures/experiment.json").read_text())["dataset"]
+
+    def fit(self, data):
+        data["snapshotSha256"] = train.digest(train.encoded(data["inputs"]))
+        return automatic.train_automatic(data, "fixture", train.digest(train.encoded(data)))
+
+    def test_uses_all_usable_ratings_including_previous_holdouts_without_claiming_test_metrics(self):
+        data = self.data()
+        model = self.fit(data)
+        expected = sorted(data["split"]["train"] + data["split"]["validation"] + data["split"]["test"])
+        self.assertEqual(model["split"]["train"], expected)
+        self.assertEqual(model["split"]["test"], [])
+        self.assertEqual(model["metrics"], {"validation": None, "test": None})
+        self.assertEqual(model["parameters"]["alpha"], 1.0)
+        self.assertEqual(model["dataKind"], "fixture")
+        self.assertTrue(model["modelVersion"].startswith("ridge-v2-"))
+
+    def test_changing_a_previously_heldout_rating_changes_the_fitted_weights(self):
+        data = self.data()
+        before = self.fit(copy.deepcopy(data))
+        heldout = data["split"]["test"][0]
+        person = next(p for p in data["inputs"]["personal"] if p["externalId"] == heldout)
+        person["scoreTenths"] = 0 if person["scoreTenths"] else 100
+        after = self.fit(data)
+        self.assertNotEqual(before["parameters"], after["parameters"])
+        self.assertNotEqual(before["modelVersion"], after["modelVersion"])
+
+    def test_deleting_a_rating_removes_its_example(self):
+        data = self.data()
+        person = data["inputs"]["personal"][0]
+        person["scoreTenths"] = None
+        model = self.fit(data)
+        self.assertNotIn(person["externalId"], model["split"]["train"])
+
+    def test_zero_and_constant_ratings_are_valid_and_unknown_dates_stay_unknown(self):
+        data = self.data()
+        for person in data["inputs"]["personal"]:
+            person["scoreTenths"] = 0
+            person["dates"] = [None]
+        model = self.fit(data)
+        self.assertEqual(model["parameters"]["intercept"], 0)
+        self.assertTrue(all(value == 0 for value in model["parameters"]["coefficients"]))
+        self.assertEqual(data["inputs"]["personal"][0]["dates"], [None])
+
+    def test_no_usable_ratings_hash_tampering_and_bad_features_are_rejected(self):
+        data = self.data()
+        data["snapshotSha256"] = "0" * 64
+        with self.assertRaises(ValueError): automatic.train_automatic(data, "fixture", "a" * 64)
+        data = self.data()
+        for person in data["inputs"]["personal"]: person["scoreTenths"] = None
+        with self.assertRaises(ValueError): self.fit(data)
+        data = self.data()
+        data["inputs"]["catalog"][0]["genres"] = ["invalid"]
+        with self.assertRaises(ValueError): self.fit(data)
+
+    def test_missing_metadata_and_interest_do_not_fabricate_supervised_labels(self):
+        data = self.data()
+        person = data["inputs"]["personal"][0]
+        person["scoreTenths"] = None
+        person["notInterested"] = True
+        model = self.fit(data)
+        self.assertNotIn(person["externalId"], model["split"]["train"])
+        data = self.data()
+        removed = data["inputs"]["catalog"].pop(0)["externalId"]
+        self.assertNotIn(removed, self.fit(data)["split"]["train"])

@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -47,8 +48,56 @@ public class CandidateService {
     public Ranking recommendations() {
         return models.rank(repository.pool(), repository.evidence());
     }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Ranking rewatchRecommendations() {
+        var ranking = models.rank(repository.rewatchPool(), repository.evidence());
+        var items = ranking.items().stream().sorted(java.util.Comparator
+                .comparingInt((Suggestion s) -> s.candidate().scoreTenths() == null ? -1 : s.candidate().scoreTenths()).reversed()
+                .thenComparing(java.util.Comparator.comparingDouble(Suggestion::score).reversed())
+                .thenComparing(s -> s.candidate().snapshot().film().id())).toList();
+        return new Ranking(ranking.pool(), items, ranking.mode(), ranking.strategy(), ranking.modelStatus());
+    }
+
+    public AutomaticStatus automaticStatus() { return models.automaticStatus(); }
     public boolean running() { return running.get(); }
     public boolean enabled() { return enabled; }
+
+    @Transactional(readOnly = true)
+    public Map<String, Interest> interests(String strategy) { return repository.interests(strategy); }
+
+    @Transactional
+    public void markInterest(String externalId, String strategy) {
+        markInterest(externalId, strategy, false);
+    }
+
+    @Transactional
+    public void markInterest(String externalId, String strategy, boolean rewatch) {
+        validateInterest(externalId, strategy);
+        var ranking = rewatch ? rewatchRecommendations() : recommendations();
+        if (!ranking.strategy().equals(strategy)) {
+            throw new HistoryProblem(409, "A versão das recomendações mudou. Recarregue a página antes de registrar interesse.");
+        }
+        var item = ranking.items().stream().filter(s -> s.candidate().snapshot().film().id().equals(externalId))
+                .findFirst().orElseThrow(() -> new HistoryProblem(404, "Este filme não está nas recomendações atuais."));
+        repository.saveInterest(externalId, strategy, item.score());
+    }
+
+    @Transactional
+    public void undoInterest(String externalId, String strategy, UUID interestId) {
+        validateInterest(externalId, strategy);
+        if (interestId == null) throw new HistoryProblem(422, "Recarregue a página antes de desfazer o interesse.");
+        if (repository.deleteInterest(externalId, strategy, interestId) != 1) {
+            throw new HistoryProblem(409, "O interesse foi alterado. Recarregue a página.");
+        }
+    }
+
+    private static void validateInterest(String externalId, String strategy) {
+        if (externalId == null || !externalId.matches("Q[1-9][0-9]{0,14}")
+                || strategy == null || !strategy.matches("content-v1|ridge-v[12]-[0-9a-f]{16}")) {
+            throw new HistoryProblem(400, "Filme ou versão de recomendações inválidos.");
+        }
+    }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Page<Feedback> feedback(int page) {

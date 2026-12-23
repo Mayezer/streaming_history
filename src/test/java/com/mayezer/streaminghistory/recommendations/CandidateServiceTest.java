@@ -30,6 +30,38 @@ class CandidateServiceTest {
 
     static Film film(int n) { return new Film("Q" + n, "Fictício " + n, null, null, null, null, List.of(), List.of(), 1); }
 
+    @Test void interestSavesTheServerScoreAndRejectsChangedStrategiesAndIneligibleMovies() {
+        var pool = new Pool(List.of(new Candidate(new com.mayezer.streaminghistory.catalog.CatalogData.Snapshot(
+                film(900001), NOW, NOW.plusSeconds(86400)), null, 0)), 1, 0, null, NOW);
+        when(repository.pool()).thenReturn(pool);
+        when(repository.evidence()).thenReturn(List.of());
+        when(models.rank(pool, List.of())).thenReturn(new Ranking(pool,
+                List.of(new Suggestion(pool.items().getFirst(), 9.25, List.of())), Mode.PERSONALIZED, "content-v1"));
+        service.markInterest("Q900001", "content-v1");
+        verify(repository).saveInterest("Q900001", "content-v1", 9.25);
+        assertThatThrownBy(() -> service.markInterest("Q900001", "ridge-v1-0000000000000000"))
+                .isInstanceOfSatisfying(HistoryProblem.class, e -> assertThat(e.status()).isEqualTo(409));
+        assertThatThrownBy(() -> service.markInterest("Q900002", "content-v1"))
+                .isInstanceOfSatisfying(HistoryProblem.class, e -> assertThat(e.status()).isEqualTo(404));
+        verifyNoInteractions(client);
+    }
+
+    @Test void interestRejectsInvalidInputsAndUndoUsesTheExactRegistrationId() {
+        for (String id : new String[]{null, "Q0", "<script>"}) {
+            assertThatThrownBy(() -> service.markInterest(id, "content-v1")).isInstanceOf(HistoryProblem.class);
+        }
+        for (String strategy : new String[]{null, "<script>", "ridge-v1-INVALID"}) {
+            assertThatThrownBy(() -> service.markInterest("Q900001", strategy)).isInstanceOf(HistoryProblem.class);
+        }
+        verifyNoInteractions(repository);
+        UUID id = UUID.randomUUID();
+        when(repository.deleteInterest("Q900001", "content-v1", id)).thenReturn(1, 0);
+        service.undoInterest("Q900001", "content-v1", id);
+        assertThatThrownBy(() -> service.undoInterest("Q900001", "content-v1", id))
+                .isInstanceOfSatisfying(HistoryProblem.class, e -> assertThat(e.status()).isEqualTo(409));
+        assertThatThrownBy(() -> service.undoInterest("Q900001", "content-v1", null)).isInstanceOf(HistoryProblem.class);
+    }
+
     @Test void feedbackRejectsInvalidIdentifiersVersionsAndPagesBeforeWriting() {
         for (String id : new String[]{null, "Q0", "Q-1", "Q1234567890123456", "<script>"}) {
             assertThatThrownBy(() -> service.dismiss(id, 0L)).isInstanceOfSatisfying(HistoryProblem.class,

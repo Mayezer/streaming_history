@@ -1,6 +1,7 @@
 package com.mayezer.streaminghistory.recommendations;
 
 import java.util.List;
+import java.time.Instant;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -13,6 +14,7 @@ import static com.mayezer.streaminghistory.recommendations.CandidateData.*;
 public class ModelService {
     private final ModelRepository repository;
     private final TrainingService training;
+    private volatile AutomaticStatus progress = new AutomaticStatus(true, "WAITING", "Aguardando atualização automática.", null, Instant.now());
     public ModelService(ModelRepository repository, TrainingService training) {
         this.repository = repository;
         this.training = training;
@@ -28,13 +30,16 @@ public class ModelService {
             var model = RidgeModel.read(saved.artifact(), saved.sha256());
             if (!model.personal()) throw new IllegalArgumentException("Fixture não é modelo pessoal.");
             boolean current = model.matches(training.snapshot());
-            var status = new ModelStatus(current ? "ACTIVE" : "STALE", current
-                    ? "Modelo treinado ativo. Pesos fixos; as alterações locais exigem novo treino e ativação."
-                    : "Modelo desatualizado: os insumos mudaram. A baseline content-v1 foi recalculada; exporte novo snapshot, treine e ative novamente.",
+            boolean automatic = repository.automaticEnabled();
+            var status = new ModelStatus(current ? "ACTIVE" : automatic ? "UPDATING" : "STALE", current
+                    ? automatic ? "Modelo treinado ativo. Suas novas notas serão incorporadas automaticamente."
+                            : "Modelo treinado ativo. Pesos fixos; as alterações locais exigem novo treino e ativação."
+                    : automatic ? "Atualizando com seus dados mais recentes. O último modelo válido continua disponível."
+                            : "Modelo desatualizado: os insumos mudaram. A baseline content-v1 foi recalculada; exporte novo snapshot, treine e ative novamente.",
                     model.version(), saved.activatedAt(), model.intercept(), model.count("train"),
-                    new ModelMetrics(model.count("validation"), model.mae("validation"), model.meanMae("validation")),
-                    new ModelMetrics(model.count("test"), model.mae("test"), model.meanMae("test")));
-            return new Loaded(current ? model : null, status);
+                    model.automatic() ? null : new ModelMetrics(model.count("validation"), model.mae("validation"), model.meanMae("validation")),
+                    model.automatic() ? null : new ModelMetrics(model.count("test"), model.mae("test"), model.meanMae("test")));
+            return new Loaded(current || automatic ? model : null, status);
         } catch (HistoryProblem | IllegalArgumentException invalid) {
             return new Loaded(null, unavailable("INVALID", "Modelo armazenado inválido ou incompatível. A baseline content-v1 usa os dados atuais; reative um artefato válido."));
         }
@@ -65,11 +70,38 @@ public class ModelService {
         if (!model.matches(training.snapshot())) {
             throw new HistoryProblem(409, "O modelo não corresponde aos dados atuais ou os dados estão bloqueados. Exporte novo snapshot e treine novamente; o modelo anterior foi preservado.");
         }
+        repository.automaticEnabled(false);
         repository.activate(artifact, checksum);
     }
 
     @Transactional
-    public void deactivate() { repository.deactivate(); }
+    public void deactivate() { repository.automaticEnabled(false); repository.deactivate(); }
+
+    @Transactional
+    public void enableAutomatic() {
+        repository.automaticEnabled(true);
+        automaticProgress("WAITING", "Aprendizado automático ativado. Aguardando a atualização em segundo plano.", null);
+    }
+
+    @Transactional(readOnly = true)
+    public AutomaticStatus automaticStatus() {
+        return repository.automaticEnabled() ? progress
+                : new AutomaticStatus(false, "DISABLED", "Aprendizado automático desativado.", null, null);
+    }
+
+    void automaticProgress(String state, String message, String version) {
+        progress = new AutomaticStatus(true, state, message, version, Instant.now());
+    }
+
+    @Transactional(isolation = Isolation.REPEATABLE_READ)
+    public void activateAutomatically(byte[] artifact, String checksum) {
+        if (!repository.lockAutomaticEnabled()) throw new HistoryProblem(409, "Aprendizado automático desativado.");
+        var model = RidgeModel.read(artifact, checksum);
+        if (!model.personal() || !model.automatic() || !model.matches(training.snapshot())) {
+            throw new HistoryProblem(409, "Os dados mudaram durante a atualização. Uma nova tentativa usará as notas mais recentes.");
+        }
+        repository.activate(artifact, checksum);
+    }
 
     private static ModelStatus unavailable(String state, String message) {
         return new ModelStatus(state, message, null, null, null, 0, null, null);

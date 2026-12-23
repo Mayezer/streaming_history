@@ -200,7 +200,7 @@ public class ReconciliationService {
         if (id == null) invalid("Escolha uma visualização existente.");
         EventChoice target = event(id, true);
         if (version != null && target.version() != version) conflict();
-        if (item != null && !target.date().equals(item.observedDate())) invalid("As datas são diferentes. Corrija a entrada antes de associar.");
+        if (item != null && !java.util.Objects.equals(target.date(), item.observedDate())) invalid("As datas são diferentes. Corrija a entrada antes de associar.");
         return target;
     }
 

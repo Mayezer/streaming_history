@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Já assisti — dar nota')}"></head>
+<body><main>
+    <nav th:replace="~{fragments :: nav}"></nav>
+    <h1>Já assisti — dar nota</h1>
+    <h2 th:text="${form.candidate.snapshot.film.title}"></h2>
+    <p th:text="'Ano: ' + ${form.candidate.snapshot.film.year ?: 'desconhecido'}"></p>
+    <p>Salvar a avaliação confirma que você já assistiu ao filme e o retira das recomendações.</p>
+    <form th:action="@{/recommendations/{id}/rating(id=${form.candidate.snapshot.film.id})}" method="post">
+        <input type="hidden" name="version" th:value="${form.rating.version}">
+        <input type="hidden" name="rewatch" th:value="${rewatch}">
+        <label>Data em que assisti (opcional) <input name="date" type="date" min="0001-01-01" max="9999-12-31" aria-describedby="unknown-date-help"></label>
+        <p id="unknown-date-help">Não lembro a data: deixe o campo vazio. A visualização ficará com data desconhecida.</p>
+        <fieldset class="rating-choices">
+            <legend>Como foi assistir a este filme?</legend>
+            <button th:each="choice : ${reactions}" type="submit" name="score" th:value="${choice.score}"
+                    th:attr="aria-pressed=${form.rating.reaction() == choice}">
+                <span aria-hidden="true" th:text="${choice.icon}"></span>
+                <span th:text="${choice.label}"></span>
+            </button>
+        </fieldset>
+        <p>Uma vez só: valeu assistir, mas você não gostaria de rever. Você pode mudar sua avaliação depois.</p>
+        <a th:href="${rewatch} ? @{/recommendations/rewatch} : @{/recommendations}">Cancelar e voltar às recomendações</a>
+    </form>
+</main></body></html>

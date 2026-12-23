@@ -26,7 +26,7 @@ final class ContentRanking {
         for (Evidence item : evidence.stream().sorted(Comparator.comparing(Evidence::movieId)).toList()) {
             double signal = item.scoreTenths() == null ? unratedSignal : (item.scoreTenths() - 50) / 50.0;
             double repetition = 1 + 0.25 * Math.min(Math.log1p(item.dates().size()), 2);
-            double recency = item.dates().stream().mapToDouble(date ->
+            double recency = item.dates().stream().filter(java.util.Objects::nonNull).mapToDouble(date ->
                     0.5 + 0.5 * Math.exp(-Math.max(0, ChronoUnit.DAYS.between(date, today)) / 365.0))
                     .average().orElse(1);
             add(profile, item, "gênero", item.film().genres(), 0.6, signal, repetition, recency);

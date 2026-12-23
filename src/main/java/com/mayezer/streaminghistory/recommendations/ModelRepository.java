@@ -27,4 +27,16 @@ public class ModelRepository {
     }
 
     public void deactivate() { jdbc.update("DELETE FROM recommendation_model WHERE singleton"); }
+
+    public boolean automaticEnabled() {
+        return jdbc.queryForObject("SELECT enabled FROM recommendation_learning WHERE singleton", Boolean.class);
+    }
+
+    public boolean lockAutomaticEnabled() {
+        return jdbc.queryForObject("SELECT enabled FROM recommendation_learning WHERE singleton FOR UPDATE", Boolean.class);
+    }
+
+    public void automaticEnabled(boolean enabled) {
+        jdbc.update("UPDATE recommendation_learning SET enabled = ?, updated_at = clock_timestamp() WHERE singleton", enabled);
+    }
 }

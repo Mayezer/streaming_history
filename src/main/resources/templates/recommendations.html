@@ -1,14 +1,21 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments :: head('Recomendações')}"></head>
-<body><main>
+<body><main th:attr="data-auto-learning=${autoLearning != null and autoLearning.enabled},data-model-version=${ranking.modelStatus == null ? '' : ranking.modelStatus.version}">
     <nav th:replace="~{fragments :: nav}"></nav>
-    <h1>Recomendações — M3A.3</h1>
+    <h1 th:text="${rewatch ? 'Rever filmes que já assistiu' : 'Descobrir filmes'}"></h1>
+    <nav aria-label="Tipos de recomendação">
+        <a th:href="@{/recommendations}" th:attr="aria-current=${!rewatch ? 'page' : null}">Descobrir filmes</a>
+        <a th:href="@{/recommendations/rewatch}" th:attr="aria-current=${rewatch ? 'page' : null}">Rever filmes que já assistiu</a>
+    </nav>
     <p><a th:href="@{/recommendations/model}">Modelo — estado e ativação</a></p>
     <p><a th:href="@{/recommendations/training}">Dados para treino — cobertura e snapshot privado</a></p>
     <p><a th:href="@{/recommendations/feedback}">Filmes sem interesse — desfazer</a></p>
     <p th:text="'Estratégia: ' + ${ranking.strategy}"></p>
     <p th:if="${ranking.modelStatus != null}" role="status" th:text="${ranking.modelStatus.message}"></p>
+    <p th:if="${autoLearning != null and autoLearning.enabled}" id="automatic-learning-status" role="status" th:text="${autoLearning.message}"></p>
+    <p th:if="${rewatch}">Filmes que você já avaliou ou assistiu, em ordem das suas maiores avaliações. A pontuação do modelo desempata as sugestões.</p>
+    <p role="status" th:text="'Interesse registrado em ' + ${interests.size()} + ' recomendações nesta versão.'"></p>
     <div th:switch="${ranking.mode.name()}" role="status">
         <p th:case="'PERSONALIZED'">Ordenação por afinidade com suas notas e visualizações identificadas.</p>
         <p th:case="'TRAINED'">Ordenação pelo modelo treinado: estimativa linear de preferência, sem probabilidade calibrada ou garantia de qualidade.</p>
@@ -23,11 +30,11 @@
     <p>O histórico e as notas ficam neste computador. A atualização consulta somente o catálogo público de filmes.</p>
     <p th:if="${!enabled}" role="status">O catálogo externo está desativado. A consulta aos candidatos locais continua disponível.</p>
     <p th:if="${running}" role="status">Atualização em andamento. O conjunto anterior continua disponível; recarregue ao terminar.</p>
-    <form th:action="@{/recommendations/refresh}" method="post">
+    <form th:if="${!rewatch}" th:action="@{/recommendations/refresh}" method="post">
         <button type="submit" th:disabled="${running or !enabled}">Atualizar candidatos</button>
     </form>
-    <p>A atualização pode levar alguns instantes. Aguarde um minuto entre tentativas.</p>
-    <section aria-labelledby="refresh-title">
+    <p th:if="${!rewatch}">A atualização pode levar alguns instantes. Aguarde um minuto entre tentativas.</p>
+    <section th:if="${!rewatch}" aria-labelledby="refresh-title">
         <h2 id="refresh-title">Estado do catálogo</h2>
         <p th:if="${pool.refresh == null}">Nenhuma atualização realizada. Atualize para buscar candidatos fora do histórico.</p>
         <th:block th:if="${pool.refresh != null}">
@@ -39,21 +46,23 @@
         <p th:text="${pool.total} + ' filmes no conjunto; ' + ${pool.items.size()} + ' candidatos após exclusões.'"></p>
         <p th:text="'Consulta gerada em (UTC): ' + ${pool.generatedAt}"></p>
     </section>
-    <p>Obras com qualquer visualização identificada e obras marcadas sem interesse são excluídas. Uma nota sem visualização não exclui o filme.</p>
+    <p th:if="${!rewatch}">Filmes com qualquer nota pessoal ou visualização identificada ficam na aba “Rever filmes que já assistiu”. Filmes marcados sem interesse são excluídos das sugestões.</p>
+    <p th:if="${rewatch}" th:text="${pool.total} + ' filmes avaliados ou assistidos com metadados locais.'"></p>
     <p>Filmes vistos sem identidade Wikidata e itens ainda não conciliados podem aparecer nesta lista; títulos iguais não comprovam a mesma obra.</p>
     <p th:if="${pool.unresolved > 0}"><a th:href="@{/imports}" th:text="${pool.unresolved} + ' itens de importação aguardam conciliação.'"></a></p>
     <p th:if="${pool.items.isEmpty()}" role="status">Não há candidatos elegíveis no conjunto local. Isso não significa que você já viu todos os filmes; confira a atualização e as exclusões.</p>
     <article th:each="item : ${ranking.items}" th:with="candidate=${item.candidate}">
         <h2><a th:href="@{/catalog/{id}(id=${candidate.snapshot.film.id})}" th:text="${candidate.snapshot.film.title}"></a></h2>
-        <p th:text="(${ranking.modelStatus != null and ranking.modelStatus.state == 'ACTIVE'} ? 'Score do modelo: ' : 'Afinidade: ') + ${#numbers.formatDecimal(item.score, 1, 4)}"></p>
-        <th:block th:if="${ranking.modelStatus != null and ranking.modelStatus.state == 'ACTIVE'}">
+        <p th:if="${rewatch}" th:text="'Minha avaliação: ' + ${candidate.ratingLabel()}"></p>
+        <p th:text="(${ranking.modelStatus != null and (ranking.modelStatus.state == 'ACTIVE' or ranking.modelStatus.state == 'UPDATING')} ? 'Score do modelo: ' : 'Afinidade: ') + ${#numbers.formatDecimal(item.score, 1, 4)}"></p>
+        <th:block th:if="${ranking.modelStatus != null and (ranking.modelStatus.state == 'ACTIVE' or ranking.modelStatus.state == 'UPDATING')}">
             <p th:text="'Intercepto: ' + ${#numbers.formatDecimal(ranking.modelStatus.intercept, 1, 4)} + '. Não é uma nota pessoal; o score pode ficar fora de 0–10.'"></p>
             <ul th:if="${!item.modelContributions.isEmpty()}">
                 <li th:each="reason : ${item.modelContributions}" th:text="${reason.block} + ': ' + ${reason.feature.label} + '; contribuição aprendida: ' + ${#numbers.formatDecimal(reason.value, 1, 4)}"></li>
             </ul>
             <p th:if="${item.modelContributions.isEmpty()}">Sem características conhecidas pelo modelo; somente o intercepto contribuiu.</p>
         </th:block>
-        <p th:if="${item.score <= 0 and item.modelContributions.isEmpty() and (ranking.modelStatus == null or ranking.modelStatus.state != 'ACTIVE')}">Sem afinidade positiva suficiente; esta sugestão não tem justificativa positiva personalizada.</p>
+        <p th:if="${item.score <= 0 and item.modelContributions.isEmpty() and (ranking.modelStatus == null or (ranking.modelStatus.state != 'ACTIVE' and ranking.modelStatus.state != 'UPDATING'))}">Sem afinidade positiva suficiente; esta sugestão não tem justificativa positiva personalizada.</p>
         <ul th:if="${!item.reasons().isEmpty()}">
             <li th:each="reason : ${item.reasons()}">
                 <span th:text="'Compartilha ' + ${reason.block} + ': ' + ${reason.feature.label} + ' com '"></span>
@@ -67,11 +76,35 @@
         <div th:replace="~{catalog-fragments :: metadata(${candidate.snapshot})}"></div>
         <section th:replace="~{availability-fragments :: availability(${candidate.snapshot.film.id}, ${availability[candidate.snapshot.film.id]})}"></section>
         <a th:if="${candidate.localId != null}" th:href="@{/movies/{id}(id=${candidate.localId})}">Abrir filme local</a>
-        <form th:action="@{/recommendations/{id}/feedback(id=${candidate.snapshot.film.id})}" method="post">
-            <input type="hidden" name="version" th:value="${candidate.version}">
-            <button type="submit" th:aria-label="'Sem interesse em ' + ${candidate.snapshot.film.title}">Sem interesse</button>
-        </form>
+        <div th:with="interest=${interests[candidate.snapshot.film.id]}">
+            <p th:if="${interest != null}" class="eyebrow" role="status">Interesse registrado</p>
+            <div class="recommendation-actions">
+                <form th:if="${interest == null}" th:action="@{/recommendations/{id}/interest(id=${candidate.snapshot.film.id})}" method="post">
+                    <input type="hidden" name="strategy" th:value="${ranking.strategy}">
+                    <input type="hidden" name="rewatch" th:value="${rewatch}">
+                    <button type="submit" th:aria-label="'Tenho interesse em ' + ${candidate.snapshot.film.title}">Tenho interesse</button>
+                </form>
+                <form th:if="${interest != null}" th:action="@{/recommendations/{id}/interest/delete(id=${candidate.snapshot.film.id})}" method="post">
+                    <input type="hidden" name="strategy" th:value="${ranking.strategy}">
+                    <input type="hidden" name="interestId" th:value="${interest.id}">
+                    <input type="hidden" name="rewatch" th:value="${rewatch}">
+                    <button type="submit" th:aria-label="'Desfazer interesse em ' + ${candidate.snapshot.film.title}">Desfazer</button>
+                </form>
+                <form th:action="@{/recommendations/{id}/feedback(id=${candidate.snapshot.film.id})}" method="post">
+                    <input type="hidden" name="version" th:value="${candidate.version}">
+                    <button type="submit" th:aria-label="'Sem interesse em ' + ${candidate.snapshot.film.title}">Sem interesse</button>
+                </form>
+                <a class="button" th:href="@{/recommendations/{id}/rating(id=${candidate.snapshot.film.id},rewatch=${rewatch})}"
+                   th:text="${rewatch ? 'Alterar minha avaliação' : 'Já assisti — dar nota'}"></a>
+            </div>
+        </div>
     </article>
+    <nav th:if="${rewatch}" aria-label="Paginação dos filmes para rever">
+        <a th:if="${page > 0}" th:href="@{/recommendations/rewatch(page=${page - 1})}">Anterior</a>
+        <span th:text="'Página ' + ${page + 1}"></span>
+        <a th:if="${hasNext}" th:href="@{/recommendations/rewatch(page=${page + 1})}">Próxima</a>
+    </nav>
+    <p>O interesse registra sua reação à sugestão desta versão. A avaliação em “Já assisti — dar nota” confirma uma visualização do filme.</p>
     <p>Marcar sem interesse exclui somente esta obra das próximas sugestões. Não registra visualização, não atribui nota e não penaliza gêneros ou direção.</p>
-</main><script th:src="@{/js/availability.js}" defer></script></body>
+</main><script th:src="@{/js/availability.js}" defer></script><script th:src="@{/js/recommendations.js}" defer></script></body>
 </html>

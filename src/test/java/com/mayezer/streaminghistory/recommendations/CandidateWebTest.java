@@ -34,9 +34,12 @@ class CandidateWebTest {
     @Autowired MockMvc mvc;
     @MockitoBean CandidateService service;
     @MockitoBean AvailabilityService availability;
+    @MockitoBean RecommendationRatingService ratings;
 
     @BeforeEach void setup() {
         when(service.enabled()).thenReturn(true);
+        when(service.automaticStatus()).thenReturn(new AutomaticStatus(false, "DISABLED", "Desativado.", null, null));
+        when(service.interests(anyString())).thenReturn(java.util.Map.of());
         when(availability.cached(anyList())).thenAnswer(call -> {
             java.util.Map<String, View> views = new java.util.HashMap<>();
             List<String> ids = call.getArgument(0);
@@ -47,6 +50,98 @@ class CandidateWebTest {
     }
 
     void setPool(Pool pool) { when(service.recommendations()).thenReturn(ContentRanking.rank(pool, List.of())); }
+
+    @Test void rewatchHasItsOwnTabRatingLabelsPaginationAndFormReturnPath() throws Exception {
+        var film = new Film("Q900001", "Filme fictício", null, 2026, null, null, List.of(), List.of(), 1);
+        var candidate = new Candidate(new Snapshot(film, NOW, NOW.plusSeconds(86400)), UUID.randomUUID(), 1, 100);
+        var items = java.util.Collections.nCopies(26, new Suggestion(candidate, 9.5, List.of()));
+        when(service.rewatchRecommendations()).thenReturn(new Ranking(new Pool(List.of(candidate), 26, 0, null, NOW),
+                items, Mode.PERSONALIZED, "content-v1"));
+        mvc.perform(get("/recommendations/rewatch")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Rever filmes que já assistiu")))
+                .andExpect(content().string(containsString("Minha avaliação: Amei")))
+                .andExpect(content().string(containsString("Alterar minha avaliação")))
+                .andExpect(content().string(containsString("page=1")))
+                .andExpect(content().string(containsString("name=\"rewatch\" value=\"true\"")))
+                .andExpect(content().string(not(containsString("Atualizar candidatos</button>"))));
+        mvc.perform(get("/recommendations/rewatch").param("page", "-1")).andExpect(status().isBadRequest());
+        mvc.perform(post("/recommendations/Q900001/interest").with(csrf()).param("strategy", "content-v1").param("rewatch", "true"))
+                .andExpect(status().isSeeOther()).andExpect(redirectedUrl("/recommendations/rewatch"));
+        verify(service).markInterest("Q900001", "content-v1", true);
+        mvc.perform(post("/recommendations/Q900001/rating").with(csrf()).param("score", "10").param("version", "1").param("rewatch", "true"))
+                .andExpect(status().isSeeOther()).andExpect(redirectedUrl("/recommendations/rewatch"));
+    }
+
+    @Test void automaticLearningStatusIsPrivateAndThePagePollsOnlyWhenEnabled() throws Exception {
+        when(service.automaticStatus()).thenReturn(new AutomaticStatus(true, "RUNNING", "Atualizando.", "ridge-v2-0123456789abcdef", NOW));
+        mvc.perform(get("/recommendations/learning")).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", containsString("no-store")))
+                .andExpect(jsonPath("$.state").value("RUNNING"))
+                .andExpect(jsonPath("$.version").value("ridge-v2-0123456789abcdef"));
+        mvc.perform(get("/recommendations")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-auto-learning=\"true\"")))
+                .andExpect(content().string(containsString("/js/recommendations.js")));
+    }
+
+    @Test void interestButtonsAndCounterUseTheCurrentStrategyAndPersistedState() throws Exception {
+        var film = new Film("Q900001", "<Filme fictício>", null, 2026, null, null, List.of(), List.of(), 1);
+        setPool(new Pool(List.of(new Candidate(new Snapshot(film, NOW, NOW.plusSeconds(86400)), null, 0)), 1, 0, null, NOW));
+        mvc.perform(get("/recommendations")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Tenho interesse")))
+                .andExpect(content().string(containsString("Interesse registrado em 0 recomendações nesta versão.")))
+                .andExpect(content().string(containsString("name=\"strategy\" value=\"content-v1\"")))
+                .andExpect(content().string(containsString("Já assisti — dar nota")))
+                .andExpect(content().string(containsString("/recommendations/Q900001/rating")))
+                .andExpect(content().string(not(containsString("<Filme fictício>"))));
+        UUID interestId = UUID.randomUUID();
+        when(service.interests("content-v1")).thenReturn(java.util.Map.of("Q900001", new Interest(interestId, "Q900001", 0, NOW)));
+        mvc.perform(get("/recommendations")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Interesse registrado em 1 recomendações nesta versão.")))
+                .andExpect(content().string(containsString("Desfazer interesse em")))
+                .andExpect(content().string(containsString(interestId.toString())))
+                .andExpect(content().string(not(containsString(">Tenho interesse</button>"))));
+    }
+
+    @Test void interestAndRatingMutationsRequireCsrfAndSameOrigin() throws Exception {
+        for (String path : List.of("/recommendations/Q900001/interest", "/recommendations/Q900001/interest/delete", "/recommendations/Q900001/rating")) {
+            mvc.perform(post(path)).andExpect(status().isForbidden());
+            mvc.perform(post(path).with(csrf().useInvalidToken())).andExpect(status().isForbidden());
+            mvc.perform(post(path).with(csrf()).header("Origin", "https://example.com")).andExpect(status().isForbidden());
+        }
+        verify(service, never()).markInterest(any(), any());
+        verify(service, never()).undoInterest(any(), any(), any());
+        verifyNoInteractions(ratings);
+        mvc.perform(post("/recommendations/Q900001/interest").with(csrf()).param("strategy", "content-v1"))
+                .andExpect(status().isSeeOther()).andExpect(redirectedUrl("/recommendations"));
+        UUID id = UUID.randomUUID();
+        mvc.perform(post("/recommendations/Q900001/interest/delete").with(csrf()).param("strategy", "content-v1").param("interestId", id.toString()))
+                .andExpect(status().isSeeOther()).andExpect(redirectedUrl("/recommendations"));
+        verify(service).markInterest("Q900001", "content-v1");
+        verify(service).undoInterest("Q900001", "content-v1", id);
+        mvc.perform(post("/recommendations/Q900001/interest/delete").with(csrf()).param("strategy", "content-v1").param("interestId", "invalid"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test void watchedRatingFormUsesExistingChoicesAndAllowsAnUnknownDate() throws Exception {
+        var film = new Film("Q900001", "<Filme fictício>", null, 2026, null, null, List.of(), List.of(), 1);
+        var candidate = new Candidate(new Snapshot(film, NOW, NOW.plusSeconds(86400)), null, 0);
+        when(ratings.form("Q900001")).thenReturn(new RecommendationRatingService.Form(candidate,
+                new com.mayezer.streaminghistory.ratings.PersonalRating(null, null, null, 0)));
+        mvc.perform(get("/recommendations/Q900001/rating")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("&lt;Filme fictício&gt;")))
+                .andExpect(content().string(containsString("Não lembro a data")))
+                .andExpect(content().string(containsString("name=\"_csrf\"")))
+                .andExpect(content().string(containsString("Amei")))
+                .andExpect(content().string(containsString("name=\"score\" value=\"10,0\"")));
+        mvc.perform(post("/recommendations/Q900001/rating").with(csrf()).param("score", "7,5").param("version", "0"))
+                .andExpect(status().isSeeOther()).andExpect(redirectedUrl("/recommendations"));
+        verify(ratings).save("Q900001", "7,5", 0L, null);
+        mvc.perform(post("/recommendations/Q900001/rating").with(csrf()).param("score", "10").param("version", "1").param("date", "2026-12-01"))
+                .andExpect(status().isSeeOther());
+        verify(ratings).save("Q900001", "10", 1L, java.time.LocalDate.of(2026, 12, 1));
+        mvc.perform(post("/recommendations/Q900001/rating").with(csrf()).param("score", "10").param("date", "invalid"))
+                .andExpect(status().isBadRequest());
+    }
 
     @Test void availabilityRequiresCsrfAndOriginAndReturnsAnEscapedFragmentOrFullPage() throws Exception {
         var offers = List.of(new Offer("<script>Serviço</script>", Modality.ADDON, "Canal adicional", "https://example.com/film", null));

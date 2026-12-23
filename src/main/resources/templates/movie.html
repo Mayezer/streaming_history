@@ -13,7 +13,7 @@
     <a th:if="${catalogSnapshot == null}" th:href="@{/catalog/search(title=${movie.title},movieId=${movie.id})}">Encontrar esta obra no catálogo</a>
 </section>
 <p th:text="'Total de visualizações: ' + ${summary.total}"></p>
-<p th:text="'Última data: ' + ${summary.lastDate == null ? 'nenhuma' : #temporals.format(summary.lastDate, 'dd/MM/yyyy')}"></p>
+<p th:text="'Última data conhecida: ' + ${summary.lastDate == null ? 'nenhuma' : #temporals.format(summary.lastDate, 'dd/MM/yyyy')}"></p>
 <a class="button" th:href="@{/viewings/new(movieId=${movie.id})}">Registrar visualização</a>
 <section aria-labelledby="rating-title">
     <h2 id="rating-title">Minha avaliação</h2>
@@ -40,7 +40,7 @@
 <p>O total inclui atividades não concluídas e de conclusão desconhecida. Eventos do mesmo dia aparecem em ordem estável; a posição não presume uma hora desconhecida.</p>
 <p th:if="${events.items.isEmpty()}">Nenhuma visualização nesta página.</p>
 <section th:each="event : ${events.items}">
-    <h3 th:text="${#temporals.format(event.observedDate, 'dd/MM/yyyy')}"></h3>
+    <h3 th:text="${event.observedDate == null ? 'Data desconhecida' : #temporals.format(event.observedDate, 'dd/MM/yyyy')}"></h3>
     <p th:text="${event.timePrecision.label}"></p>
     <p th:if="${event.localTime != null}" th:text="'Hora informada: ' + ${event.localTime}"></p>
     <p th:if="${event.utcOffsetMinutes != null}" th:text="'Deslocamento UTC em minutos: ' + ${event.utcOffsetMinutes}"></p>

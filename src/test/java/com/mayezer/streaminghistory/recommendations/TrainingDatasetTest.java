@@ -20,6 +20,15 @@ class TrainingDatasetTest {
         return new Personal(new UUID(0, id), "Q" + id, rating, rating == null ? null : NOW, dates, dismissed);
     }
     static Metadata metadata(int id) { return new Metadata("Q" + id, 1, NOW, NOW.plusSeconds(86400), List.of("Q10"), List.of()); }
+
+    @Test void unknownDatesRemainNullInTheCanonicalSnapshotAndExcludeWatchedCandidates() {
+        var p = personal(1, 75, java.util.Arrays.asList(DATE, null), false);
+        var d = prepare(new Inputs(List.of(p), List.of(metadata(1)), List.of("Q1"), 0), NOW);
+        assertThat(d.inputs().personal().getFirst().dates()).containsExactly(null, DATE);
+        assertThat(d.coverage().eligibleCandidates()).isZero();
+        var json = JsonMapper.builder().build();
+        assertThat(json.writeValueAsString(d)).contains("\"dates\":[null,\"2026-12-01\"]");
+    }
     static Inputs fixture(int count) {
         return new Inputs(IntStream.rangeClosed(1, count).mapToObj(i -> personal(i, i * 10, List.of(DATE), false)).toList(),
                 IntStream.rangeClosed(1, count).mapToObj(TrainingDatasetTest::metadata).toList(), List.of("Q1", "Q2"), 0);
@@ -34,7 +43,7 @@ class TrainingDatasetTest {
         assertThat(data.coverage().zeroRatings()).isOne();
         assertThat(data.coverage().unratedViewed()).isOne();
         assertThat(data.coverage().ratingDistribution()).containsEntry(0, 1L).containsEntry(100, 1L);
-        assertThat(data.coverage().eligibleCandidates()).isOne();
+        assertThat(data.coverage().eligibleCandidates()).isZero();
         assertThat(data.split().train()).containsExactlyInAnyOrder("Q1", "Q4");
         assertThat(data.inputs().personal().getFirst().dates()).containsExactly(DATE, DATE);
         assertThat(data.inputs().unresolvedImports()).isEqualTo(7);

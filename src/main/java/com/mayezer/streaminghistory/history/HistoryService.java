@@ -105,7 +105,7 @@ public class HistoryService {
     private UUID replay(UUID id, Viewing requested) {
         Viewing old = repository.viewing(id).orElseThrow(() -> new HistoryProblem(409,
                 "Esta visualização foi excluída. Abra um novo formulário para registrar outra sessão."));
-        if (!old.movieId().equals(requested.movieId()) || !old.observedDate().equals(requested.observedDate())
+        if (!old.movieId().equals(requested.movieId()) || !java.util.Objects.equals(old.observedDate(), requested.observedDate())
                 || !java.util.Objects.equals(old.localTime(), requested.localTime())
                 || !java.util.Objects.equals(old.utcOffsetMinutes(), requested.utcOffsetMinutes())
                 || !java.util.Objects.equals(old.zoneId(), requested.zoneId())
@@ -146,10 +146,13 @@ public class HistoryService {
 
     static Viewing validated(UUID id, ViewingForm form) {
         if (form.movieId() == null) invalid("Filme: escolha uma obra local.");
-        if (form.observedDate() == null || form.observedDate().getYear() < 1 || form.observedDate().getYear() > 9999) {
+        if (form.timePrecision() == null) invalid("Precisão: escolha a informação temporal conhecida.");
+        if (form.timePrecision() == Precision.UNKNOWN) {
+            if (form.observedDate() != null || form.localTime() != null || form.utcOffsetMinutes() != null
+                    || optionalText(form.zoneId()) != null) invalid("Data desconhecida: deixe data, hora, deslocamento e fuso vazios.");
+        } else if (form.observedDate() == null || form.observedDate().getYear() < 1 || form.observedDate().getYear() > 9999) {
             invalid("Data: informe uma data válida entre os anos 1 e 9999.");
         }
-        if (form.timePrecision() == null) invalid("Precisão: escolha a informação temporal conhecida.");
         if (form.completion() == null) invalid("Conclusão: selecione uma opção; use desconhecida quando não souber.");
         String platform = optionalText(form.platform());
         String zone = optionalText(form.zoneId());
@@ -157,7 +160,7 @@ public class HistoryService {
         if (zone != null && zone.length() > 100) invalid("Fuso: use no máximo 100 caracteres.");
         Instant instant = null;
         try {
-            if (form.timePrecision() == Precision.DATE) {
+            if (form.timePrecision() == Precision.DATE || form.timePrecision() == Precision.UNKNOWN) {
                 if (form.localTime() != null || form.utcOffsetMinutes() != null || zone != null) {
                     invalid("Precisão: somente data não aceita hora, deslocamento UTC ou fuso.");
                 }

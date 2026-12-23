@@ -43,10 +43,12 @@ final class RidgeModel {
             fields(root, "format", "strategy", "active", "dataKind", "snapshotSha256", "experimentFileSha256",
                     "snapshotGeneratedAt", "split", "permission", "coverage", "features", "parameters", "selection",
                     "metrics", "candidateComparison", "environment", "limitations", "modelVersion");
-            require(text(root, "format").equals("recommender-model/v1") && text(root, "strategy").equals("ridge-v1"));
+            boolean automatic = text(root, "format").equals("recommender-model/v2");
+            require(text(root, "format").equals(automatic ? "recommender-model/v2" : "recommender-model/v1")
+                    && text(root, "strategy").equals(automatic ? "ridge-v2" : "ridge-v1"));
             require(root.path("active").isBoolean() && !root.path("active").asBoolean());
             require(Set.of("personal", "fixture").contains(text(root, "dataKind")));
-            require(text(root, "modelVersion").matches("ridge-v1-[0-9a-f]{16}"));
+            require(text(root, "modelVersion").matches((automatic ? "ridge-v2-" : "ridge-v1-") + "[0-9a-f]{16}"));
             for (String key : List.of("snapshotSha256", "experimentFileSha256")) require(text(root, key).matches("[0-9a-f]{64}"));
             java.time.Instant.parse(text(root, "snapshotGeneratedAt"));
             var permission = root.path("permission");
@@ -55,7 +57,7 @@ final class RidgeModel {
                     && text(permission, "licenseUrl").equals("https://creativecommons.org/publicdomain/zero/1.0/"));
             var features = root.path("features");
             fields(features, "version", "vocabulary", "normalization", "fitPartition");
-            require(text(features, "version").equals("genre-director-v1") && text(features, "fitPartition").equals("train"));
+            require(text(features, "version").equals("genre-director-v1") && text(features, "fitPartition").equals(automatic ? "all-rated" : "train"));
             require(text(features, "normalization").equals("unique known IDs per block / known count; unknown IDs ignored"));
             var vocabulary = strings(features.path("vocabulary"));
             require(!vocabulary.isEmpty() && vocabulary.size() <= 100_000);
@@ -65,6 +67,7 @@ final class RidgeModel {
             fields(parameters, "alpha", "solver", "fitIntercept", "sampleWeight", "seed", "seedReason",
                     "coefficients", "intercept", "prediction");
             require(Set.of(0.1, 1.0, 10.0).contains(number(parameters.path("alpha"))));
+            if (automatic) require(number(parameters.path("alpha")) == 1.0);
             require(text(parameters, "solver").equals("svd") && parameters.path("fitIntercept").isBoolean()
                     && parameters.path("fitIntercept").asBoolean() && text(parameters, "sampleWeight").equals("uniform"));
             require(parameters.path("seed").isNull());
@@ -84,14 +87,18 @@ final class RidgeModel {
             fields(root.path("split"), "train", "validation", "test");
             for (String partition : List.of("train", "validation", "test")) {
                 var members = strings(root.path("split").path(partition));
-                require(!members.isEmpty());
+                require(automatic && !partition.equals("train") ? members.isEmpty() : !members.isEmpty());
                 for (String id : members) require(id.matches("Q[1-9][0-9]{0,18}") && ids.add(id));
-                if (!partition.equals("train")) {
+                if (!partition.equals("train") && !automatic) {
                     var metrics = root.path("metrics").path(partition);
                     fields(metrics, "count", "ridgeMae", "trainingMeanMae");
                     require(metrics.path("count").isIntegralNumber() && metrics.path("count").asLong() == members.size());
                     require(number(metrics.path("ridgeMae")) >= 0 && number(metrics.path("trainingMeanMae")) >= 0);
                 }
+            }
+            if (automatic) {
+                fields(root.path("metrics"), "validation", "test");
+                require(root.path("metrics").path("validation").isNull() && root.path("metrics").path("test").isNull());
             }
             for (String key : List.of("coverage", "selection", "candidateComparison", "environment")) require(root.path(key).isObject());
             require(!strings(root.path("limitations")).isEmpty());
@@ -105,16 +112,27 @@ final class RidgeModel {
     String version() { return document.path("modelVersion").asText(); }
     String snapshotSha256() { return document.path("snapshotSha256").asText(); }
     boolean personal() { return document.path("dataKind").asText().equals("personal"); }
+    boolean automatic() { return document.path("format").asText().equals("recommender-model/v2"); }
     double intercept() { return intercept; }
     double mae(String partition) { return document.path("metrics").path(partition).path("ridgeMae").asDouble(); }
     double meanMae(String partition) { return document.path("metrics").path(partition).path("trainingMeanMae").asDouble(); }
     int count(String partition) { return document.path("split").path(partition).size(); }
 
     boolean matches(TrainingDataset.Dataset dataset) {
-        if (!snapshotSha256().equals(dataset.snapshotSha256()) || dataset.blocked()) return false;
-        if (!document.path("split").equals(JSON.valueToTree(dataset.split()))
-                || !document.path("permission").equals(JSON.valueToTree(dataset.permission()))) return false;
-        Set<String> training = Set.copyOf(dataset.split().train());
+        if (!snapshotSha256().equals(dataset.snapshotSha256()) || !automatic() && dataset.blocked()) return false;
+        if (!document.path("permission").equals(JSON.valueToTree(dataset.permission()))) return false;
+        List<String> train;
+        if (automatic()) {
+            var metadata = dataset.inputs().catalog().stream().filter(m -> m.hasFeatures())
+                    .map(TrainingDataset.Metadata::externalId).collect(java.util.stream.Collectors.toSet());
+            train = dataset.inputs().personal().stream().filter(p -> p.scoreTenths() != null && metadata.contains(p.externalId()))
+                    .map(TrainingDataset.Personal::externalId).sorted().toList();
+            if (train.isEmpty() || !document.path("split").path("train").equals(JSON.valueToTree(train))) return false;
+        } else {
+            if (!document.path("split").equals(JSON.valueToTree(dataset.split()))) return false;
+            train = dataset.split().train();
+        }
+        Set<String> training = Set.copyOf(train);
         Set<String> expected = new HashSet<>();
         dataset.inputs().catalog().stream().filter(m -> training.contains(m.externalId())).forEach(m -> {
             m.genres().forEach(id -> expected.add("genre:" + id));

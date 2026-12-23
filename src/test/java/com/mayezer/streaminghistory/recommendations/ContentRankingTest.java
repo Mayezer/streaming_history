@@ -33,6 +33,16 @@ class ContentRankingTest {
     static Suggestion first(Evidence item) { return ContentRanking.rank(pool(science("Q900001")), List.of(item)).items().getFirst(); }
     static List<String> ids(Ranking ranking) { return ranking.items().stream().map(s -> s.candidate().snapshot().film().id()).toList(); }
 
+    @Test void unknownViewingDatesCountWithoutAssumingRecency() {
+        var unknown = new Evidence(UUID.randomUUID(), science("Q900020"), 100, Collections.singletonList(null));
+        var result = first(unknown);
+        assertThat(result.score()).isFinite();
+        assertThat(result.reasons()).singleElement().satisfies(reason -> {
+            assertThat(reason.viewings()).isOne();
+            assertThat(reason.recency()).isEqualTo(1);
+        });
+    }
+
     @Test void sciencePreferenceChangesTheGeneralOrderOnExactlyTheSamePool() {
         var candidates = pool(science("Q900003"), film("Q900001", List.of(DRAMA), List.of()));
         var general = ContentRanking.rank(candidates, List.of());

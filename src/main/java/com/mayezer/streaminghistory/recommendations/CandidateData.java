@@ -12,8 +12,12 @@ import com.mayezer.streaminghistory.ratings.PersonalRating;
 
 public final class CandidateData {
     private CandidateData() {}
-    public record Candidate(Snapshot snapshot, UUID localId, long version) {}
+    public record Candidate(Snapshot snapshot, UUID localId, long version, Integer scoreTenths) {
+        public Candidate(Snapshot snapshot, UUID localId, long version) { this(snapshot, localId, version, null); }
+        public String ratingLabel() { return PersonalRating.label(scoreTenths); }
+    }
     public record Feedback(UUID movieId, String title, Integer year, long version, Instant updatedAt) {}
+    public record Interest(UUID id, String externalId, double score, Instant createdAt) {}
     public record Refresh(Instant attemptedAt, Instant succeededAt, String errorCode) {}
     public record Pool(List<Candidate> items, int total, long unresolved, Refresh refresh, Instant generatedAt) {}
     public record Evidence(UUID movieId, Film film, Integer scoreTenths, List<LocalDate> dates) {}
@@ -23,6 +27,7 @@ public final class CandidateData {
     }
     public record ModelContribution(String block, Named feature, double value) {}
     public record ModelMetrics(int count, double mae, double meanMae) {}
+    public record AutomaticStatus(boolean enabled, String state, String message, String version, Instant updatedAt) {}
     public record ModelStatus(String state, String message, String version, Instant activatedAt,
             Double intercept, int trainingCount, ModelMetrics validation, ModelMetrics test) {}
     public record Suggestion(Candidate candidate, double score, List<Contribution> contributions,

@@ -8,10 +8,11 @@
 <form method="post" th:action="${eventId == null} ? @{/viewings} : @{/viewings/{id}/edit(id=${eventId})}" th:object="${form}">
     <input type="hidden" th:field="*{movieId}"><input type="hidden" th:field="*{commandId}">
     <input type="hidden" th:field="*{version}">
-    <label>Data <input type="date" th:field="*{observedDate}" required></label>
+    <label>Data <input type="date" th:field="*{observedDate}"></label>
     <label>Precisão conhecida <select th:field="*{timePrecision}" required>
         <option th:each="precision : ${precisions}" th:value="${precision}" th:text="${precision.label}"></option>
     </select></label>
+    <p>Se não lembrar a data, escolha “Não lembro a data” e deixe os campos de data e hora vazios.</p>
     <p class="detail">Para somente data, deixe hora, deslocamento e fuso vazios. Não preencha horários por suposição.</p>
     <label>Hora local (opcional) <input type="time" step="1" th:field="*{localTime}"></label>
     <label>Deslocamento UTC em minutos (somente para instante conhecido)

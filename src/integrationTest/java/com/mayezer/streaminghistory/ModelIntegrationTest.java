@@ -43,7 +43,7 @@ import static org.mockito.Mockito.doAnswer;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.datasource.url=${TEST_DB_URL}", "spring.datasource.username=${TEST_DB_USERNAME}",
-        "spring.datasource.password=${TEST_DB_PASSWORD}", "catalog.enabled=false", "availability.api-key="})
+        "spring.datasource.password=${TEST_DB_PASSWORD}", "catalog.enabled=false", "availability.api-key=", "recommender.auto-learning.initial-ms=86400000"})
 class ModelIntegrationTest {
     static final JsonMapper JSON = JsonMapper.builder().build();
     @Autowired ModelService models;
@@ -52,6 +52,10 @@ class ModelIntegrationTest {
     @Autowired TrainingService training;
     @Autowired CatalogRepository catalog;
     @Autowired RatingService ratings;
+    @Autowired RecommendationRatingService recommendationRatings;
+    @Autowired AutomaticTrainer automaticTrainer;
+    @Autowired javax.sql.DataSource database;
+    @Autowired com.mayezer.streaminghistory.history.HistoryService history;
     @Autowired Environment env;
     @MockitoSpyBean JdbcTemplate jdbc;
     @Value("${local.server.port}") int port;
@@ -82,10 +86,12 @@ class ModelIntegrationTest {
     }
 
     @AfterEach void cleanup() {
-        repository.deactivate();
+        models.deactivate();
+        jdbc.update("DELETE FROM recommendation_interest");
         for (String id : data.inputs().poolIds()) jdbc.update("DELETE FROM candidate_pool WHERE external_id = ?", id);
         for (UUID id : movies) {
             jdbc.update("DELETE FROM viewing_event WHERE movie_id = ?", id);
+            jdbc.update("DELETE FROM viewing_command WHERE movie_id = ?", id);
             jdbc.update("DELETE FROM recommendation_feedback WHERE movie_id = ?", id);
             jdbc.update("DELETE FROM personal_rating WHERE movie_id = ?", id);
             jdbc.update("DELETE FROM movie_external_identity WHERE movie_id = ?", id);
@@ -96,6 +102,226 @@ class ModelIntegrationTest {
 
     static String hash(byte[] raw) throws Exception { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(raw)); }
     void activate() throws Exception { models.activate(artifact, hash(artifact), true); }
+
+    AutomaticLearningWorker automaticWorker(AutomaticTrainer trainer) {
+        return new AutomaticLearningWorker(database, training, models, repository, trainer);
+    }
+
+    @Test void automaticLearningFitsEveryRatingAndUpdatesAfterEditAndRemovalWithoutManualActivation() throws Exception {
+        var before = personalRows();
+        var worker = automaticWorker(automaticTrainer);
+        models.enableAutomatic();
+        worker.update();
+        assertThat(models.automaticStatus().state()).isEqualTo("READY");
+        var first = models.status();
+        assertThat(first.state()).isEqualTo("ACTIVE");
+        assertThat(first.version()).startsWith("ridge-v2-");
+        assertThat(first.trainingCount()).isEqualTo(10);
+        assertThat(first.validation()).isNull();
+        assertThat(first.test()).isNull();
+        assertThat(personalRows()).isEqualTo(before);
+        var stored = repository.active().orElseThrow();
+        worker.update();
+        assertThat(repository.active().orElseThrow().activatedAt()).isEqualTo(stored.activatedAt());
+        var heldout = data.inputs().personal().stream().filter(p -> data.split().test().contains(p.externalId())).findFirst().orElseThrow();
+        ratings.save(heldout.movieId(), heldout.scoreTenths() == 0 ? "10" : "0", ratings.rating(heldout.movieId()).version());
+        assertThat(candidates.recommendations().modelStatus().state()).isEqualTo("UPDATING");
+        assertThat(candidates.recommendations().strategy()).isEqualTo(first.version());
+        worker.update();
+        assertThat(models.status().state()).isEqualTo("ACTIVE");
+        assertThat(models.status().version()).isNotEqualTo(first.version());
+        var edited = repository.active().orElseThrow();
+        assertThat(JSON.readTree(edited.artifact()).path("parameters")).isNotEqualTo(JSON.readTree(stored.artifact()).path("parameters"));
+        ratings.delete(heldout.movieId(), ratings.rating(heldout.movieId()).version());
+        worker.update();
+        assertThat(models.status().trainingCount()).isEqualTo(9);
+        assertThat(models.status().version()).isNotEqualTo(first.version());
+        assertThat(new ModelRepository(jdbc).automaticEnabled()).isTrue();
+        models.deactivate();
+        worker.update();
+        assertThat(repository.active()).isEmpty();
+        assertThat(models.automaticStatus().enabled()).isFalse();
+    }
+
+    @Test void failedOrObsoleteTrainingPreservesThePreviousModelAndRetriesTheLatestNotes() throws Exception {
+        activate();
+        var previous = repository.active().orElseThrow();
+        models.enableAutomatic();
+        var broken = org.mockito.Mockito.mock(AutomaticTrainer.class);
+        org.mockito.Mockito.when(broken.train(org.mockito.ArgumentMatchers.any())).thenThrow(new java.io.IOException("FICTIONAL_FAILURE"));
+        automaticWorker(broken).update();
+        assertThat(models.automaticStatus().state()).isEqualTo("FAILED");
+        assertThat(repository.active().orElseThrow().artifact()).isEqualTo(previous.artifact());
+        assertThat(candidates.recommendations().strategy()).startsWith("ridge-v1-");
+        var completed = automaticTrainer.train(training.snapshot());
+        ratings.save(movies.getFirst(), "9,5", ratings.rating(movies.getFirst()).version());
+        assertThatThrownBy(() -> models.activateAutomatically(completed.bytes(), completed.checksum())).isInstanceOf(HistoryProblem.class);
+        assertThat(repository.active().orElseThrow().artifact()).isEqualTo(previous.artifact());
+        automaticWorker(automaticTrainer).update();
+        assertThat(models.status().state()).isEqualTo("ACTIVE");
+        assertThat(models.status().version()).startsWith("ridge-v2-");
+        var latest = automaticTrainer.train(training.snapshot());
+        models.deactivate();
+        assertThatThrownBy(() -> models.activateAutomatically(latest.bytes(), latest.checksum())).isInstanceOf(HistoryProblem.class);
+        assertThat(repository.active()).isEmpty();
+    }
+
+    @Test void discoveryAndRewatchAreDisjointAndRewatchPrioritizesSavedRatings() {
+        recommendationRatings.save("Q11", "10", 0L, null);
+        UUID movie = catalog.localId("Q11").orElseThrow(); movies.add(movie);
+        var discovered = candidates.recommendations().items().stream().map(s -> s.candidate().snapshot().film().id()).toList();
+        var rewatch = candidates.rewatchRecommendations().items();
+        assertThat(rewatch).isNotEmpty().noneMatch(s -> discovered.contains(s.candidate().snapshot().film().id()));
+        assertThat(rewatch).anyMatch(s -> s.candidate().snapshot().film().id().equals("Q11"));
+        for (int i = 1; i < rewatch.size(); i++) {
+            int current = rewatch.get(i).candidate().scoreTenths() == null ? -1 : rewatch.get(i).candidate().scoreTenths();
+            int previous = rewatch.get(i - 1).candidate().scoreTenths() == null ? -1 : rewatch.get(i - 1).candidate().scoreTenths();
+            assertThat(previous).isGreaterThanOrEqualTo(current);
+        }
+        assertThat(recommendationRatings.form("Q11").rating().scoreTenths()).isEqualTo(100);
+        candidates.markInterest("Q11", "content-v1", true);
+        assertThat(candidates.interests("content-v1")).containsKey("Q11");
+        assertThatThrownBy(() -> candidates.markInterest("Q11", "content-v1")).isInstanceOf(HistoryProblem.class);
+    }
+
+    @Test void interestPersistsWithoutChangingScoresTrainingInputsOrTheActiveModel() throws Exception {
+        activate();
+        var before = personalRows();
+        var snapshot = training.snapshot().snapshotSha256();
+        var item = candidates.recommendations().items().getFirst();
+        String id = item.candidate().snapshot().film().id();
+        String strategy = candidates.recommendations().strategy();
+        candidates.markInterest(id, strategy);
+        var saved = candidates.interests(strategy).get(id);
+        assertThat(saved.score()).isEqualTo(item.score());
+        assertThat(saved.createdAt()).isNotNull();
+        candidates.markInterest(id, strategy);
+        assertThat(new CandidateRepository(jdbc, catalog).interests(strategy)).hasSize(1).containsValue(saved);
+        assertThat(training.snapshot().snapshotSha256()).isEqualTo(snapshot);
+        assertThat(models.status().state()).isEqualTo("ACTIVE");
+        assertThat(repository.active().orElseThrow().artifact()).isEqualTo(artifact);
+        assertThat(candidates.recommendations().items()).contains(item);
+        assertThat(personalRows()).isEqualTo(before);
+        try (var client = HttpClient.newHttpClient()) {
+            var page = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/recommendations")).GET().build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(page.statusCode()).isEqualTo(200);
+            assertThat(page.body()).contains("Interesse registrado em 1 recomendações nesta versão.", "Desfazer interesse", "Já assisti — dar nota");
+        }
+        candidates.undoInterest(id, strategy, saved.id());
+        assertThat(candidates.interests(strategy)).isEmpty();
+        assertThat(training.snapshot().snapshotSha256()).isEqualTo(snapshot);
+        assertThat(models.status().state()).isEqualTo("ACTIVE");
+    }
+
+    @Test void interestIsScopedToTheModelAndOldUndoCannotRemoveANewerRegistration() throws Exception {
+        activate();
+        String strategy = candidates.recommendations().strategy();
+        candidates.markInterest("Q11", strategy);
+        var old = candidates.interests(strategy).get("Q11");
+        candidates.undoInterest("Q11", strategy, old.id());
+        candidates.markInterest("Q11", strategy);
+        var current = candidates.interests(strategy).get("Q11");
+        assertThat(current.id()).isNotEqualTo(old.id());
+        assertThatThrownBy(() -> candidates.undoInterest("Q11", strategy, old.id())).isInstanceOf(HistoryProblem.class);
+        assertThat(candidates.interests(strategy)).containsValue(current);
+        models.deactivate();
+        assertThat(candidates.interests(candidates.recommendations().strategy())).isEmpty();
+        assertThatThrownBy(() -> candidates.markInterest("Q11", strategy)).isInstanceOf(HistoryProblem.class);
+        candidates.markInterest("Q11", "content-v1");
+        activate();
+        assertThat(candidates.interests(candidates.recommendations().strategy())).hasSize(1).containsValue(current);
+        assertThat(candidates.interests("content-v1")).hasSize(1);
+    }
+
+    @Test void concurrentInterestClicksCountOnlyOnceAndNeverCreateAPersonalMovie() throws Exception {
+        activate();
+        var before = personalRows();
+        String strategy = candidates.recommendations().strategy();
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var a = executor.submit(() -> candidates.markInterest("Q11", strategy));
+            var b = executor.submit(() -> candidates.markInterest("Q11", strategy));
+            a.get(10, TimeUnit.SECONDS); b.get(10, TimeUnit.SECONDS);
+        }
+        assertThat(candidates.interests(strategy)).hasSize(1);
+        assertThat(personalRows()).isEqualTo(before);
+        assertThat(models.status().state()).isEqualTo("ACTIVE");
+    }
+
+    @Test void savingARatingCreatesOneUnknownDateViewingAndExcludesTheMovieImmediately() throws Exception {
+        activate();
+        var before = personalRows();
+        recommendationRatings.form("Q11");
+        assertThat(personalRows()).isEqualTo(before);
+        recommendationRatings.save("Q11", "7,5", 0L, null);
+        UUID movie = catalog.localId("Q11").orElseThrow(); movies.add(movie);
+        assertThat(ratings.rating(movie).scoreTenths()).isEqualTo(75);
+        assertThat(history.summary(movie).total()).isOne();
+        var event = history.viewings(movie, 0).items().getFirst();
+        assertThat(event.observedDate()).isNull();
+        assertThat(event.timePrecision()).isEqualTo(com.mayezer.streaminghistory.history.HistoryData.Precision.UNKNOWN);
+        assertThat(history.add(com.mayezer.streaminghistory.history.HistoryData.ViewingForm.from(event))).isEqualTo(event.id());
+        var all = new com.mayezer.streaminghistory.history.HistoryData.Filter(null, null, null, null, null, null, "last", 0, null, null, null);
+        assertThat(history.history(all).items()).anyMatch(s -> s.id().equals(movie) && s.total() == 1 && s.lastDate() == null);
+        var dated = new com.mayezer.streaminghistory.history.HistoryData.Filter(null, java.time.LocalDate.of(2020, 1, 1),
+                java.time.LocalDate.of(2030, 1, 1), null, null, null, "last", 0, null, null, null);
+        assertThat(history.history(dated).items()).noneMatch(s -> s.id().equals(movie));
+        assertThat(candidates.recommendations().items()).noneMatch(s -> s.candidate().snapshot().film().id().equals("Q11"));
+        assertThat(training.snapshot().inputs().personal()).filteredOn(p -> "Q11".equals(p.externalId()))
+                .singleElement().satisfies(p -> assertThat(p.dates()).containsExactly((java.time.LocalDate) null));
+        assertThat(models.status().state()).isEqualTo("STALE");
+        recommendationRatings.save("Q11", "10", ratings.rating(movie).version(), null);
+        assertThat(history.summary(movie).total()).isOne();
+        assertThat(history.viewings(movie, 0).items().getFirst().id()).isEqualTo(event.id());
+        try (var client = HttpClient.newHttpClient()) {
+            for (String path : List.of("/movies/" + movie, "/history", "/viewings/" + event.id() + "/edit", "/viewings/" + event.id() + "/delete")) {
+                var page = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path)).GET().build(), HttpResponse.BodyHandlers.ofString());
+                assertThat(page.statusCode()).as(path).isEqualTo(200);
+                assertThat(page.body()).containsAnyOf("Data desconhecida", "Não lembro a data");
+            }
+        }
+    }
+
+    @Test void datedRatingRecordsTheChosenDateAndInvalidDatesRollBackTheWholeOperation() {
+        var snapshot = training.snapshot().snapshotSha256();
+        assertThatThrownBy(() -> recommendationRatings.save("Q11", "10", 0L, java.time.LocalDate.of(10000, 1, 1)))
+                .isInstanceOf(HistoryProblem.class);
+        assertThat(training.snapshot().snapshotSha256()).isEqualTo(snapshot);
+        assertThat(catalog.localId("Q11")).isEmpty();
+        assertThatThrownBy(() -> recommendationRatings.save("Q11", "11", 0L, null)).isInstanceOf(HistoryProblem.class);
+        assertThat(training.snapshot().snapshotSha256()).isEqualTo(snapshot);
+        var date = java.time.LocalDate.of(2026, 12, 1);
+        recommendationRatings.save("Q11", "0", 0L, date);
+        UUID movie = catalog.localId("Q11").orElseThrow(); movies.add(movie);
+        assertThat(ratings.rating(movie).scoreTenths()).isZero();
+        assertThat(history.summary(movie).lastDate()).isEqualTo(date);
+        assertThat(history.viewings(movie, 0).items().getFirst().timePrecision())
+                .isEqualTo(com.mayezer.streaminghistory.history.HistoryData.Precision.DATE);
+        assertThatThrownBy(() -> recommendationRatings.save("Q11", "10", 0L, date)).isInstanceOf(HistoryProblem.class);
+        assertThat(history.summary(movie).total()).isOne();
+    }
+
+    @Test void upgradingV9PreservesTheActiveArtifactAndAllPersonalRows() throws Exception {
+        String schema = "interest_migration_" + UUID.randomUUID().toString().replace("-", "");
+        String url = env.getRequiredProperty("spring.datasource.url"), user = env.getRequiredProperty("spring.datasource.username"), password = env.getRequiredProperty("spring.datasource.password");
+        try {
+            Flyway.configure().dataSource(url, user, password).defaultSchema(schema).schemas(schema).target("9").load().migrate();
+            UUID movie = UUID.randomUUID();
+            jdbc.update("INSERT INTO " + schema + ".movie(id,user_title) VALUES (?, 'Anterior fictício')", movie);
+            jdbc.update("INSERT INTO " + schema + ".personal_rating(movie_id,score_tenths,version) VALUES (?,0,0)", movie);
+            jdbc.update("INSERT INTO " + schema + ".recommendation_model(artifact,sha256) VALUES (?,?)", artifact, hash(artifact));
+            var tables = List.of("movie", "personal_rating", "recommendation_model");
+            var before = tables.stream().map(t -> jdbc.queryForList("SELECT to_jsonb(r)::text FROM " + schema + "." + t + " r", String.class)).toList();
+            var flyway = Flyway.configure().dataSource(url, user, password).defaultSchema(schema).schemas(schema).load();
+            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(3);
+            assertThat(flyway.migrate().migrationsExecuted).isZero();
+            assertThat(tables.stream().map(t -> jdbc.queryForList("SELECT to_jsonb(r)::text FROM " + schema + "." + t + " r", String.class)).toList()).isEqualTo(before);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + ".recommendation_interest", Integer.class)).isZero();
+            jdbc.update("INSERT INTO " + schema + ".viewing_event(id,movie_id,time_precision,completion,origin) VALUES (?,?,'UNKNOWN','UNKNOWN','MANUAL')", UUID.randomUUID(), movie);
+            assertThat(jdbc.queryForObject("SELECT observed_date IS NULL FROM " + schema + ".viewing_event", Boolean.class)).isTrue();
+            assertThatThrownBy(() -> jdbc.update("INSERT INTO " + schema + ".viewing_event(id,movie_id,time_precision,completion,origin) VALUES (?,?,'DATE','UNKNOWN','MANUAL')", UUID.randomUUID(), movie))
+                    .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        } finally { jdbc.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE"); }
+    }
 
     List<Object> personalRows() {
         return new ArrayList<>(List.of(jdbc.queryForList("SELECT * FROM movie ORDER BY id"),
@@ -235,7 +461,7 @@ class ModelIntegrationTest {
             jdbc.update("INSERT INTO " + schema + ".personal_rating(movie_id,score_tenths,version) VALUES (?,0,0)", movie);
             var before = jdbc.queryForList("SELECT * FROM " + schema + ".personal_rating");
             var flyway = Flyway.configure().dataSource(url, user, password).defaultSchema(schema).schemas(schema).load();
-            assertThat(flyway.migrate().migrationsExecuted).isOne();
+            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(4);
             assertThat(flyway.migrate().migrationsExecuted).isZero();
             assertThat(jdbc.queryForList("SELECT * FROM " + schema + ".personal_rating")).isEqualTo(before);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + ".recommendation_model", Integer.class)).isZero();

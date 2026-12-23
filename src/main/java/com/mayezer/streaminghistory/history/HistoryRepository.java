@@ -88,7 +88,7 @@ public class HistoryRepository {
         String order = switch (filter.sortOrder()) {
             case "title" -> "lower(m.user_title) ASC";
             case "count" -> "total DESC";
-            default -> "last_date DESC";
+            default -> "last_date DESC NULLS LAST";
         };
         Object[] paged = java.util.Arrays.copyOf(args, args.length + 1);
         paged[args.length] = (long) filter.pageNumber() * 25;
@@ -108,7 +108,7 @@ public class HistoryRepository {
 
     public Page<Viewing> viewings(UUID movieId, int page) {
         long total = jdbc.queryForObject("SELECT count(*) FROM viewing_event WHERE movie_id = ?", Long.class, movieId);
-        return new Page<>(jdbc.query(VIEWING_SQL + " WHERE v.movie_id = ? ORDER BY v.observed_date DESC, v.id LIMIT 25 OFFSET ?",
+        return new Page<>(jdbc.query(VIEWING_SQL + " WHERE v.movie_id = ? ORDER BY v.observed_date DESC NULLS LAST, v.id LIMIT 25 OFFSET ?",
                 HistoryRepository::viewing, movieId, (long) page * 25), page, total);
     }
 
@@ -130,7 +130,7 @@ public class HistoryRepository {
 
     public boolean sameDay(UUID movieId, LocalDate date, UUID except) {
         return jdbc.queryForObject("""
-                SELECT EXISTS(SELECT 1 FROM viewing_event WHERE movie_id = ? AND observed_date = ?
+                SELECT EXISTS(SELECT 1 FROM viewing_event WHERE movie_id = ? AND observed_date IS NOT DISTINCT FROM ?
                     AND (CAST(? AS uuid) IS NULL OR id <> ?))
                 """, Boolean.class, movieId, date, except, except);
     }

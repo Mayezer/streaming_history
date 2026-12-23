@@ -95,7 +95,7 @@ tasks.register('trainingTest', Exec) {
 
 tasks.register('modelParityFixture', Exec) {
     description = 'Gera fixture fictícia e previsões Ridge Python para verificar a inferência Java.'
-    inputs.files('training/train.py', 'training/parity_fixture.py', 'training/fixtures/experiment.json', 'training/requirements.txt')
+    inputs.files('training/train.py', 'training/automatic.py', 'training/parity_fixture.py', 'training/fixtures/experiment.json', 'training/requirements.txt')
     outputs.file(layout.buildDirectory.file('model-parity.json'))
     commandLine providers.gradleProperty('trainingPython').getOrElse('.venv-training/bin/python'),
             'training/parity_fixture.py', layout.buildDirectory.file('model-parity.json').get().asFile.absolutePath

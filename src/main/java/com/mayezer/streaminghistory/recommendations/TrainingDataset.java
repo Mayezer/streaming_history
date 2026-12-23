@@ -46,7 +46,7 @@ public final class TrainingDataset {
 
     static Dataset prepare(Inputs source, Instant now) {
         var personal = source.personal().stream().map(p -> new Personal(p.movieId(), p.externalId(),
-                p.scoreTenths(), p.ratingUpdatedAt(), p.dates().stream().sorted().toList(), p.notInterested()))
+                p.scoreTenths(), p.ratingUpdatedAt(), p.dates().stream().sorted(Comparator.nullsFirst(Comparator.naturalOrder())).toList(), p.notInterested()))
                 .sorted(Comparator.comparing(Personal::movieId)).toList();
         var catalog = source.catalog().stream().map(m -> new Metadata(m.externalId(), m.revision(),
                 m.fetchedAt(), m.expiresAt(), m.genres().stream().distinct().sorted().toList(),
@@ -74,7 +74,7 @@ public final class TrainingDataset {
                 .map(Personal::scoreTenths).distinct().count() < 2) {
             blockers.add("As notas do treino não variam; o experimento não sustenta aprender diferenças de preferência.");
         }
-        var excluded = personal.stream().filter(p -> !p.dates().isEmpty() || p.notInterested())
+        var excluded = personal.stream().filter(p -> p.scoreTenths() != null || !p.dates().isEmpty() || p.notInterested())
                 .map(Personal::externalId).filter(java.util.Objects::nonNull).collect(Collectors.toSet());
         var coverage = new Coverage(personal.size(), rated.size(), rated.stream().filter(p -> p.scoreTenths() == 0).count(),
                 personal.stream().filter(p -> p.scoreTenths() == null && !p.dates().isEmpty()).count(),

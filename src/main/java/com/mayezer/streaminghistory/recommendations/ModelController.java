@@ -22,6 +22,7 @@ public class ModelController {
     @GetMapping("/recommendations/model")
     String status(Model model) {
         model.addAttribute("modelStatus", models.status());
+        model.addAttribute("autoLearning", models.automaticStatus());
         return "recommendation-model";
     }
 
@@ -39,6 +40,9 @@ public class ModelController {
 
     @PostMapping("/recommendations/model/deactivate")
     RedirectView deactivate() { models.deactivate(); return redirect(); }
+
+    @PostMapping("/recommendations/model/automatic")
+    RedirectView automatic() { models.enableAutomatic(); return redirect(); }
 
     private static byte[] read(MultipartFile file, int limit) {
         if (file.isEmpty() || file.getSize() > limit) throw new HistoryProblem(422, "Arquivo vazio ou excessivo. O modelo aceita até 10 MB e o checksum até 128 bytes.");

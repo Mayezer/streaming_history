@@ -2,7 +2,7 @@
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments :: head('Excluir visualização')}"></head>
 <body><main><nav th:replace="~{fragments :: nav}"></nav><h1>Excluir visualização</h1>
-<p th:text="${movie.title ?: 'Título desconhecido'} + ' — ' + ${#temporals.format(event.observedDate, 'dd/MM/yyyy')}"></p>
+<p th:text="${movie.title ?: 'Título desconhecido'} + ' — ' + ${event.observedDate == null ? 'Data desconhecida' : #temporals.format(event.observedDate, 'dd/MM/yyyy')}"></p>
 <p>A exclusão remove somente esta visualização. O filme e as outras sessões são preservados.</p>
 <p>Origens importadas serão suprimidas para impedir recriação por reimportação; a nota e outras sessões serão preservadas.</p>
 <form method="post" th:action="@{/viewings/{id}/delete(id=${event.id})}">
