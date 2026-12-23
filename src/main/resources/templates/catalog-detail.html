@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments :: head('Confirmar filme do catálogo')}"></head>
-<body><main><nav th:replace="~{fragments :: nav}"></nav>
+<body><nav th:replace="~{fragments :: nav}"></nav>
+<main id="conteudo" tabindex="-1">
 <h1 th:text="${detail.snapshot.film.title}"></h1>
 <p th:if="${detail.warning != null}" role="alert" th:text="${detail.warning}"></p>
 <section th:replace="~{catalog-fragments :: metadata(${detail.snapshot})}"></section>

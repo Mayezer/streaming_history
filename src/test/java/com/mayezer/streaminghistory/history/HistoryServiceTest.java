@@ -8,6 +8,7 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import static com.mayezer.streaminghistory.history.HistoryData.*;
@@ -98,11 +99,22 @@ class HistoryServiceTest {
         assertThatThrownBy(() -> service.createMovie("  ", null)).isInstanceOf(HistoryProblem.class);
         assertThatThrownBy(() -> service.createMovie("Filme", 10000)).isInstanceOf(HistoryProblem.class);
         assertThatThrownBy(() -> service.history(new Filter(null, LocalDate.of(2026, 12, 2),
-                LocalDate.of(2026, 12, 1), null, null, null, "last", 0, null, null, null))).isInstanceOf(HistoryProblem.class);
+                LocalDate.of(2026, 12, 1), null, null, null, "last", 0, null, null, null, null, null))).isInstanceOf(HistoryProblem.class);
         assertThatThrownBy(() -> service.history(new Filter(null, null, null, null, null, null,
-                "title; DROP TABLE movie", 0, null, null, null))).isInstanceOf(HistoryProblem.class);
-        assertThatThrownBy(() -> service.history(new Filter(null, null, null, null, 3L, 2L, "last", 0, null, null, null)))
+                "title; DROP TABLE movie", 0, null, null, null, null, null))).isInstanceOf(HistoryProblem.class);
+        assertThatThrownBy(() -> service.history(new Filter(null, null, null, null, 3L, 2L, "last", 0, null, null, null, null, null)))
                 .isInstanceOf(HistoryProblem.class);
         assertThatThrownBy(() -> service.search("", null, -1)).isInstanceOf(HistoryProblem.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Q0", "Q01", "q123", "Q1234567890123456", "Q1' OR true--"})
+    void rejectsInvalidGenreAndDirectorBeforeAccessingDatabase(String id) {
+        for (boolean genre : new boolean[]{true, false}) {
+            var filter = new Filter(null, null, null, null, null, null, null, 0, null, null, null,
+                    genre ? id : null, genre ? null : id);
+            assertThatThrownBy(() -> new HistoryService(null).history(filter))
+                    .isInstanceOfSatisfying(HistoryProblem.class, error -> assertThat(error.status()).isEqualTo(400));
+        }
     }
 }

@@ -24,6 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.mayezer.streaminghistory.history.HistoryProblem;
 import com.mayezer.streaminghistory.history.HistoryService;
+import com.mayezer.streaminghistory.catalog.CatalogRepository;
+import com.mayezer.streaminghistory.catalog.CatalogData.Film;
+import com.mayezer.streaminghistory.catalog.CatalogData.Named;
+import com.mayezer.streaminghistory.catalog.CatalogData.Snapshot;
 
 import static com.mayezer.streaminghistory.history.HistoryData.*;
 import static org.assertj.core.api.Assertions.*;
@@ -49,7 +53,48 @@ class HistoryIntegrationTest {
     }
 
     private Filter filter(String title, LocalDate from, LocalDate to, String platform, Long min, Long max, String sort, int page) {
-        return new Filter(title, from, to, platform, min, max, sort, page, null, null, null);
+        return new Filter(title, from, to, platform, min, max, sort, page, null, null, null, null, null);
+    }
+
+    @Test
+    @Transactional
+    void filtersMetadataByIdentityWithoutMultiplyingViewingsOrDroppingUnknowns() throws Exception {
+        var catalog = new CatalogRepository(jdbc);
+        var now = java.time.Instant.now();
+        UUID first = service.createMovie("Metadados fictícios A", 2026);
+        UUID second = service.createMovie("Metadados fictícios B", 2026);
+        UUID unknown = service.createMovie("Metadados fictícios C", null);
+        for (UUID id : List.of(first, second, unknown)) service.add(form(id, "2026-12-01", "Plataforma fictícia"));
+        service.add(form(first, "2026-12-02", "Plataforma fictícia"));
+        for (int i = 0; i < 2; i++) {
+            String id = "Q99988810" + (i + 1);
+            var film = new Film(id, "Título fictício", null, 2026,
+                    null, null, List.of(new Named(i == 0 ? "Q123" : "Q789", "Mesmo nome"), new Named("Q124", "Outro gênero")),
+                    List.of(new Named("Q456", "Direção fictícia"), new Named("Q457", "Outra direção")), 1);
+            catalog.save(new Snapshot(film, now, now.plusSeconds(3600)));
+            catalog.associate(id, i == 0 ? first : second);
+        }
+        var filtered = service.history(new Filter("Metadados fictícios", LocalDate.parse("2026-12-01"),
+                LocalDate.parse("2026-12-02"), "plataforma fictícia", 2L, 2L, "count", 0, null, null, null, " Q123 ", "Q456"));
+        assertThat(filtered.total()).isEqualTo(1);
+        assertThat(filtered.items()).singleElement().satisfies(row -> {
+            assertThat(row.id()).isEqualTo(first);
+            assertThat(row.total()).isEqualTo(2);
+        });
+        assertThat(service.history(filter("Metadados fictícios", null, null, null, null, null, null, 0)).items())
+                .extracting(Summary::id).containsExactlyInAnyOrder(first, second, unknown);
+        assertThat(service.history(new Filter("Metadados fictícios", null, null, null, null, null, null, 0,
+                null, null, null, "Q123", "Q999")).total()).isZero();
+        assertThat(service.history(new Filter("Metadados fictícios", null, null, null, null, null, null, 0,
+                null, null, null, "Q123", null)).items()).extracting(Summary::id).containsExactly(first);
+        assertThat(service.history(new Filter("Metadados fictícios", null, null, null, null, null, null, 0,
+                null, null, null, null, "Q456")).items()).extracting(Summary::id).containsExactlyInAnyOrder(first, second);
+        assertThat(service.history(new Filter("Metadados fictícios", null, null, null, null, null, null, 0,
+                null, null, null, " ", "")).total()).isEqualTo(3);
+        mvc.perform(get("/history").param("genre", "Q0")).andExpect(status().isBadRequest());
+        mvc.perform(get("/movies/" + first)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("/history?genre=Q123")))
+                .andExpect(content().string(containsString("/history?director=Q456")));
     }
 
     @Test

@@ -85,6 +85,17 @@ class HistoryWebTest {
     }
 
     @Test
+    void keepsMetadataFiltersInFieldsAndPaginationWithASkipTarget() throws Exception {
+        mvc.perform(get("/history").param("genre", "Q123").param("director", "Q456"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("name=\"genre\" value=\"Q123\"")))
+                .andExpect(content().string(containsString("name=\"director\" value=\"Q456\"")))
+                .andExpect(content().string(containsString("genre=Q123&amp;director=Q456")))
+                .andExpect(content().string(containsString("class=\"skip-link\" href=\"#conteudo\"")))
+                .andExpect(content().string(containsString("<main id=\"conteudo\" tabindex=\"-1\"")));
+    }
+
+    @Test
     void ratingFormsShowFourReactionsVersionAndCsrfWithoutNumericEntry() throws Exception {
         mvc.perform(get("/movies/" + MOVIE)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Amei")))
@@ -156,7 +167,7 @@ class HistoryWebTest {
             return new Movie(MOVIE, "<script>alert</script>", null);
         }
         @Override public Summary summary(UUID id) { return new Summary(id, movie(id).title(), null, 1, LocalDate.of(2026, 12, 10), null); }
-        @Override public Page<Summary> history(Filter filter) { return new Page<>(List.of(summary(MOVIE)), 0, 1); }
+        @Override public Page<Summary> history(Filter filter) { return new Page<>(List.of(summary(MOVIE)), filter.pageNumber(), 26); }
         @Override public Page<Movie> search(String title, Integer year, int page) { return new Page<>(List.of(movie(MOVIE)), 0, 1); }
         @Override public Page<Viewing> viewings(UUID id, int page) { return new Page<>(List.of(viewing(EVENT)), 0, 1); }
         @Override public Viewing viewing(UUID id) {

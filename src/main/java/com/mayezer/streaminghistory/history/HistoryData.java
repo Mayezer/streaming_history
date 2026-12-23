@@ -62,7 +62,7 @@ public final class HistoryData {
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             String platform, Long minCount, Long maxCount, String sort, Integer page,
-            String minRating, String maxRating, Boolean unrated) {
+            String minRating, String maxRating, Boolean unrated, String genre, String director) {
         public int pageNumber() { return page == null ? 0 : page; }
         public String sortOrder() { return sort == null || sort.isBlank() ? "last" : sort; }
     }

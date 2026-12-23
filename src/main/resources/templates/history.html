@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments :: head('Histórico')}"></head>
-<body><main>
-<nav th:replace="~{fragments :: nav}"></nav>
+<body><nav th:replace="~{fragments :: nav}"></nav>
+<main id="conteudo" tabindex="-1">
 <h1>Histórico</h1>
 <p>As contagens e a última data abaixo consideram as atividades que atendem aos filtros. Incluem conclusões desconhecidas e reproduções não concluídas.</p>
 <p>Visualizações com data desconhecida entram na contagem geral; filtros de período incluem somente datas conhecidas.</p>
@@ -11,6 +11,9 @@
     <label>De <input type="date" th:field="*{from}"></label>
     <label>Até <input type="date" th:field="*{to}"></label>
     <label>Plataforma (nome completo) <input th:field="*{platform}" maxlength="100"></label>
+    <label>Gênero (ID Wikidata) <input th:field="*{genre}" maxlength="16" pattern="Q[1-9][0-9]{0,14}" aria-describedby="metadata-help" autocomplete="off"></label>
+    <label>Direção (ID Wikidata) <input th:field="*{director}" maxlength="16" pattern="Q[1-9][0-9]{0,14}" aria-describedby="metadata-help" autocomplete="off"></label>
+    <p id="metadata-help">Use os links de gênero ou direção nos metadados de um filme para filtrar por essa identidade. Filmes sem esses metadados não entram no filtro; nenhuma consulta externa é feita.</p>
     <label>Mínimo de visualizações <input type="number" min="0" th:field="*{minCount}"></label>
     <label>Máximo de visualizações <input type="number" min="0" th:field="*{maxCount}"></label>
     <label>Avaliação mínima <select th:field="*{minRating}">
@@ -40,8 +43,8 @@
     </tr></tbody>
 </table></div>
 <nav aria-label="Paginação">
-    <a th:if="${results.number > 0}" th:href="@{/history(title=${filter.title},from=${filter.from},to=${filter.to},platform=${filter.platform},minCount=${filter.minCount},maxCount=${filter.maxCount},minRating=${filter.minRating},maxRating=${filter.maxRating},unrated=${filter.unrated},sort=${filter.sortOrder()},page=${results.number - 1})}">Anterior</a>
+    <a th:if="${results.number > 0}" th:href="@{/history(title=${filter.title},from=${filter.from},to=${filter.to},platform=${filter.platform},genre=${filter.genre},director=${filter.director},minCount=${filter.minCount},maxCount=${filter.maxCount},minRating=${filter.minRating},maxRating=${filter.maxRating},unrated=${filter.unrated},sort=${filter.sortOrder()},page=${results.number - 1})}">Anterior</a>
     <span th:text="'Página ' + ${results.number + 1}"></span>
-    <a th:if="${results.hasNext()}" th:href="@{/history(title=${filter.title},from=${filter.from},to=${filter.to},platform=${filter.platform},minCount=${filter.minCount},maxCount=${filter.maxCount},minRating=${filter.minRating},maxRating=${filter.maxRating},unrated=${filter.unrated},sort=${filter.sortOrder()},page=${results.number + 1})}">Próxima</a>
+    <a th:if="${results.hasNext()}" th:href="@{/history(title=${filter.title},from=${filter.from},to=${filter.to},platform=${filter.platform},genre=${filter.genre},director=${filter.director},minCount=${filter.minCount},maxCount=${filter.maxCount},minRating=${filter.minRating},maxRating=${filter.maxRating},unrated=${filter.unrated},sort=${filter.sortOrder()},page=${results.number + 1})}">Próxima</a>
 </nav>
 </main></body></html>

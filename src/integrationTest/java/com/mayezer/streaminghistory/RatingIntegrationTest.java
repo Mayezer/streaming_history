@@ -363,7 +363,7 @@ class RatingIntegrationTest {
     }
 
     private Filter filter(String title, String min, String max, boolean unrated, int page) {
-        return new Filter(title, null, null, null, null, null, "last", page, min, max, unrated);
+        return new Filter(title, null, null, null, null, null, "last", page, min, max, unrated, null, null);
     }
 
     private void assertConflict(Runnable action) {

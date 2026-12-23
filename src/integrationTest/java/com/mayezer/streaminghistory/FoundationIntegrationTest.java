@@ -73,7 +73,19 @@ class FoundationIntegrationTest {
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
             assertThat(response.statusCode()).isEqualTo(200);
-            assertThat(response.body()).contains("Streaming History", "pt-BR", "M3.1");
+            assertThat(response.body()).contains("Streaming History", "pt-BR", "Seu histórico e suas próximas escolhas");
+        }
+    }
+
+    @Test
+    void unknownRoutesRenderASafePortugueseErrorWithoutPathsOrStackTraces() throws Exception {
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            var response = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/missing-page"))
+                    .header("Accept", "text/html").timeout(Duration.ofSeconds(5)).build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(response.statusCode()).isEqualTo(404);
+            assertThat(response.body()).contains("Não foi possível abrir esta página", "Voltar ao início", "#conteudo")
+                    .doesNotContain("Whitelabel", "Exception", "missing-page", "java.lang", "DB_PASSWORD");
+            assertThat(response.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
         }
     }
 

@@ -76,6 +76,6 @@ class PersonalRatingTest {
     }
 
     private Filter filter(String min, String max, boolean unrated) {
-        return new Filter(null, null, null, null, null, null, "last", 0, min, max, unrated);
+        return new Filter(null, null, null, null, null, null, "last", 0, min, max, unrated, null, null);
     }
 }

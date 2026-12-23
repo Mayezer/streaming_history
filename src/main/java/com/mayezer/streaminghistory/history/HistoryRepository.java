@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -63,28 +64,46 @@ public class HistoryRepository {
     }
 
     public Page<Summary> history(Filter filter, Integer minRating, Integer maxRating) {
-        String base = """
-                FROM movie_catalog_display m JOIN viewing_event v ON v.movie_id = m.id
-                LEFT JOIN platform p ON p.id = v.platform_id
-                LEFT JOIN personal_rating r ON r.movie_id = m.id
-                WHERE position(lower(?) IN lower(coalesce(m.user_title, ''))) > 0
-                AND (CAST(? AS date) IS NULL OR v.observed_date >= ?)
-                AND (CAST(? AS date) IS NULL OR v.observed_date <= ?)
-                AND (CAST(? AS text) IS NULL OR p.slug = ?)
-                AND (CAST(? AS integer) IS NULL OR r.score_tenths >= ?)
-                AND (CAST(? AS integer) IS NULL OR r.score_tenths <= ?)
-                AND (NOT ? OR r.movie_id IS NULL)
-                GROUP BY m.id, m.user_title, m.user_year, r.score_tenths
-                HAVING (CAST(? AS bigint) IS NULL OR count(*) >= ?)
-                AND (CAST(? AS bigint) IS NULL OR count(*) <= ?)
-                """;
         String platform = filter.platform() == null || filter.platform().isBlank() ? null
                 : filter.platform().strip().toLowerCase(java.util.Locale.ROOT);
-        Object[] args = {filter.title() == null ? "" : filter.title().strip(), filter.from(), filter.from(),
-                filter.to(), filter.to(), platform, platform, minRating, minRating, maxRating, maxRating,
-                Boolean.TRUE.equals(filter.unrated()), filter.minCount(), filter.minCount(),
-                filter.maxCount(), filter.maxCount()};
-        long total = jdbc.queryForObject("SELECT count(*) FROM (SELECT m.id " + base + ") filtered", Long.class, args);
+        String genre = filter.genre() == null || filter.genre().isBlank() ? null : filter.genre().strip();
+        String director = filter.director() == null || filter.director().isBlank() ? null : filter.director().strip();
+        String title = filter.title() == null ? "" : filter.title().strip();
+        List<Object> parameters = new ArrayList<>();
+        // Só os filtros ativos entram no SQL: predicados opcionais com NULL degradam o plano preparado.
+        String events = " FROM viewing_event v"
+                + (platform == null ? "" : " JOIN platform p ON p.id = v.platform_id") + " WHERE true";
+        if (filter.from() != null) { events += " AND v.observed_date >= ?"; parameters.add(filter.from()); }
+        if (filter.to() != null) { events += " AND v.observed_date <= ?"; parameters.add(filter.to()); }
+        if (platform != null) { events += " AND p.slug = ?"; parameters.add(platform); }
+        events += " GROUP BY v.movie_id HAVING true";
+        if (filter.minCount() != null) { events += " AND count(*) >= ?"; parameters.add(filter.minCount()); }
+        if (filter.maxCount() != null) { events += " AND count(*) <= ?"; parameters.add(filter.maxCount()); }
+        String base = "FROM movie_catalog_display m JOIN (SELECT v.movie_id, count(*) AS total, "
+                + "max(v.observed_date) AS last_date" + events + ") v ON v.movie_id = m.id "
+                + "LEFT JOIN personal_rating r ON r.movie_id = m.id ";
+        if (genre != null || director != null) {
+            base += "JOIN movie_external_identity e ON e.movie_id = m.id AND e.provider = 'WIKIDATA' "
+                    + "JOIN catalog_metadata c ON c.provider = e.provider AND c.external_id = e.external_id ";
+        }
+        base += "WHERE true";
+        if (!title.isEmpty()) {
+            base += " AND position(lower(?) IN lower(coalesce(m.user_title, ''))) > 0";
+            parameters.add(title);
+        }
+        if (minRating != null) { base += " AND r.score_tenths >= ?"; parameters.add(minRating); }
+        if (maxRating != null) { base += " AND r.score_tenths <= ?"; parameters.add(maxRating); }
+        if (Boolean.TRUE.equals(filter.unrated())) base += " AND r.movie_id IS NULL";
+        if (genre != null) {
+            base += " AND c.document->'genres' @> jsonb_build_array(jsonb_build_object('id', CAST(? AS text)))";
+            parameters.add(genre);
+        }
+        if (director != null) {
+            base += " AND c.document->'directors' @> jsonb_build_array(jsonb_build_object('id', CAST(? AS text)))";
+            parameters.add(director);
+        }
+        Object[] args = parameters.toArray();
+        long total = jdbc.queryForObject("SELECT count(*) " + base, Long.class, args);
         String order = switch (filter.sortOrder()) {
             case "title" -> "lower(m.user_title) ASC";
             case "count" -> "total DESC";
@@ -92,8 +111,8 @@ public class HistoryRepository {
         };
         Object[] paged = java.util.Arrays.copyOf(args, args.length + 1);
         paged[args.length] = (long) filter.pageNumber() * 25;
-        List<Summary> rows = jdbc.query("SELECT m.id, m.user_title, m.user_year, count(*) AS total, "
-                + "max(v.observed_date) AS last_date, r.score_tenths " + base + " ORDER BY " + order
+        List<Summary> rows = jdbc.query("SELECT m.id, m.user_title, m.user_year, v.total, "
+                + "v.last_date, r.score_tenths " + base + " ORDER BY " + order
                 + ", m.id LIMIT 25 OFFSET ?", SUMMARY, paged);
         return new Page<>(rows, filter.pageNumber(), total);
     }

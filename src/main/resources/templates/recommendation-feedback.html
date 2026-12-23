@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments :: head('Filmes sem interesse')}"></head>
-<body><main>
-    <nav th:replace="~{fragments :: nav}"></nav>
+<body><nav th:replace="~{fragments :: nav}"></nav>
+<main id="conteudo" tabindex="-1">
     <h1>Filmes sem interesse</h1>
     <p><a th:href="@{/recommendations}">Voltar às recomendações</a></p>
     <p>Desfazer permite novas sugestões desta obra se ela estiver no conjunto atual e não tiver visualizações registradas.

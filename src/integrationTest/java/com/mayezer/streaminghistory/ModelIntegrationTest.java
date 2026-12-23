@@ -260,10 +260,10 @@ class ModelIntegrationTest {
         assertThat(event.observedDate()).isNull();
         assertThat(event.timePrecision()).isEqualTo(com.mayezer.streaminghistory.history.HistoryData.Precision.UNKNOWN);
         assertThat(history.add(com.mayezer.streaminghistory.history.HistoryData.ViewingForm.from(event))).isEqualTo(event.id());
-        var all = new com.mayezer.streaminghistory.history.HistoryData.Filter(null, null, null, null, null, null, "last", 0, null, null, null);
+        var all = new com.mayezer.streaminghistory.history.HistoryData.Filter(null, null, null, null, null, null, "last", 0, null, null, null, null, null);
         assertThat(history.history(all).items()).anyMatch(s -> s.id().equals(movie) && s.total() == 1 && s.lastDate() == null);
         var dated = new com.mayezer.streaminghistory.history.HistoryData.Filter(null, java.time.LocalDate.of(2020, 1, 1),
-                java.time.LocalDate.of(2030, 1, 1), null, null, null, "last", 0, null, null, null);
+                java.time.LocalDate.of(2030, 1, 1), null, null, null, "last", 0, null, null, null, null, null);
         assertThat(history.history(dated).items()).noneMatch(s -> s.id().equals(movie));
         assertThat(candidates.recommendations().items()).noneMatch(s -> s.candidate().snapshot().film().id().equals("Q11"));
         assertThat(training.snapshot().inputs().personal()).filteredOn(p -> "Q11".equals(p.externalId()))

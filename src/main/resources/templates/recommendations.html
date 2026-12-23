@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments :: head('Recomendações')}"></head>
-<body><main th:attr="data-auto-learning=${autoLearning != null and autoLearning.enabled},data-model-version=${ranking.modelStatus == null ? '' : ranking.modelStatus.version}">
-    <nav th:replace="~{fragments :: nav}"></nav>
+<body><nav th:replace="~{fragments :: nav}"></nav>
+<main id="conteudo" tabindex="-1" th:attr="data-auto-learning=${autoLearning != null and autoLearning.enabled},data-model-version=${ranking.modelStatus == null ? '' : ranking.modelStatus.version}">
     <h1 th:text="${rewatch ? 'Rever filmes que já assistiu' : 'Descobrir filmes'}"></h1>
     <nav aria-label="Tipos de recomendação">
         <a th:href="@{/recommendations}" th:attr="aria-current=${!rewatch ? 'page' : null}">Descobrir filmes</a>

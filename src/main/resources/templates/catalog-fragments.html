@@ -6,8 +6,8 @@
     <p th:text="'Ano de publicação na fonte: ' + ${snapshot.film.year ?: 'desconhecido'}"></p>
     <p th:text="'Duração em minutos: ' + ${snapshot.film.runtimeMinutes ?: 'desconhecida'}"></p>
     <p th:text="'Descrição breve da fonte: ' + ${snapshot.film.description ?: 'desconhecida'}"></p>
-    <p>Gêneros: <span th:if="${snapshot.film.genres.isEmpty()}">desconhecidos</span><span th:each="genre : ${snapshot.film.genres}" th:text="${genre.label} + ' '"></span></p>
-    <p>Direção: <span th:if="${snapshot.film.directors.isEmpty()}">desconhecida</span><span th:each="director : ${snapshot.film.directors}" th:text="${director.label} + ' '"></span></p>
+    <p>Gêneros: <span th:if="${snapshot.film.genres.isEmpty()}">desconhecidos</span><span th:each="genre : ${snapshot.film.genres}"><a th:href="@{/history(genre=${genre.id})}" th:text="${genre.label} + ' (' + ${genre.id} + ')'" th:aria-label="'Filtrar histórico por gênero: ' + ${genre.label}"></a> </span></p>
+    <p>Direção: <span th:if="${snapshot.film.directors.isEmpty()}">desconhecida</span><span th:each="director : ${snapshot.film.directors}"><a th:href="@{/history(director=${director.id})}" th:text="${director.label} + ' (' + ${director.id} + ')'" th:aria-label="'Filtrar histórico por direção: ' + ${director.label}"></a> </span></p>
     <p>Sinopse, palavras-chave e classificação indicativa BR: não fornecidas por esta integração.</p>
     <p>Fonte: <a th:href="${'https://www.wikidata.org/wiki/' + snapshot.film.id}" th:text="'Wikidata · ' + ${snapshot.film.id}"></a> · Dados estruturados CC0.</p>
     <p th:text="'Revisão da fonte: ' + ${snapshot.film.revision} + ' · Consultado em: ' + ${snapshot.fetchedAt}"></p>

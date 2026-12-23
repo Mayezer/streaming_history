@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments :: head('Importações')}"></head>
-<body><main>
-<nav th:replace="~{fragments :: nav}"></nav>
+<body><nav th:replace="~{fragments :: nav}"></nav>
+<main id="conteudo" tabindex="-1">
 <h1>Importações</h1>
 <p>Prepare o CSV de atividade da Netflix para revisão. Depois de preparar o lote, processe as pendências e confirme cada identificação ou sobreposição antes de adicionar visualizações.</p>
 <form method="post" enctype="multipart/form-data" th:action="@{/imports(_csrf=${_csrf.token})}">

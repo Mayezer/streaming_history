@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments :: head('Onde assistir no Brasil')}"></head>
-<body><main>
-    <nav th:replace="~{fragments :: nav}"></nav>
+<body><nav th:replace="~{fragments :: nav}"></nav>
+<main id="conteudo" tabindex="-1">
     <h1>Onde assistir no Brasil</h1>
     <p><a th:href="@{/catalog/{id}(id=${id})}" th:text="'Filme Wikidata: ' + ${id}"></a> · <a th:href="@{/recommendations}">Voltar às recomendações</a></p>
     <section th:replace="~{availability-fragments :: availability(${id}, ${availability})}"></section>

@@ -7,18 +7,21 @@
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
-<main>
-    <nav th:replace="~{fragments :: nav}"></nav>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main id="conteudo" tabindex="-1">
     <p class="eyebrow">Seu cinema, sua história</p>
     <h1>Streaming History</h1>
     <p>Um lugar para preservar suas sessões de cinema e descobrir o próximo filme.</p>
     <section aria-labelledby="stage-title">
-        <h2 id="stage-title">Histórico, notas, importação e recomendações — M3.1</h2>
-        <p>Busque filmes no Wikidata, registre visualizações e notas ou prepare seu CSV Netflix para revisão.</p>
+        <h2 id="stage-title">Seu histórico e suas próximas escolhas</h2>
+        <p>Busque filmes no Wikidata, registre visualizações e avaliações ou importe seu CSV Netflix com revisão das correspondências.</p>
         <a th:href="@{/history}">Consultar histórico</a>
         <p><a th:href="@{/imports}">Preparar CSV Netflix</a></p>
         <p><a th:href="@{/recommendations}">Consultar recomendações</a></p>
-        <p class="detail">Processe seu lote e confirme as obras e sobreposições para importar visualizações. Descubra candidatos ordenados por afinidade com suas notas e visualizações identificadas, com explicações e seleção geral quando faltarem sinais.</p>
+        <p><a th:href="@{/recommendations/model}">Consultar modelo e aprendizado automático</a></p>
+        <p><a th:href="@{/data}">Exportar dados e consultar recuperação</a></p>
+        <p class="detail">Descubra filmes ou consulte sugestões para rever, com explicações e informação de onde assistir no Brasil quando disponível. Sem modelo atual ou sinais suficientes, a seleção informa suas limitações.</p>
+        <p class="detail">Seu histórico e suas avaliações ficam neste computador. Você pode cadastrar filmes e consultar dados locais sem acesso às fontes externas. Exporte seus dados e mantenha um backup separado para recuperação.</p>
     </section>
 </main>
 </body>

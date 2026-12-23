@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments :: head('Relatório de importação')}"></head>
-<body><main>
-<nav th:replace="~{fragments :: nav}"></nav>
+<body><nav th:replace="~{fragments :: nav}"></nav>
+<main id="conteudo" tabindex="-1">
 <h1>Relatório de importação</h1>
 <p>Lote <span th:text="${report.batch.id}"></span> — Netflix, perfil <strong th:text="${report.batch.sourceScope}"></strong>.</p>
 <p>Situação: <strong th:text="${report.batch.stateLabel()}"></strong>.</p>

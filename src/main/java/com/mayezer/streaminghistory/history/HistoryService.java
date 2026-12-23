@@ -51,6 +51,11 @@ public class HistoryService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Page<Summary> history(Filter filter) {
         validatePage(filter.pageNumber());
+        for (String id : new String[]{filter.genre(), filter.director()}) {
+            if (id != null && !id.isBlank() && !id.strip().matches("Q[1-9][0-9]{0,14}")) {
+                throw new HistoryProblem(400, "Gênero e direção: use o identificador Wikidata exibido nos metadados do filme.");
+            }
+        }
         Integer minRating = filterScore(filter.minRating());
         Integer maxRating = filterScore(filter.maxRating());
         if ((filter.title() != null && filter.title().length() > 300)

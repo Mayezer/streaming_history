@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Não foi possível abrir a página')}"></head>
+<body><nav th:replace="~{fragments :: nav}"></nav>
+<main id="conteudo" tabindex="-1">
+<h1>Não foi possível abrir esta página</h1>
+<p th:text="'Código da resposta: ' + ${status}"></p>
+<p>Confira o endereço. Se enviou um formulário, abra a página novamente antes de tentar outra vez.</p>
+<p>Se o problema continuar, confira se a aplicação e o banco local estão em execução. Seus registros confirmados continuam preservados.</p>
+<a th:href="@{/}">Voltar ao início</a>
+</main></body></html>

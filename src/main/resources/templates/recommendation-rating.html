@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments :: head('Já assisti — dar nota')}"></head>
-<body><main>
-    <nav th:replace="~{fragments :: nav}"></nav>
+<body><nav th:replace="~{fragments :: nav}"></nav>
+<main id="conteudo" tabindex="-1">
     <h1>Já assisti — dar nota</h1>
     <h2 th:text="${form.candidate.snapshot.film.title}"></h2>
     <p th:text="'Ano: ' + ${form.candidate.snapshot.film.year ?: 'desconhecido'}"></p>

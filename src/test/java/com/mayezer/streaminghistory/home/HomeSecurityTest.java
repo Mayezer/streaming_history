@@ -30,9 +30,11 @@ class HomeSecurityTest {
         mvc.perform(get("/"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("lang=\"pt-BR\"")))
-                .andExpect(content().string(containsString("M3.1")))
+                .andExpect(content().string(containsString("Seu histórico e suas próximas escolhas")))
                 .andExpect(header().string("X-Frame-Options", "DENY"))
                 .andExpect(header().string("Content-Security-Policy", containsString("form-action 'self'")))
+                .andExpect(header().string("Cache-Control", containsString("no-store")))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(header().string("Referrer-Policy", "no-referrer"));
         mvc.perform(get("/css/app.css")).andExpect(status().isOk());
         mvc.perform(get("/login")).andExpect(status().isNotFound());
