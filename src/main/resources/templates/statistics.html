@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Estatísticas')}"></head>
+<body><nav th:replace="~{fragments :: nav}"></nav>
+<main id="conteudo" tabindex="-1">
+    <h1>Estatísticas</h1>
+    <p>Seu consumo registrado neste computador. Cada atividade conta como visualização, inclusive quando incompleta ou com conclusão desconhecida.</p>
+    <form method="get" th:action="@{/statistics}" th:object="${filter}">
+        <label>De <input type="date" th:field="*{from}" min="0001-01-01" max="9999-12-31"></label>
+        <label>Até <input type="date" th:field="*{to}" min="0001-01-01" max="9999-12-31"></label>
+        <p>Os limites incluem as duas datas. Sem filtros, o resumo inclui visualizações com data desconhecida; com qualquer limite, elas ficam fora do período.</p>
+        <button type="submit">Filtrar período</button> <a th:href="@{/statistics}">Todo o histórico</a>
+    </form>
+    <section aria-labelledby="summary-title" th:with="summary=${report.summary}">
+        <h2 id="summary-title">Resumo do período</h2>
+        <dl>
+            <dt>Filmes distintos</dt><dd id="film-count" th:text="${summary.films}"></dd>
+            <dt>Visualizações</dt><dd id="viewing-count" th:text="${summary.viewings}"></dd>
+            <dt>Filmes com avaliação</dt><dd id="rated-count" th:text="${summary.ratedFilms}"></dd>
+            <dt>Média das notas atuais (0–10)</dt><dd id="average-rating" th:text="${summary.averageLabel()}"></dd>
+        </dl>
+        <p>A média considera a avaliação atual de cada filme do período uma vez, mesmo quando ele tem várias visualizações. Sem avaliação fica fora da média; nota zero é válida. Filmes sem visualizações não entram nas estatísticas.</p>
+        <p>As notas representam as reações pessoais e podem ter sido alteradas depois do período; esta média não reconstrói suas opiniões passadas.</p>
+        <p id="undated-count" th:text="${report.summary.undatedViewings} + (${filter.bounded()} ? ' visualização(ões) com data desconhecida, fora do período selecionado.' : ' visualização(ões) com data desconhecida, incluída(s) no resumo.')"></p>
+        <p th:if="${summary.viewings == 0}" role="status">Nenhuma visualização registrada para este período.</p>
+    </section>
+    <section aria-labelledby="period-title">
+        <h2 id="period-title">Visualizações por ano</h2>
+        <p>O ano é o da visualização registrada. Datas desconhecidas ficam fora desta distribuição. Um filme visto em anos diferentes aparece em cada ano; anos sem visualizações são omitidos.</p>
+        <p th:if="${report.periods.isEmpty()}">Nenhuma visualização com data conhecida neste período.</p>
+        <div class="table-wrap" th:unless="${report.periods.isEmpty()}"><table>
+            <caption>Distribuição anual no período selecionado</caption>
+            <thead><tr><th scope="col">Ano</th><th scope="col">Filmes distintos</th><th scope="col">Visualizações</th></tr></thead>
+            <tbody><tr th:each="period : ${report.periods}">
+                <th scope="row" th:text="${period.year}"></th><td th:text="${period.films}"></td><td th:text="${period.viewings}"></td>
+            </tr></tbody>
+        </table></div>
+    </section>
+    <section aria-labelledby="genre-title">
+        <h2 id="genre-title">Consumo por gênero</h2>
+        <p>Usa os metadados locais, que podem estar desatualizados, sem consultar fontes externas. Gêneros são separados pela identidade Wikidata, mesmo quando os nomes são iguais.</p>
+        <p>Um filme pode pertencer a vários gêneros; a soma das linhas pode superar os totais do resumo. Cada filme conta uma vez por gênero e cada sessão desse filme entra na respectiva contagem.</p>
+        <p th:if="${report.genres.isEmpty()}">Nenhum consumo para distribuir neste período.</p>
+        <div class="table-wrap" th:unless="${report.genres.isEmpty()}"><table>
+            <caption>Gêneros dos filmes com visualizações no período selecionado</caption>
+            <thead><tr><th scope="col">Gênero</th><th scope="col">Identidade</th><th scope="col">Filmes distintos</th><th scope="col">Visualizações</th></tr></thead>
+            <tbody><tr th:each="genre : ${report.genres}">
+                <th scope="row" th:text="${genre.label ?: (genre.id ?: 'Sem gênero informado')}"></th>
+                <td th:text="${genre.id ?: 'Desconhecida'}"></td><td th:text="${genre.films}"></td><td th:text="${genre.viewings}"></td>
+            </tr></tbody>
+        </table></div>
+    </section>
+    <p class="detail" th:text="'Consulta gerada em (UTC): ' + ${report.generatedAt}"></p>
+</main></body></html>

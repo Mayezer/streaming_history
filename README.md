@@ -2,7 +2,23 @@
 
 A personal application for keeping movie viewing history and ratings in one place and recommending unwatched candidates from local preference signals. Recommendations support a personal Ridge model with local automatic learning and an optional, on-demand where-to-watch lookup for Brazil. Built by Mayezer Santana de Souza as a learning and Software Engineering portfolio project.
 
-**Current status: M4.1 MVP review completed and approved for publication.** The final review completes local history filters by genre/director identity, updates the home page, adds keyboard navigation to page content and Portuguese fallback errors, and verifies the existing local security controls. The full isolated suite passes **500 tests**. Clean-install, browser and performance verification also passed. The author approved the tests and authorized GitHub publication and local synchronization on 23 December 2026. Personal exports, backups, datasets and model artifacts remain private.
+**Current status: M5.0 local consumption statistics completed and approved for publication.** The author approved all 513 tests and authorized GitHub publication and local synchronization on 23 December 2026. This first M5 delivery adds a read-only local statistics page; the remaining M5 capabilities and M6/M7 are not completed by this change.
+
+## Local consumption statistics — M5.0
+
+Open **Estatísticas** in the main navigation or visit [the local statistics page](http://127.0.0.1:8080/statistics). Optional **De** and **Até** filters include both boundary dates. The page shows distinct viewed movies, viewing events, rated movies, the mean current personal rating, yearly consumption and consumption by genre. The page reads one consistent PostgreSQL snapshot, without contacting providers, training a model or modifying personal data.
+
+Every recorded activity counts as a viewing, including incomplete or unknown completion. A movie with several events counts once in the distinct-movie total and once in the rating mean. Zero is a valid rating; missing ratings are omitted from the mean and an empty rated set shows **Sem avaliações**. Movies that only have a rating, interest registration or catalog entry are not consumption. Current ratings represent personal reactions and may have changed after the selected period; this is not a reconstruction of historical opinions.
+
+Without date filters, unknown-date events are included in the summary and counted separately. With either boundary, those events are excluded from the selected totals and their full-history count remains explicit. Yearly distribution uses observed viewing dates, omits unknown dates and lists only years with events. A film viewed in several years can count in each year, so yearly distinct-movie counts need not sum to the overall distinct count.
+
+Genre distribution uses cached Wikidata identities and labels, including old metadata, without refreshing them. Genres with the same label and different IDs remain distinct. Duplicate genre IDs within a film count once; a film with multiple genres contributes to each, so genre totals can exceed summary totals. Movies without a known genre use **Sem gênero informado**. All periods, genres and ratings are derived on the next request after edits or deletions; no statistics table or cache is stored.
+
+No dependency, migration or export-format change was added. Subscription management/BR subscription filtering, additional history sources and incremental synchronization remain later M5 parts; an Angular/TypeScript transition is a separate delivery. Existing rewatch and recommendation-interest features are preserved. M6 model evolution and M7 episodic content have not started.
+
+Validation: `./scripts/test-local.sh --offline --console=plain` passed **513 tests** in **50 seconds**: **345 Java unit/MVC, 138 real PostgreSQL integration, 18 Python training and 12 catalog collector tests**, with zero failures, errors or skips. The 13 added cases cover period validation, empty/rated-only histories, repeated sessions and homonyms, valid zero/missing ratings, inclusive/one-sided dates, unknown dates, genre identities/duplicates/missing/old metadata, edits/deletions, safe HTML and database errors, and the real MVC flow. The executable JAR was generated and its statistics classes/templates were checked against the current build. Disposable database/network resources were removed.
+
+No existing test browser tab was found, so none was opened or created. Visual browser, performance and external live-source checks were not repeated for this delivery; no schema, provider adapter or write path changed. The personal installation and database were not restarted or modified. The author approved this part’s tests and authorized GitHub publication and local synchronization on 23 December 2026.
 
 ## Final MVP review — M4.1
 
