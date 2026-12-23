@@ -2,7 +2,58 @@
 
 A personal application for keeping movie viewing history and ratings in one place and recommending unwatched candidates from local preference signals. Recommendations support a personal Ridge model with local automatic learning and an optional, on-demand where-to-watch lookup for Brazil. Built by Mayezer Santana de Souza as a learning and Software Engineering portfolio project.
 
-**Current status: automatic learning and discovery/rewatch recommendations, approved for publication.** Java validates private Ridge artifacts and serves learned contributions. Automatic learning incorporates usable current ratings in the background, preserves the last valid model during updates, and keeps independent offline evaluation separate. Discovery excludes rated/viewed movies; a separate rewatch tab prioritizes saved personal ratings. Interest feedback, Netflix reconciliation, provenance and Brazil availability remain available in Brazilian Portuguese. The author authorized committing these changes and synchronizing GitHub/local main on 23 December 2026 after the 474-test local validation and persistence checks. Personal data and model artifacts remain private.
+**Current status: M4.0 personal data export and recovery approved for publication.** The new **Controle de dados** page downloads a consistent private JSON export, validates an upload without writing, and restores the reviewed bytes atomically into an empty installation. Automatic learning, discovery/rewatch recommendations, interests, Netflix reconciliation and Brazil availability remain available. The author approved the 492-test validation and PostgreSQL backup/recovery checks on 23 December 2026 and authorized GitHub publication and local synchronization. Personal exports, backups, datasets and model artifacts remain private.
+
+## Personal data export and recovery — M4.0
+
+Open **Controle de dados** at [the local data page](http://127.0.0.1:8080/data). **Baixar exportação pessoal** downloads UTF-8 JSON with format `streaming-history-export/v1`, application/schema versions, export time, explicit collections and counts. The read-only `REPEATABLE READ` transaction captures one consistent snapshot, without provider requests or Python. Downloads and preview pages use private/no-store responses.
+
+The portable file preserves local movie UUIDs and personal fields, platforms, manual command receipts (including deleted sessions), all viewing dates/times/offsets/precision, integer `score_tenths` ratings (zero is valid), revisions, dismissed and interested movies, external identities, Netflix scopes/batches/items and active/suppressed provenance. Only structured Wikidata metadata associated with those movies or interests is included, under [Wikidata’s CC0 policy](https://www.wikidata.org/wiki/Wikidata:Licensing), checked again on 23 December 2026. Original source fields needed for reconciliation remain private in the file. No uploaded source file, filename, secret, absolute server path, availability offer/cache, discovery pool, model artifact, training dataset or automatic-learning consent is exported. Metadata keeps its original fetch/expiry dates; missing metadata remains missing. The limit is **50,000,000 bytes and 100,000 records per collection**; use the full database backup for larger installations.
+
+To recover into a separate empty installation:
+
+1. Start the same application/schema version against a new PostgreSQL database. Keep automatic learning disabled. A populated catalog/cache also makes the destination occupied.
+2. Choose the export on **Controle de dados**, then **Validar e ver prévia**. The application checks the version, strict JSON/UTF-8, types, fields, UUIDs, dates, rating ranges, states, counts, unique keys and references without writing. One preview is held in the current server session for ten minutes; its SHA-256 binds confirmation to the exact uploaded bytes. The filename is never used as a server path.
+3. Review the collection counts and explicitly confirm. Confirmation requires the same session, current preview/hash, checkbox and CSRF token. The server revalidates the retained bytes, obtains exclusive native write locks on every domain/cache table, checks emptiness again, and inserts everything in one transaction with constraints enabled. Busy or occupied destinations return **409**; invalid data returns **422**. Existing records are never deleted or merged. Failure rolls the whole restore back.
+4. Open the local history and import reports. `PROCESSING` batches become `INTERRUPTED`; confirmed items stay confirmed, and remaining work can be resumed explicitly. Reuploading known bytes finds the restored batch; reordered/changed files still require the existing overlap review, with suppressed receipts preserved.
+
+No catalog account or Python is needed to recover personal data. The content baseline can use the restored CC0 metadata; the discovery pool must be refreshed explicitly. Automatic learning stays disabled and the model is absent until a separate reviewed action. Export/restore does not modify the installation currently used for personal viewing history.
+
+### Full PostgreSQL backup
+
+A portable export and a complete database backup serve different purposes. The full backup includes schema, caches, learning settings and the private active-model copy. Keep both outside Git, restrict file permissions, and copy the backup to another device you control. Make a manual backup before migrations and after important imports; no schedule, retention policy or recovery-time guarantee is configured. PostgreSQL roles and external configuration such as `.env` need separate private handling.
+
+The commands below use the configured local Compose service, PostgreSQL **18.3** tools from its container, and the role/database inside that container. They follow the [PostgreSQL dump/recovery procedure](https://www.postgresql.org/docs/18/backup-dump.html). Run them from the project root; the dump name is deliberately new and `noclobber` prevents replacing an existing copy.
+
+```bash
+umask 077
+mkdir -p backups
+backup_file="backups/streaming-history-$(date -u +%Y%m%dT%H%M%SZ).dump"
+(set -o noclobber; docker compose exec -T db sh -c \
+  'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > "$backup_file")
+```
+
+Check that the dump command succeeded before retaining the copy. A failed command can leave a partial file: a file existing by itself does not prove a valid backup. For a recovery rehearsal, create a **new database name** (the command fails if it already exists), then restore there. Keep the application connected to its original database during this rehearsal:
+
+```bash
+recovery_database="streaming_history_recovery_$(date -u +%Y%m%dT%H%M%SZ)"
+docker compose exec -T db sh -c \
+  'exec createdb -U "$POSTGRES_USER" --template=template0 "$1"' sh "$recovery_database"
+docker compose exec -T db sh -c \
+  'exec pg_restore -U "$POSTGRES_USER" -d "$1" --single-transaction --exit-on-error --no-owner --no-privileges' \
+  sh "$recovery_database" < "$backup_file"
+docker compose exec -T db sh -c \
+  'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$1" -c "SELECT count(*) AS viewings FROM viewing_event; SELECT count(*) AS ratings FROM personal_rating; SELECT count(*) AS receipts FROM source_record;"' \
+  sh "$recovery_database"
+```
+
+Compare personal collection counts, UUIDs, temporal fields, ratings, feedback and provenance with the source before considering recovery verified. Do not redirect the application to a recovery database until its contents and private configuration have been reviewed. `--no-owner --no-privileges` restores objects under the selected local role; it does not restore the original role/grant configuration. The existing `scripts/test-persistence.sh` now also performs a custom dump/restore into a separate disposable database, compares all eighteen collections byte for byte, confirms the source is unchanged, and removes only its test resources. A Docker volume alone is not a backup.
+
+### M4.0 validation
+
+`./scripts/test-local.sh --offline --console=plain` passed **492 tests** in 49 seconds: 332 Java unit/MVC, 130 real PostgreSQL integration, 18 Python training and 12 catalog collector tests, with zero failures, errors or skipped tests. M4 checks cover strict validation, zero ratings and every temporal precision, exact personal collection round trips, retained commands/feedback/interests/pending imports/suppression, safe reimport, interrupted-batch resumption, occupied/cache/model/consent refusal, rollback after writes, concurrent write exclusion, a consistent read snapshot and real HTTP/CSRF preview/confirmation. Sub-microsecond input is refused rather than silently rounded by PostgreSQL.
+
+`./scripts/test-persistence.sh` passed container `force-recreate`, `down`/`up`, and a PostgreSQL 18.3 custom dump/restore into a separate disposable database. All eighteen collection snapshots matched byte for byte; the source remained unchanged and test resources were removed. The JAR’s 161 compiled classes/resources match the build. Only fictional fixtures and disposable databases were used. Provider adapters did not change, so live-provider checks were not repeated. No test browser tab existed at completion, and no personal application/database restart was performed. The author approved these tests and authorized GitHub publication and local synchronization on 23 December 2026.
 
 ## Technology stack
 
@@ -225,7 +276,7 @@ A separate persistence check uses the actual `compose.yaml` under a unique proje
 ./scripts/test-persistence.sh
 ```
 
-It seeds one fictional movie, a personal zero rating, three viewings with different temporal precision, fictional catalog metadata/external identity, and a Netflix batch with waiting, rejected, linked and duplicate items plus active and suppressed provenance. M3.0 adds an independent fictional candidate, refresh success/failure state, and feedback exclusion. M3A.0 adds normalized BR availability and a preserved snapshot after a failed refresh. The script recreates the container with `--force-recreate`, then repeats with `down`/`up`. It requires new container IDs, the same named volume, and byte-identical snapshots of all fixture records, including the rating, versions, null times, platform, and command identity. Cleanup removes only the isolated test project's resources. CI runs this check after the Gradle suite. It applies V1–V8 directly with `psql`; Flyway behavior is covered by the integration suite. No personal database is accessed. Hosted CI results are available through [GitHub Actions](https://github.com/Mayezer/streaming_history/actions).
+It seeds one fictional movie, a personal zero rating, three viewings with different temporal precision, fictional catalog metadata/external identity, and a Netflix batch with waiting, rejected, linked and duplicate items plus active and suppressed provenance. M3.0 adds an independent fictional candidate, refresh success/failure state, and feedback exclusion. M3A.0 adds normalized BR availability and a preserved snapshot after a failed refresh. The script recreates the container with `--force-recreate`, then repeats with `down`/`up`. It requires new container IDs, the same named volume, and byte-identical snapshots of all fixture records, including the rating, versions, null times, platform, and command identity. Cleanup removes only the isolated test project's resources. CI runs this check after the Gradle suite. It applies V1–V12 directly with `psql`; Flyway behavior is covered by the integration suite. No personal database is accessed. Hosted CI results are available through [GitHub Actions](https://github.com/Mayezer/streaming_history/actions).
 
 ## Netflix CSV source contract — M2.0
 
@@ -246,7 +297,7 @@ Netflix documents CSV downloads under **Account → Profiles → select a profil
 3. Review the saved report. It preserves original title/date text, record number, interpreted date, item state, and rejection reasons. Reports and batch lists use pages of 25. CSV record numbers include the header; quoted titles can span physical lines.
 4. Repeating the same bytes for the same source/profile returns the existing complete batch, including simultaneous submissions. Changed files and other profiles remain separate batches. This file-level identity does not prove that records represent distinct viewing sessions.
 
-Before reconciliation, the summary is derived from stored items: **total = waiting + rejected**, with zero added, linked, confirmed duplicates, ignored, or pending decisions in this stage. Valid-looking films, episodes, and repeated records all await reconciliation. No catalog request receives the CSV, and no original filename or full upload is retained; only the original field text needed for review and the file hash are stored. Servlet upload temporaries are removed by the request lifecycle. The request limit is 11 MiB, including multipart overhead, with a 10 MiB limit per file.
+Before reconciliation, the summary is derived from stored items: **total = waiting + rejected**, with zero added, linked, confirmed duplicates, ignored, or pending decisions in this stage. Valid-looking films, episodes, and repeated records all await reconciliation. No catalog request receives the CSV, and no original filename or full upload is retained; only the original field text needed for review and the file hash are stored. Servlet upload temporaries are removed by the request lifecycle. The CSV parser still enforces 10 MiB per file. The shared servlet envelope allows 50 MiB per file and 51 MiB per request for the M4 portable recovery flow; each upload service enforces its own smaller limit where applicable.
 
 The multipart form uses Spring Security's [documented CSRF token in the form action](https://docs.spring.io/spring-security/reference/servlet/exploits/csrf.html#csrf-multipart), so server-rendered uploads work without JavaScript or disabling CSRF. Keep the application on loopback as configured. Continue with reconciliation below to review identities and possible overlaps before recording consumption.
 
@@ -260,7 +311,7 @@ The multipart form uses Spring Security's [documented CSRF token in the form act
 6. Review confirmed provenance to correct the **whole event's movie**, preserving event identity, date and all its evidence. Ratings stay on their original movies. Alternatively, detach only that provenance to an existing event or an explicitly distinct new session; all items sharing the receipt follow its corrected link. Other evidence remains on the previous event. If an imported event loses its last evidence, explicitly keep it as manual confirmation or remove it; neither choice is implicit.
 7. Deleting a viewing suppresses every attached provenance, leaving only scope, original-field fingerprint, IDs, versions and technical timestamps in the receipt. Reuploading the same batch never recreates it. Reordered files offer the suppression for review; fingerprints are clues, not universal event IDs. Recreating a suppressed provenance requires a separate explicit action. You can also delete its receipt after acknowledging that reimports will lose that recognition; shared items are updated and any orphan event needs an explicit keep/remove decision.
 
-No CSV contents are sent to the catalog. Matching uses the local library; external catalog lookup is an explicit existing flow outside write transactions. Netflix has no reliable source event ID in this format. The ledger therefore assigns a stable local provenance ID only after your decision and never enforces fingerprint uniqueness. It stores no copy of the title/date text; original fields needed for review remain in staging. Export and restore of provenance are planned in M4.
+No CSV contents are sent to the catalog. Matching uses the local library; external catalog lookup is an explicit existing flow outside write transactions. Netflix has no reliable source event ID in this format. The ledger therefore assigns a stable local provenance ID only after your decision and never enforces fingerprint uniqueness. It stores no copy of the title/date text; original fields needed for review remain in staging. M4.0 exports and restores provenance, suppression receipts and unresolved items; see Personal data export and recovery below.
 
 ## Use the local history
 

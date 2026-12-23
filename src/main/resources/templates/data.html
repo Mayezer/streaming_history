@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Controle de dados')}"></head>
+<body><main>
+    <nav th:replace="~{fragments :: nav}"></nav>
+    <h1>Controle de dados</h1>
+    <p th:if="${restored}" role="status">Restauração concluída. Os dados foram confirmados no banco.</p>
+    <section aria-labelledby="export-title">
+        <h2 id="export-title">Exportação pessoal</h2>
+        <p>Salve uma cópia privada dos filmes, visualizações, notas, interesses, desinteresses e importações com seus recibos e pendências.</p>
+        <p>Inclui metadados estruturados Wikidata CC0 associados às obras. Não inclui disponibilidade, pool de descoberta, modelos, datasets, arquivos originais nem consentimento de aprendizado automático.</p>
+        <p>Formato JSON UTF-8 v1, até 50 MB e 100 mil registros por coleção. Guarde fora do Git e não publique: o arquivo contém dados pessoais.</p>
+        <p><a th:href="@{/data/export}">Baixar exportação pessoal</a></p>
+    </section>
+    <section aria-labelledby="restore-title">
+        <h2 id="restore-title">Restaurar em instalação vazia</h2>
+        <p>Use outra instalação, sem filmes, importações, cache ou modelo e com aprendizado automático desabilitado. Os dados existentes não serão apagados nem mesclados.</p>
+        <p>A validação mostra uma prévia sem gravar. Você confirma a operação na próxima tela, em até dez minutos.</p>
+        <form th:action="@{/data/restore/validate(_csrf=${_csrf.token})}" method="post" enctype="multipart/form-data">
+            <label for="export-file">Exportação JSON pessoal</label>
+            <input id="export-file" name="file" type="file" accept="application/json,.json" required>
+            <button type="submit">Validar e ver prévia</button>
+        </form>
+        <p>Sem Python ou conta de catálogo. Metadados antigos continuam identificados pela data original; lotes em processamento voltam como interrompidos para retomada explícita.</p>
+    </section>
+    <section aria-labelledby="backup-title">
+        <h2 id="backup-title">Backup completo e fontes</h2>
+        <p>A exportação pessoal é diferente do backup completo do PostgreSQL. O backup inclui modelos e caches privados; use pg_dump em formato custom e pg_restore em banco separado, conforme o README.</p>
+        <p>Faça backup antes de migrações e após importações importantes, teste a recuperação e mantenha uma cópia em outro dispositivo. Um volume Docker não é backup.</p>
+        <p>Fonte do catálogo: <a href="https://www.wikidata.org/wiki/Wikidata:Licensing">dados estruturados Wikidata, CC0 1.0</a>. Disponibilidade: Movie of the Night, excluída da exportação.</p>
+        <p><a href="https://www.postgresql.org/docs/18/backup-dump.html">Documentação PostgreSQL sobre backup e recuperação</a></p>
+    </section>
+</main></body>
+</html>

@@ -117,7 +117,8 @@ COMMIT;
 SQL
 
 snapshot() {
-    "${psql[@]}" -Atq <<'SQL'
+    local snapshot_database=${1:-streaming_history}
+    "${compose[@]}" exec -T db psql -X -v ON_ERROR_STOP=1 -U "$DB_USERNAME" -d "$snapshot_database" -Atq <<'SQL'
 SELECT 'movie|' || to_jsonb(m)::text FROM movie m ORDER BY id;
 SELECT 'platform|' || to_jsonb(p)::text FROM platform p ORDER BY id;
 SELECT 'command|' || to_jsonb(c)::text FROM viewing_command c ORDER BY command_id;
@@ -211,3 +212,15 @@ snapshot > "$test_dir/after-down-up"
 cmp "$test_dir/before" "$test_dir/after-down-up"
 printf 'PASS: down/up preservou o volume e todos os registros.\n'
 printf 'PASS: filme, visualizações, nota zero, versões, datas, precisão, plataforma, comando, metadados, identidade, staging, procedência/supressão, candidatos, atualização, feedback, disponibilidade BR e bytes/checksum/ativação do modelo preservados.\n'
+
+# Recuperação operacional em outro banco do mesmo projeto descartável.
+"${compose[@]}" exec -T db pg_dump -U "$DB_USERNAME" -d streaming_history --format=custom > "$test_dir/fixture.dump"
+"${compose[@]}" exec -T db createdb -U "$DB_USERNAME" --template=template0 streaming_history_restore_test
+"${compose[@]}" exec -T db pg_restore -U "$DB_USERNAME" -d streaming_history_restore_test \
+    --single-transaction --exit-on-error --no-owner --no-privileges < "$test_dir/fixture.dump"
+snapshot streaming_history_restore_test > "$test_dir/after-restore"
+cmp "$test_dir/before" "$test_dir/after-restore"
+snapshot > "$test_dir/source-after-restore"
+cmp "$test_dir/before" "$test_dir/source-after-restore"
+"${compose[@]}" exec -T db dropdb -U "$DB_USERNAME" streaming_history_restore_test
+printf 'PASS: pg_dump custom/pg_restore em banco separado preservou todas as coleções e manteve a origem intacta.\n'

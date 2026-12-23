@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Prévia da restauração')}"></head>
+<body><main>
+    <nav th:replace="~{fragments :: nav}"></nav>
+    <h1>Prévia da restauração</h1>
+    <p>Nenhum registro foi gravado. Confira as contagens antes de confirmar.</p>
+    <p th:text="'Exportação gerada em: ' + ${exportedAt}"></p>
+    <p th:text="'Prévia válida até (UTC): ' + ${expiresAt}"></p>
+    <table><caption>Coleções pessoais no arquivo</caption>
+        <thead><tr><th scope="col">Coleção</th><th scope="col">Registros</th></tr></thead>
+        <tbody><tr th:each="entry : ${counts.properties()}"><th scope="row" th:text="${entry.key}"></th><td th:text="${entry.value.asLong()}"></td></tr></tbody>
+    </table>
+    <p>Lotes em processamento serão interrompidos. Disponibilidade e modelo não são restaurados; recomendações usam a baseline local e o aprendizado permanece desabilitado.</p>
+    <form th:action="@{/data/restore/confirm}" method="post">
+        <input type="hidden" name="hash" th:value="${hash}">
+        <label><input type="checkbox" name="confirmed" value="true" required> Confirmo a restauração destes dados em uma instalação vazia.</label>
+        <button type="submit">Confirmar restauração</button>
+    </form>
+    <p><a th:href="@{/data}">Voltar sem restaurar</a></p>
+</main></body>
+</html>

@@ -14,6 +14,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import com.mayezer.streaminghistory.portability.DataController;
 import com.mayezer.streaminghistory.ratings.RatingController;
 import com.mayezer.streaminghistory.catalog.CatalogController;
 import com.mayezer.streaminghistory.imports.ImportController;
@@ -22,7 +23,7 @@ import com.mayezer.streaminghistory.recommendations.CandidateController;
 import com.mayezer.streaminghistory.recommendations.TrainingController;
 import com.mayezer.streaminghistory.recommendations.ModelController;
 
-@ControllerAdvice(assignableTypes = {HistoryController.class, RatingController.class, CatalogController.class, ImportController.class, ReconciliationController.class, CandidateController.class, TrainingController.class, ModelController.class})
+@ControllerAdvice(assignableTypes = {HistoryController.class, RatingController.class, CatalogController.class, ImportController.class, ReconciliationController.class, CandidateController.class, TrainingController.class, ModelController.class, DataController.class})
 public class HistoryErrorHandler {
     private static final Logger LOG = LoggerFactory.getLogger(HistoryErrorHandler.class);
 

@@ -18,8 +18,8 @@ public class UploadErrorHandler {
     String upload(MultipartException exception, Model model, HttpServletResponse response) {
         boolean tooLarge = exception instanceof MaxUploadSizeExceededException;
         response.setStatus(tooLarge ? 413 : 400);
-        model.addAttribute("message", tooLarge ? "O envio excede o limite. Use um CSV de até 10 MiB, sem anexos adicionais."
-                : "Envio inválido. Selecione o arquivo CSV e tente novamente.");
+        model.addAttribute("message", tooLarge ? "O envio excede o limite. Use CSV de até 10 MiB, modelo de até 10 MB ou exportação pessoal de até 50 MB."
+                : "Envio inválido. Selecione o arquivo e tente novamente.");
         model.addAttribute("correlationId", UUID.randomUUID().toString());
         return "history-error";
     }

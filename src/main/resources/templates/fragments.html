@@ -12,6 +12,7 @@
     <a th:href="@{/catalog/search}">Catálogo Wikidata</a> <a th:href="@{/movies/search}">Filmes locais</a> <a th:href="@{/movies/new}">Cadastrar filme</a>
     <a th:href="@{/imports}">Importações</a>
     <a th:href="@{/recommendations}">Recomendações</a>
+    <a th:href="@{/data}">Controle de dados</a>
 </nav>
 <div th:fragment="error" th:if="${message}" class="error" role="alert">
     <p th:text="${message}"></p><small th:text="'Referência: ' + ${correlationId}"></small>
