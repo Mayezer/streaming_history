@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
 
 import com.mayezer.streaminghistory.catalog.CatalogRepository;
 import com.mayezer.streaminghistory.catalog.CatalogData.*;
@@ -22,6 +23,7 @@ import static org.assertj.core.api.Assertions.*;
         "spring.datasource.url=${TEST_DB_URL}", "spring.datasource.username=${TEST_DB_USERNAME}",
         "spring.datasource.password=${TEST_DB_PASSWORD}", "catalog.enabled=false", "availability.api-key=",
         "recommender.auto-learning.initial-ms=50", "recommender.auto-learning.poll-ms=100"})
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class AutomaticSchedulingIntegrationTest {
     @Autowired ModelService models;
     @Autowired ModelRepository repository;

@@ -62,6 +62,8 @@ tasks.withType(Test).configureEach {
 tasks.register('integrationTest', Test) {
     description = 'Valida startup, MVC, segurança e migração em PostgreSQL real de teste.'
     group = 'verification'
+    // Somente o cenário de agendamento ativa o worker no banco compartilhado de testes.
+    systemProperty 'recommender.auto-learning.initial-ms', '86400000'
     testClassesDirs = sourceSets.integrationTest.output.classesDirs
     classpath = sourceSets.integrationTest.runtimeClasspath
     shouldRunAfter tasks.test
