@@ -14,6 +14,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.mayezer.streaminghistory.config.SecurityConfiguration;
+import com.mayezer.streaminghistory.history.HistoryData.Filter;
+import com.mayezer.streaminghistory.history.HistoryProblem;
 import static org.hamcrest.Matchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -53,7 +55,7 @@ class FrontendWebTest {
                 .andExpect(content().string(not(containsString("PRIVATE_DB_PASSWORD_AND_PATH"))));
         doThrow(new IllegalStateException("PRIVATE_STACK_TRACE")).when(service).overview();
         mvc.perform(get("/api/frontend/overview")).andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.message").value(containsString("Não foi possível carregar o resumo")))
+                .andExpect(jsonPath("$.message").value(containsString("Não foi possível carregar os dados")))
                 .andExpect(content().string(not(containsString("PRIVATE_STACK_TRACE"))));
     }
 
@@ -69,6 +71,63 @@ class FrontendWebTest {
         mvc.perform(get("/api/frontend/overview").with(request -> { request.setServerName("example.com"); return request; })).andExpect(status().isForbidden());
         mvc.perform(post("/api/frontend/overview")).andExpect(status().isForbidden());
         mvc.perform(post("/api/frontend/overview").with(csrf())).andExpect(status().isMethodNotAllowed());
+        verifyNoInteractions(service);
+    }
+
+    @Test void historyBindsEveryExistingFilterAndExposesOnlyTheBoundedReadContract() throws Exception {
+        var filter = new Filter("Filme & ficção", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 25),
+                "Netflix", 2L, 7L, "count", 1, "0", "7,5", false, "Q123", "Q456");
+        when(service.history(filter)).thenReturn(new FrontendHistory(List.of(
+                new FrontendHistory.Movie(UUID.randomUUID(), "Mesmo título", null, 3, null, "Deslike")),
+                1, 26, false, FrontendHistory.reactionOptions()));
+        mvc.perform(get("/api/frontend/history").param("title", filter.title()).param("from", "2026-01-01")
+                .param("to", "2026-12-25").param("platform", "Netflix").param("minCount", "2").param("maxCount", "7")
+                .param("sort", "count").param("page", "1").param("minRating", "0").param("maxRating", "7,5")
+                .param("unrated", "false").param("genre", "Q123").param("director", "Q456"))
+                .andExpect(status().isOk()).andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(jsonPath("$.total").value(26)).andExpect(jsonPath("$.number").value(1))
+                .andExpect(jsonPath("$.hasNext").value(false)).andExpect(jsonPath("$.items[0].viewings").value(3))
+                .andExpect(jsonPath("$.items[0].lastDate").isEmpty()).andExpect(jsonPath("$.items[0].year").isEmpty())
+                .andExpect(jsonPath("$.items[0].ratingLabel").value("Deslike"))
+                .andExpect(jsonPath("$.items[0].scoreTenths").doesNotExist())
+                .andExpect(jsonPath("$.items[0].commandId").doesNotExist())
+                .andExpect(jsonPath("$.reactions[*].label").value(contains("Deslike", "Uma vez só", "Like", "Amei")))
+                .andExpect(jsonPath("$.reactions[0].minimumScore").value("0,0"))
+                .andExpect(jsonPath("$.reactions[3].score").value("10,0"))
+                .andExpect(header().string("Cache-Control", containsString("no-store")))
+                .andExpect(header().string("Content-Security-Policy", not(containsString("unsafe-"))));
+        verify(service).history(filter);
+    }
+
+    @Test void malformedHistoryFiltersReturnRecoverableJsonBeforeCallingTheService() throws Exception {
+        for (var invalid : List.of(new String[]{"from", "not-a-date"}, new String[]{"to", "2026-02-30"},
+                new String[]{"page", "1.5"}, new String[]{"page", "2147483648"},
+                new String[]{"minCount", "9223372036854775808"}, new String[]{"unrated", "perhaps"})) {
+            mvc.perform(get("/api/frontend/history").param(invalid[0], invalid[1]))
+                    .andExpect(status().isBadRequest()).andExpect(content().contentTypeCompatibleWith("application/json"))
+                    .andExpect(jsonPath("$.message").value("Filtros inválidos: confira datas e números."))
+                    .andExpect(jsonPath("$.reference").isString()).andExpect(jsonPath("$.reactions.length()").value(4));
+        }
+        verifyNoInteractions(service);
+    }
+
+    @Test void historyDomainErrorsAndDatabaseFailuresStayPrivateAndRecoverable() throws Exception {
+        when(service.history(any())).thenThrow(new HistoryProblem(400, "Filtros inválidos."));
+        mvc.perform(get("/api/frontend/history").param("sort", "invalid")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Filtros inválidos."))
+                .andExpect(jsonPath("$.reactions.length()").value(4));
+        doThrow(new DataAccessResourceFailureException("PRIVATE_DATABASE_DETAILS")).when(service).history(any());
+        mvc.perform(get("/api/frontend/history")).andExpect(status().isServiceUnavailable())
+                .andExpect(content().string(not(containsString("PRIVATE_DATABASE_DETAILS"))))
+                .andExpect(header().string("Cache-Control", containsString("no-store")));
+    }
+
+    @Test void historyKeepsOriginHostCsrfAndReadOnlyMethods() throws Exception {
+        mvc.perform(get("/api/frontend/history").header("Origin", "https://example.com")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/frontend/history").with(request -> { request.setServerName("example.com"); return request; })).andExpect(status().isForbidden());
+        mvc.perform(post("/api/frontend/history")).andExpect(status().isForbidden());
+        mvc.perform(post("/api/frontend/history").with(csrf())).andExpect(status().isMethodNotAllowed());
+        mvc.perform(get("/app/history").param("page", "2")).andExpect(forwardedUrl("/ui/index.html"));
         verifyNoInteractions(service);
     }
 }

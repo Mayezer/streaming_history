@@ -1,4 +1,4 @@
-<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+<a class="skip-link" href="#conteudo" (click)="skipToContent($event)">Pular para o conteúdo</a>
 <header class="mobile-header">
   <a class="wordmark" routerLink="/"><span class="brand-mark" aria-hidden="true">sh</span><span>Streaming History</span></a>
   <button #menuButton class="icon-button" type="button" aria-controls="sidebar" [attr.aria-expanded]="menuOpen()" (click)="menuOpen.set(!menuOpen())" [attr.aria-label]="menuOpen() ? 'Fechar navegação' : 'Abrir navegação'">
@@ -10,7 +10,7 @@
   <a class="wordmark desktop-brand" routerLink="/" (click)="closeMenu()"><span class="brand-mark" aria-hidden="true">sh</span><span>Streaming<br>History</span></a>
   <nav class="main-nav" aria-label="Navegação principal">
     <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" ariaCurrentWhenActive="page" (click)="closeMenu()"><app-icon name="home"/>Início</a>
-    <a href="/history"><app-icon name="history"/>Meu histórico</a>
+    <a routerLink="/history" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()"><app-icon name="history"/>Meu histórico</a>
     <a href="/recommendations"><app-icon name="discover"/>Descobrir filmes</a>
     <a href="/statistics"><app-icon name="chart"/>Estatísticas</a>
     <span class="nav-divider" aria-hidden="true"></span>
@@ -23,6 +23,6 @@
 </aside>
 <div class="workspace">
   <div class="topbar"><span>Sua cinemateca pessoal</span><a href="/movies/new" class="text-action"><app-icon name="plus"/>Cadastrar filme</a></div>
-  <main id="conteudo" tabindex="-1"><router-outlet/></main>
+  <main #content id="conteudo" tabindex="-1"><router-outlet/></main>
   <footer class="page-footer"><span>Streaming History</span><span>Feito para guardar o que você viveu no cinema.</span></footer>
 </div>

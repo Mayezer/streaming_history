@@ -31,4 +31,12 @@ public class FrontendService {
         return new FrontendOverview(new FrontendOverview.Metrics(summary.films(), summary.viewings(),
                 summary.ratedFilms(), summary.averageLabel(), summary.undatedViewings()), recent, report.generatedAt());
     }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public FrontendHistory history(HistoryData.Filter filter) {
+        var page = history.history(filter);
+        var movies = page.items().stream().map(movie -> new FrontendHistory.Movie(movie.id(), movie.title(),
+                movie.year(), movie.total(), movie.lastDate(), movie.ratingLabel())).toList();
+        return new FrontendHistory(movies, page.number(), page.total(), page.hasNext(), FrontendHistory.reactionOptions());
+    }
 }

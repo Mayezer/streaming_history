@@ -10,6 +10,12 @@ import { IconComponent } from './icon.component';
 export class AppComponent {
   readonly menuOpen = signal(false);
   readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
+  readonly content = viewChild<ElementRef<HTMLElement>>('content');
+
+  skipToContent(event: Event): void {
+    event.preventDefault();
+    this.content()?.nativeElement.focus();
+  }
 
   closeMenu(): void { this.menuOpen.set(false); }
 

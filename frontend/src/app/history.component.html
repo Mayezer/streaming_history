@@ -1,0 +1,92 @@
+<div class="page-heading history-heading">
+  <div><h1>Meu histórico</h1><p>As sessões que fazem parte da sua história, reunidas por filme.</p></div>
+  <a class="text-action" [href]="classicUrl()">Abrir histórico clássico<app-icon name="arrow"/></a>
+</div>
+<form class="history-filters" action="/app/history" method="get" aria-label="Filtros do histórico" (submit)="apply($event)" (input)="edit($event)" (change)="edit($event)">
+  <div class="filter-grid">
+    <label class="filter-title">Título<input name="title" type="search" maxlength="300" [value]="draft().title" placeholder="Buscar na sua história"/></label>
+    <label>De<input name="from" type="date" [value]="draft().from"/></label>
+    <label>Até<input name="to" type="date" [value]="draft().to"/></label>
+    <label>Plataforma (nome completo)<input name="platform" maxlength="100" [value]="draft().platform"/></label>
+  </div>
+  <details class="advanced-filters" [open]="advancedOpen()" (toggle)="setAdvanced($event)">
+    <summary>Mais filtros<span>Gênero, direção, sessões e avaliações</span></summary>
+    <div class="advanced-grid">
+      <label>Gênero (ID Wikidata)<input name="genre" maxlength="16" pattern="Q[1-9][0-9]{0,14}" aria-describedby="metadata-help" autocomplete="off" [value]="draft().genre"/></label>
+      <label>Direção (ID Wikidata)<input name="director" maxlength="16" pattern="Q[1-9][0-9]{0,14}" aria-describedby="metadata-help" autocomplete="off" [value]="draft().director"/></label>
+      <p class="filter-help full-width" id="metadata-help">Use a identidade exibida nos metadados do filme. Filmes sem esses metadados ficam fora do filtro.</p>
+      <label>Mínimo de visualizações<input name="minCount" type="number" min="0" step="1" [value]="draft().minCount"/></label>
+      <label>Máximo de visualizações<input name="maxCount" type="number" min="0" step="1" [value]="draft().maxCount"/></label>
+      <label><span id="min-rating-label">Avaliação mínima</span><select name="minRating" aria-labelledby="min-rating-label" aria-describedby="rating-help">
+        <option value="" [selected]="!draft().minRating">Qualquer avaliação</option>
+        @for (reaction of reactions(); track reaction.label) { <option [value]="reaction.minimumScore" [selected]="draft().minRating === reaction.minimumScore">{{ reaction.label }}</option> }
+        @if (customRating('minRating')) { <option [value]="draft().minRating" selected>Valor da URL: {{ draft().minRating }}</option> }
+      </select></label>
+      <label><span id="max-rating-label">Avaliação máxima</span><select name="maxRating" aria-labelledby="max-rating-label" aria-describedby="rating-help">
+        <option value="" [selected]="!draft().maxRating">Qualquer avaliação</option>
+        @for (reaction of reactions(); track reaction.label) { <option [value]="reaction.score" [selected]="draft().maxRating === reaction.score">{{ reaction.label }}</option> }
+        @if (customRating('maxRating')) { <option [value]="draft().maxRating" selected>Valor da URL: {{ draft().maxRating }}</option> }
+      </select></label>
+      <label class="checkbox-field full-width"><input name="unrated" type="checkbox" value="true" [checked]="unratedChecked()" aria-describedby="rating-help"/>Somente filmes sem avaliação</label>
+      <p class="filter-help full-width" id="rating-help">Para buscar sem avaliação, deixe as avaliações mínima e máxima vazias. A reação é a avaliação atual do filme.</p>
+    </div>
+  </details>
+  <div class="filter-actions">
+    <label><span id="history-sort-label">Ordenar por</span><select name="sort" aria-labelledby="history-sort-label" [value]="draft().sort"><option value="last">Última data</option><option value="title">Título</option><option value="count">Quantidade</option>
+      @if (!['last', 'title', 'count'].includes(draft().sort)) { <option [value]="draft().sort" selected>Ordenação inválida</option> }
+    </select></label>
+    <button class="button primary" type="submit"><app-icon name="search"/>Filtrar</button>
+    <a class="text-action" routerLink="/history" (click)="resetDraft()">Limpar filtros</a>
+  </div>
+</form>
+<p class="history-note">Contagens e última data consideram as sessões que atendem aos filtros, inclusive incompletas e de conclusão desconhecida. Filtros de período incluem somente datas conhecidas; sem período, sessões sem data também contam.</p>
+<section aria-labelledby="history-results-title">
+  <div class="section-heading"><h2 #resultsTitle id="history-results-title" tabindex="-1">Filmes encontrados</h2><button class="text-action" type="button" (click)="reload()" [disabled]="loading()"><app-icon name="refresh"/>Atualizar histórico</button></div>
+  <div class="data-region" [attr.aria-busy]="loading()">
+    @if (loading()) { <div class="loading-state" role="status"><span class="loading-dot" aria-hidden="true"></span>Consultando seu histórico local…</div> }
+    @if (failure(); as problem) {
+      <div class="error-state" role="alert">
+        <h3>{{ problem === 'filters' ? 'Confira os filtros do histórico.' : 'O histórico não carregou.' }}</h3>
+        <p>{{ problem === 'filters' ? 'Confira as datas, os números e a ordenação. O início deve vir antes do fim, os mínimos não podem superar os máximos e a opção sem avaliação exige uma faixa de avaliações vazia.' : 'Confira se o banco local está disponível e tente novamente.' }}</p>
+        @if (problem === 'filters') { <a class="button secondary" routerLink="/history" (click)="resetDraft()">Limpar filtros</a> }
+        @else { <button class="button primary" type="button" (click)="reload()">Tentar novamente</button> }
+        <a class="text-action" [href]="classicUrl()">Abrir histórico clássico</a>
+      </div>
+    }
+    @if (data(); as page) {
+      <p class="history-count" role="status">{{ page.total | number:'1.0-0':'pt' }} filme(s) encontrado(s). <span>Página {{ page.number + 1 | number:'1.0-0':'pt' }}</span></p>
+      @if (page.items.length === 0) {
+        <div class="empty-state">
+          <app-icon name="history"/>
+          <h3>{{ page.number > 0 && page.total > 0 ? 'Esta página ficou sem filmes.' : hasFilters() ? 'Nenhum filme para estes filtros.' : 'Sua primeira sessão começa aqui.' }}</h3>
+          <p>{{ page.number > 0 && page.total > 0 ? 'Os registros podem ter mudado. Volte à primeira página para consultar os filmes encontrados.' : hasFilters() ? 'Tente outro período, título ou plataforma, ou limpe os filtros para consultar todo o histórico.' : 'Cadastre um filme para registrar uma visualização ou importe seu histórico da Netflix.' }}</p>
+          <div class="entry-actions">
+            @if (page.number > 0) { <a class="button primary" routerLink="/history" [queryParams]="pageParams(0)">Voltar à primeira página</a> }
+            @if (hasFilters()) { <a class="button secondary" routerLink="/history" (click)="resetDraft()">Limpar filtros</a> }
+            @else if (page.total === 0) { <a class="button primary" href="/movies/new">Cadastrar filme</a><a class="button secondary" href="/imports">Importar histórico</a> }
+          </div>
+        </div>
+      } @else {
+        <div class="history-columns" aria-hidden="true"><span>Filme</span><span>Sessões</span><span>Última data</span><span>Minha avaliação</span><span></span></div>
+        <ul class="history-list" aria-label="Filmes no histórico">
+          @for (film of page.items; track film.id) {
+            <li>
+              <div class="history-identity"><span class="film-token" aria-hidden="true"><app-icon name="film"/></span><div><h3><a [href]="'/movies/' + film.id">{{ film.title ?? 'Título desconhecido' }}</a></h3><p>{{ film.year ?? 'Ano desconhecido' }}</p></div></div>
+              <dl class="history-facts">
+                <div><dt>Sessões</dt><dd>{{ film.viewings | number:'1.0-0':'pt' }}</dd></div>
+                <div><dt>Última data</dt><dd>@if (film.lastDate) { <time [attr.datetime]="film.lastDate">{{ film.lastDate | date:'dd/MM/yyyy':'+0000':'pt' }}</time> } @else { Data desconhecida }</dd></div>
+                <div><dt>Minha avaliação</dt><dd>{{ film.ratingLabel }}</dd></div>
+              </dl>
+              <a class="history-detail text-action" [href]="'/movies/' + film.id" [attr.aria-label]="'Ver sessões e editar: ' + (film.title ?? 'Título desconhecido')">Ver sessões<app-icon name="arrow"/></a>
+            </li>
+          }
+        </ul>
+      }
+      <nav class="history-pagination" aria-label="Paginação do histórico">
+        @if (page.number > 0) { <a class="button secondary" routerLink="/history" [queryParams]="pageParams(page.number - 1)">Anterior</a> }
+        <span aria-current="page">Página {{ page.number + 1 | number:'1.0-0':'pt' }}</span>
+        @if (page.hasNext) { <a class="button secondary" routerLink="/history" [queryParams]="pageParams(page.number + 1)">Próxima<app-icon name="arrow"/></a> }
+      </nav>
+    }
+  </div>
+</section>

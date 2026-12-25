@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { Routes, RouterLink } from '@angular/router';
 import { DashboardComponent } from './dashboard.component';
+import { HistoryComponent } from './history.component';
 
 @Component({
   selector: 'app-not-found',
@@ -11,5 +12,6 @@ class NotFoundComponent {}
 
 export const routes: Routes = [
   { path: '', component: DashboardComponent, title: 'Início — Streaming History', pathMatch: 'full' },
+  { path: 'history', component: HistoryComponent, title: 'Meu histórico — Streaming History' },
   { path: '**', component: NotFoundComponent, title: 'Página não encontrada — Streaming History' },
 ];

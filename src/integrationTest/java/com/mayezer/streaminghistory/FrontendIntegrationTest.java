@@ -19,7 +19,13 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.mayezer.streaminghistory.frontend.FrontendService;
+import com.mayezer.streaminghistory.frontend.FrontendHistory;
+import com.mayezer.streaminghistory.catalog.CatalogRepository;
+import com.mayezer.streaminghistory.catalog.CatalogData.Film;
+import com.mayezer.streaminghistory.catalog.CatalogData.Named;
+import com.mayezer.streaminghistory.catalog.CatalogData.Snapshot;
 import com.mayezer.streaminghistory.history.HistoryService;
+import com.mayezer.streaminghistory.history.HistoryProblem;
 import com.mayezer.streaminghistory.history.HistoryData.*;
 import com.mayezer.streaminghistory.ratings.RatingService;
 import com.mayezer.streaminghistory.statistics.StatisticsService;
@@ -34,7 +40,7 @@ import static org.mockito.Mockito.*;
 @Transactional
 class FrontendIntegrationTest {
     @Autowired FrontendService frontend;
-    @Autowired HistoryService history;
+    @MockitoSpyBean HistoryService history;
     @Autowired RatingService ratings;
     @Autowired JdbcTemplate jdbc;
     @MockitoSpyBean StatisticsService statistics;
@@ -42,6 +48,7 @@ class FrontendIntegrationTest {
 
     @BeforeEach void isolate() {
         reset(statistics);
+        reset(history);
         assertThat(jdbc.queryForObject("SELECT current_database()", String.class)).isIn("streaming_history_test", "streaming_history_ci");
         jdbc.execute("TRUNCATE movie CASCADE");
     }
@@ -126,6 +133,169 @@ class FrontendIntegrationTest {
             assertThat(api.headers().firstValue("Cache-Control").orElseThrow()).contains("no-store");
             assertThat(JsonMapper.builder().build().readTree(api.body()).path("summary").has("averageLabel")).isTrue();
             assertThat(api.body()).doesNotContain("password", "artifact", "source_record", "version");
+            var historyApi = get(client, "/api/frontend/history?sort=count&page=1");
+            assertThat(historyApi.statusCode()).isEqualTo(200);
+            assertThat(historyApi.headers().firstValue("Cache-Control").orElseThrow()).contains("no-store");
+            var json = JsonMapper.builder().build().readTree(historyApi.body());
+            assertThat(json.path("number").asInt()).isOne();
+            assertThat(json.path("items").size()).isZero();
+            assertThat(json.path("total").asLong()).isZero();
+            assertThat(json.path("hasNext").asBoolean()).isFalse();
+            assertThat(json.path("reactions").size()).isEqualTo(4);
+            var invalid = get(client, "/api/frontend/history?from=not-a-date");
+            assertThat(invalid.statusCode()).isEqualTo(400);
+            assertThat(invalid.headers().firstValue("Content-Type").orElseThrow()).contains("application/json");
+            assertThat(invalid.body()).contains("Filtros inválidos", "reactions").doesNotContain("stackTrace", "java.time");
+        }
+    }
+
+    Filter filter(String title, String from, String to, String platform, Long min, Long max,
+            String sort, int page, String minRating, String maxRating, Boolean unrated, String genre, String director) {
+        return new Filter(title, from == null ? null : LocalDate.parse(from), to == null ? null : LocalDate.parse(to),
+                platform, min, max, sort, page, minRating, maxRating, unrated, genre, director);
+    }
+
+    void assertHistoryParity(Filter filter) {
+        var expected = history.history(filter);
+        var actual = frontend.history(filter);
+        assertThat(actual.total()).isEqualTo(expected.total());
+        assertThat(actual.number()).isEqualTo(expected.number());
+        assertThat(actual.hasNext()).isEqualTo(expected.hasNext());
+        assertThat(actual.items()).containsExactlyElementsOf(expected.items().stream().map(row ->
+                new FrontendHistory.Movie(row.id(), row.title(), row.year(), row.total(), row.lastDate(), row.ratingLabel())).toList());
+    }
+
+    @Test void angularHistoryPreservesIdentitiesAllReactionsZeroMissingValuesAndReadOnlyData() {
+        for (String score : List.of("0", "5", "7.5", "10")) movie("Mesmo título", "2026-12-25", score);
+        UUID unknown = movie("Mesmo título", "UNKNOWN", null);
+        event(unknown, null);
+        movie("Somente avaliado", null, "10");
+        var events = jdbc.queryForList("SELECT * FROM viewing_event ORDER BY id");
+        var preferences = jdbc.queryForList("SELECT * FROM personal_rating ORDER BY movie_id");
+        var filter = filter(null, null, null, null, null, null, "last", 0, null, null, null, null, null);
+        assertHistoryParity(filter);
+        var result = frontend.history(filter);
+        assertThat(result.total()).isEqualTo(5);
+        assertThat(result.items()).extracting(FrontendHistory.Movie::id).doesNotHaveDuplicates();
+        assertThat(result.items()).extracting(FrontendHistory.Movie::ratingLabel)
+                .containsExactlyInAnyOrder("Deslike", "Uma vez só", "Like", "Amei", "Sem avaliação");
+        assertThat(result.items().getLast().id()).isEqualTo(unknown);
+        assertThat(result.items().getLast().lastDate()).isNull();
+        assertThat(result.items().getLast().year()).isNull();
+        assertThat(result.items().getLast().viewings()).isEqualTo(2);
+        assertThat(result.reactions()).isEqualTo(FrontendHistory.reactionOptions());
+        assertThat(jdbc.queryForList("SELECT * FROM viewing_event ORDER BY id")).isEqualTo(events);
+        assertThat(jdbc.queryForList("SELECT * FROM personal_rating ORDER BY movie_id")).isEqualTo(preferences);
+    }
+
+    @Test void combinedPeriodPlatformCountRatingAndMetadataFiltersMatchJavaWithoutMultiplication() {
+        UUID id = movie("Sessões fictícias", "UNKNOWN", "0");
+        for (String date : List.of("2026-12-01", "2026-12-25", "2026-12-26")) history.add(new ViewingForm(id,
+                UUID.randomUUID(), 0L, LocalDate.parse(date), null, null, null, Precision.DATE,
+                "Plataforma fictícia", Completion.INCOMPLETE, true));
+        movie("Sessões fictícias", "2026-12-25", "10");
+        var catalog = new CatalogRepository(jdbc);
+        var now = java.time.Instant.now();
+        catalog.save(new Snapshot(new Film("Q999777101", "Título fictício", null, null, null, null,
+                List.of(new Named("Q123", "Mesmo gênero"), new Named("Q123", "Duplicado"), new Named("Q124", "Mesmo gênero")),
+                List.of(new Named("Q456", "Direção fictícia"), new Named("Q457", "Outra direção")), 1), now, now.plusSeconds(3600)));
+        catalog.associate("Q999777101", id);
+        var filter = filter("Sessões", "2026-12-01", "2026-12-25", "plataforma fictícia", 2L, 2L,
+                "count", 0, "0", "2,5", false, "Q123", "Q456");
+        assertHistoryParity(filter);
+        assertThat(frontend.history(filter).items()).singleElement().satisfies(row -> {
+            assertThat(row.id()).isEqualTo(id); assertThat(row.viewings()).isEqualTo(2);
+            assertThat(row.lastDate()).isEqualTo(LocalDate.of(2026, 12, 25));
+            assertThat(row.ratingLabel()).isEqualTo("Deslike");
+        });
+        assertThat(frontend.history(filter("Sessões", null, null, null, null, null, "last", 0,
+                null, null, null, "Q999", "Q456")).total()).isZero();
+    }
+
+    @Test void angularHistoryPaginatesAndOrdersExactlyLikeJavaIncludingPagesPastTheEnd() {
+        for (int i = 0; i < 26; i++) {
+            UUID id = movie("Filme fictício " + i, "2026-12-25", null);
+            if (i % 2 == 0) event(id, LocalDate.of(2026, 12, 24));
+        }
+        for (String sort : List.of("last", "title", "count")) {
+            for (int page = 0; page < 3; page++) {
+                var filter = filter(null, null, null, null, null, null, sort, page, null, null, null, null, null);
+                assertHistoryParity(filter);
+                var result = frontend.history(filter);
+                assertThat(result.total()).isEqualTo(26);
+                assertThat(result.items()).hasSize(page == 0 ? 25 : page == 1 ? 1 : 0);
+                assertThat(result.hasNext()).isEqualTo(page == 0);
+            }
+        }
+    }
+
+    @Test void angularHistoryKeepsUnratedDistinctFromZeroAndSupportsEmptyFilters() {
+        movie("Zero", "UNKNOWN", "0");
+        movie("Sem avaliação", "UNKNOWN", null);
+        movie("Sem consumo", null, null);
+        var unrated = filter(null, null, null, null, null, null, "last", 0, null, null, true, null, null);
+        assertHistoryParity(unrated);
+        assertThat(frontend.history(unrated).items()).extracting(FrontendHistory.Movie::title).containsExactly("Sem avaliação");
+        var zero = filter(null, null, null, null, null, null, "last", 0, "0", "0", false, null, null);
+        assertHistoryParity(zero);
+        assertThat(frontend.history(zero).items()).extracting(FrontendHistory.Movie::title).containsExactly("Zero");
+        var dated = filter(null, "2026-01-01", null, null, null, null, "last", 0, null, null, null, null, null);
+        assertHistoryParity(dated);
+        assertThat(frontend.history(dated).items()).isEmpty();
+        var missing = filter("Não existe", null, null, null, null, null, "last", 0, null, null, null, null, null);
+        assertHistoryParity(missing);
+        assertThat(frontend.history(missing).total()).isZero();
+    }
+
+    @Test void angularHistoryRejectsInvalidRangesOrderingIdentityAndUnratedCombinations() {
+        for (Filter invalid : List.of(
+                filter(null, null, null, null, null, null, "unknown", 0, null, null, null, null, null),
+                filter(null, null, null, null, null, null, "last", -1, null, null, null, null, null),
+                filter(null, "2026-12-25", "2026-01-01", null, null, null, "last", 0, null, null, null, null, null),
+                filter(null, null, null, null, 2L, 1L, "last", 0, null, null, null, null, null),
+                filter(null, null, null, null, -1L, null, "last", 0, null, null, null, null, null),
+                filter(null, null, null, null, null, null, "last", 0, "10", "0", null, null, null),
+                filter(null, null, null, null, null, null, "last", 0, "0", null, true, null, null),
+                filter(null, null, null, null, null, null, "last", 0, null, null, null, "Q0", null))) {
+            assertThatThrownBy(() -> frontend.history(invalid)).isInstanceOfSatisfying(HistoryProblem.class,
+                    problem -> assertThat(problem.status()).isEqualTo(400));
+        }
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void angularHistoryUsesOneReadOnlyRepeatableSnapshotBeforeDelegatingToJava() throws Exception {
+        UUID id = movie("Antes da edição", "2026-12-25", "0");
+        var read = new CountDownLatch(1); var resume = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            assertThat(jdbc.queryForObject("SHOW transaction_isolation", String.class)).isEqualTo("repeatable read");
+            assertThat(jdbc.queryForObject("SHOW transaction_read_only", String.class)).isEqualTo("on");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM movie", Long.class)).isOne();
+            read.countDown();
+            assertThat(resume.await(10, TimeUnit.SECONDS)).isTrue();
+            return invocation.callRealMethod();
+        }).when(history).history(any());
+        var filter = filter(null, null, null, null, null, null, "last", 0, null, null, null, null, null);
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var request = executor.submit(() -> frontend.history(filter));
+            try {
+                assertThat(read.await(10, TimeUnit.SECONDS)).isTrue();
+                ratings.save(id, "10", 1L);
+                jdbc.update("UPDATE movie SET user_title = 'Depois da edição' WHERE id = ?", id);
+                movie("Novo filme", "2026-12-25", null);
+            } finally { resume.countDown(); }
+            var result = request.get(10, TimeUnit.SECONDS);
+            assertThat(result.total()).isOne();
+            assertThat(result.items()).singleElement().satisfies(row -> {
+                assertThat(row.title()).isEqualTo("Antes da edição");
+                assertThat(row.ratingLabel()).isEqualTo("Deslike");
+            });
+            reset(history);
+            assertThat(frontend.history(filter).total()).isEqualTo(2);
+            assertThat(frontend.history(filter).items()).extracting(FrontendHistory.Movie::ratingLabel).contains("Amei");
+        } finally {
+            reset(history);
+            jdbc.execute("TRUNCATE movie CASCADE");
         }
     }
 

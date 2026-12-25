@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe, DecimalPipe, registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
 import { timeout } from 'rxjs';
+import { RouterLink } from '@angular/router';
 import { IconComponent } from './icon.component';
 import { Overview } from './overview';
 
@@ -11,7 +12,7 @@ registerLocaleData(localePt);
 
 @Component({
   selector: 'app-dashboard',
-  imports: [IconComponent, DatePipe, DecimalPipe],
+  imports: [IconComponent, DatePipe, DecimalPipe, RouterLink],
   templateUrl: './dashboard.component.html',
 })
 export class DashboardComponent {
