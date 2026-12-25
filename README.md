@@ -2,7 +2,19 @@
 
 A personal application for keeping movie viewing history and ratings in one place and recommending unwatched candidates from local preference signals. Recommendations support a personal Ridge model with local automatic learning and an optional, on-demand where-to-watch lookup for Brazil. Built by Mayezer Santana de Souza as a learning and Software Engineering portfolio project.
 
-**Current status: M6.0 local strategy comparison completed and verified.** The author selected comparison and evaluation of the current model as the first M6 delivery and explicitly authorized GitHub publication and local synchronization after completion on 25 December 2026. M5.0 statistics remain completed and published; other M5 capabilities and M7 remain separate deliveries.
+**Current status: M7.0 progressive Angular/TypeScript start page completed and approved for publication.** On 25 December 2026, the author redirected M7 to visual evolution, selected progressive migration and requested a plan split into small tasks. M6.0 comparison and M5.0 statistics remain completed and published. Each new part will be published after the author approves its tests.
+
+## Progressive interface — M7.0
+
+Open **Nova interface** from the existing navigation or visit [the new local start page](http://127.0.0.1:8080/app/). This first small delivery adds an Angular start page with responsive navigation, actual consumption totals, the current rating mean and up to six distinct movies with viewing activity, ordered by their latest known viewing date. Multiple sessions remain grouped under their movie; unknown dates and missing ratings remain explicit. Counts include incomplete and unknown-completion activities. A movie that only has a rating or catalog entry is not consumption. The mean uses each viewed movie's current rating once, including valid zero, and is not a reconstruction of past opinions.
+
+The start page has loading, empty-library and recoverable error states, manual refresh, keyboard navigation, a skip link and reduced-motion support. It uses local fonts and CSS inspired by [Animate.css](https://github.com/animate-css/animate.css) and [Liquid Glass](https://github.com/bilalgursen/liquid-glass). These are design references; their libraries and React/WebGL components are not installed. No posters, example viewing history or invented preference data are added to the personal installation.
+
+The existing history, statistics, discovery, registration, rating, import, model and data-control workflows remain reachable through normal links. Only the start page is migrated in this part. The next independent tasks cover Angular history, statistics and discovery, followed by forms, catalog, imports and advanced controls. The detailed local task plan is `docs/FRONTEND.md`; planning documents remain outside the public repository. Series support stays a separate future feature.
+
+`GET /api/frontend/overview` returns an explicit, bounded read contract. Existing Java history/statistics services provide the values inside one read-only, repeatable-read PostgreSQL transaction. Opening the page performs no external provider request, training, model activation or personal-data write. The frontend stores no history in browser storage and installs no service worker or analytics. The JAR serves its AOT JavaScript/CSS under `/ui/` on the same origin as Spring; it needs no Node process at runtime. CSP remains unchanged, without `unsafe-inline` or `unsafe-eval`; existing Host/Origin, CSRF and private response headers remain enforced. JavaScript-disabled browsers retain a link to the classical interface.
+
+Build and validation instructions below now include Node/npm and isolated Chromium tests. `./scripts/test-local.sh --offline --console=plain` passed **543 tests in 57 seconds**: **358 Java unit/MVC, 146 real PostgreSQL/HTTP integration, 18 Python training, 12 catalog collector and 9 Playwright browser tests**, with zero failures, errors or skips. The JAR contains the compiled frontend assets and licenses. Desktop/mobile screenshots were reviewed with fictional fixtures. Test resources were removed. The author approved these tests and explicitly authorized GitHub publication and local synchronization. Hosted CI will validate the published commit. No existing test browser tab was found, so none was opened or created. The personal application/database have not been restarted or modified. The pre-existing formatting change in `training/automatic.py` is preserved separately.
 
 ## Compare recommendation strategies — M6.0
 
@@ -28,7 +40,7 @@ Without date filters, unknown-date events are included in the summary and counte
 
 Genre distribution uses cached Wikidata identities and labels, including old metadata, without refreshing them. Genres with the same label and different IDs remain distinct. Duplicate genre IDs within a film count once; a film with multiple genres contributes to each, so genre totals can exceed summary totals. Movies without a known genre use **Sem gênero informado**. All periods, genres and ratings are derived on the next request after edits or deletions; no statistics table or cache is stored.
 
-No dependency, migration or export-format change was added. Subscription management/BR subscription filtering, additional history sources and incremental synchronization remain later M5 parts; an Angular/TypeScript transition is a separate delivery. Existing rewatch and recommendation-interest features are preserved. M6.0 comparison is described above; M7 episodic content has not started.
+No dependency, migration or export-format change was added in M5.0. Subscription management/BR subscription filtering, additional history sources and incremental synchronization remain later M5 parts. Existing rewatch and recommendation-interest features are preserved. M6.0 comparison and the separate M7 visual migration are described above; episodic content has not started.
 
 Validation: `./scripts/test-local.sh --offline --console=plain` passed **513 tests** in **50 seconds**: **345 Java unit/MVC, 138 real PostgreSQL integration, 18 Python training and 12 catalog collector tests**, with zero failures, errors or skips. The 13 added cases cover period validation, empty/rated-only histories, repeated sessions and homonyms, valid zero/missing ratings, inclusive/one-sided dates, unknown dates, genre identities/duplicates/missing/old metadata, edits/deletions, safe HTML and database errors, and the real MVC flow. The executable JAR was generated and its statistics classes/templates were checked against the current build. Disposable database/network resources were removed.
 
@@ -120,9 +132,10 @@ Compare personal collection counts, UUIDs, temporal fields, ratings, feedback an
 | Spring Boot | 4.1.2; BOM-managed Spring, JPA, Flyway, and test dependencies |
 | Gradle | Wrapper 9.8.2, BIN distribution, official SHA-256 checksums |
 | Database | PostgreSQL 18.3 in Docker Compose; persistent local database and isolated disposable test database |
-| User interface | Spring MVC and Thymeleaf |
+| User interface | Progressive Angular 22.3.4 / TypeScript 6.0.3 start page; existing Spring MVC/Thymeleaf workflows |
+| Frontend build | Angular CLI/build 22.3.2; Node 22.23.4, npm 10+; committed npm lockfile |
 | Database migrations | Flyway with PostgreSQL support; Hibernate set to `validate` |
-| Testing | JUnit Jupiter, Spring MVC Test, Spring Security Test, and real PostgreSQL |
+| Testing | JUnit Jupiter, Spring MVC Test, Spring Security Test, real PostgreSQL and Playwright 1.58.2 / isolated Chromium |
 | Offline model training | Python 3.12+ (verified with 3.12.16), scikit-learn 1.10.0; exact numerical dependencies in `training/requirements.txt` |
 
 The application uses one local personal profile. It listens on `127.0.0.1:8080`, validates Host and Origin, keeps CSRF protection enabled, and applies security headers. Local access does not require login. Network access requires a separate authentication and transport security milestone.
@@ -133,9 +146,11 @@ Dependencies use the pinned Spring Boot BOM. Version upgrades will be evaluated 
 
 - JDK 25 available through `java` and `javac`, or configured through `JAVA_HOME`.
 - Docker with Docker Compose and a running, accessible daemon.
+- For source builds: Node 22.23.4 (compatible range: 22.22.3 or newer within Node 22) and npm 10+. The version is also in `frontend/.nvmrc`. Running an already built JAR needs neither Node nor npm.
 - Internet access for the first Wrapper run, missing dependencies, and the PostgreSQL image.
 - Bash and Python 3 for the disposable local test workflow.
 - For offline model training and the full `check`: an isolated Python environment installed as described below. Running the Java application does not require it.
+- For `check`/browser tests: Playwright's isolated Chromium, installed with `npm run test:install` from `frontend/` after `npm ci`; Linux may also need the browser's system dependencies (`npx playwright install --with-deps chromium` on supported hosts).
 
 A global Gradle installation and a native PostgreSQL installation are not required. The Java application runs on the host; only the database runs in Docker.
 
@@ -176,7 +191,7 @@ To package and run the application with the same environment variables loaded:
 java -jar build/libs/streaming-history.jar
 ```
 
-Packaging alone does not run the test suite.
+Packaging alone does not run the test suite. Gradle runs `npm ci` and the production Angular build as needed, then packages generated assets inside the JAR. Bundles and `node_modules` are ignored; they are never copied into `src/`. Dependency installation may require network access even when Gradle itself is invoked with `--offline`.
 
 ## Tests
 
@@ -191,10 +206,14 @@ For the full check with a disposable PostgreSQL database:
 ```bash
 python3 -m venv .venv-training
 .venv-training/bin/python -m pip install -r training/requirements.txt
+cd frontend
+npm ci
+npm run test:install
+cd ..
 ./scripts/test-local.sh
 ```
 
-`test` and `integrationTest` depend on `modelParityFixture`, which generates a fictional model and predictions in ignored `build/model-parity.json`. No generated model is checked into Git. `check` also runs the offline Python training tests with fictional fixtures. CI installs the same pinned dependencies in its isolated environment. To use another prepared Python environment, pass `-PtrainingPython=/absolute/path/to/python` to Gradle. Missing training dependencies fail the check rather than skipping it. Run only the Python training checks with `./gradlew trainingTest`. Java application runtime does not require Python.
+`test` and `integrationTest` depend on `modelParityFixture`, which generates a fictional model and predictions in ignored `build/model-parity.json`. No generated model is checked into Git. `check` also runs the offline Python training tests and `frontendTest` with fictional fixtures. The browser suite serves the actual production bundle from a disposable local fixture server with the same strict CSP; separate Spring/PostgreSQL tests verify the real HTTP shell, assets, JSON and transaction behavior. CI installs the same pinned dependencies and Chromium in its isolated environment. To use another prepared Python environment, pass `-PtrainingPython=/absolute/path/to/python` to Gradle. Missing dependencies fail the check rather than skipping it. Run only the Python training checks with `./gradlew trainingTest`; run only the frontend build/browser tests with `./gradlew frontendTest`. Java application runtime does not require Python or Node.
 
 The script uses `compose.test.yaml`, a unique Compose project, a random private password, a loopback port assigned by Docker, and temporary database storage. It runs `clean check bootJar`, then removes only that test project. It does not load your personal `.env` or attach the application data volume. Docker daemon access is required; a failure exits before Gradle runs. The `check` task requires integration test variables and never silently skips database tests.
 
@@ -204,6 +223,7 @@ Gradle reports after a complete run:
 
 - `build/reports/tests/test/index.html`
 - `build/reports/tests/integrationTest/index.html`
+- `frontend/playwright-report/index.html` (does not open a browser tab automatically)
 
 ### M3A.3 validation — 22 December 2026
 
@@ -636,7 +656,7 @@ GitHub Actions workflows are included before the first commit:
 | `.github/workflows/ci.yml` | Push to `main`, pull request, manual run, or a release workflow call | Java 25, disposable PostgreSQL 18.3, Wrapper checksum validation, `clean check bootJar`, test reports, executable JAR, and SHA-256 checksum |
 | `.github/workflows/release.yml` | Push of a stable version tag such as `v0.1.0` | Validate the tag and its `main` ancestry, run CI again, then publish the tested JAR and checksum as GitHub Release assets |
 
-CI runs on Ubuntu with Temurin 25 and its own PostgreSQL service container. It receives only test database settings; personal database or streaming credentials are not required. Test reports are retained for 7 days, including reports available after a failing build. Successful JAR/checksum artifacts are retained for 14 days.
+CI runs on Ubuntu with Temurin 25, the pinned Node version, isolated Chromium and its own PostgreSQL service container. It receives only test database settings; personal database or streaming credentials are not required. Test reports, including Playwright reports, are retained for 7 days, including reports available after a failing build. Successful JAR/checksum artifacts are retained for 14 days.
 
 A release reuses the CI workflow and publishes its validated artifact. Repository write permission is limited to the publishing job. Download integrity, the JAR checksum, and the embedded version are checked before publication. Action dependencies are pinned to full commit SHAs from their official repositories.
 
@@ -661,6 +681,7 @@ Workflow YAML, action inputs/commit pins, job permissions/dependencies, environm
 
 | Path | Purpose |
 |---|---|
+| `frontend/` | Progressive Angular/TypeScript application, production build configuration, dependency lock and isolated browser tests |
 | `src/main/java/com/mayezer/streaminghistory` | Application entry point, local security, MVC pages, history, personal ratings, Wikidata catalog, Netflix reconciliation, independent candidates, affinity ranking, recommendation feedback, and regional availability |
 | `src/main/resources/db/migration` | Versioned Flyway migrations |
 | `src/main/resources/templates` | Thymeleaf pages |

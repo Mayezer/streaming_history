@@ -1,0 +1,32 @@
+<div class="page-heading"><div><h1>Seu cinema, sua história.</h1><p>As sessões ficam. A próxima descoberta também começa aqui.</p></div><span class="private-tag"><app-icon name="shield"/>Biblioteca pessoal</span></div>
+<section class="cinema-entry" aria-labelledby="entry-title">
+  <div class="entry-copy"><p class="entry-caption">Uma história a cada sessão</p><h2 id="entry-title">O próximo filme.<br>As histórias de sempre.</h2><p>Guarde o que assistiu, revisite suas escolhas e encontre algo para a próxima sessão.</p><div class="entry-actions"><a class="button primary" href="/recommendations">Descobrir filmes<app-icon name="arrow"/></a><a class="button glass" href="/history">Meu histórico</a></div></div>
+  <div class="cinema-art" aria-hidden="true"><div class="reel"><i></i><i></i><i></i><i></i><i></i><b></b></div><div class="film-tail"></div><span class="art-caption">Boas histórias merecem ficar.</span></div>
+</section>
+<div class="section-heading"><h2>Sua trajetória em filmes</h2><button class="text-action" type="button" (click)="reload()" [disabled]="loading()"><app-icon name="refresh"/>Atualizar resumo</button></div>
+<div class="data-region" [attr.aria-busy]="loading()">
+  @if (loading()) { <div class="loading-state" role="status"><span class="loading-dot" aria-hidden="true"></span>Consultando seu histórico local…</div> }
+  @if (failed()) {
+    <div class="error-state" role="alert"><h3>O resumo não carregou.</h3><p>Confira se o banco local está disponível e tente novamente. Seus registros continuam nos fluxos de histórico e controle de dados.</p><button class="button primary" type="button" (click)="reload()">Tentar novamente</button></div>
+  }
+  @if (overview(); as data) {
+    <dl class="metrics"><div><dt>Filmes na sua história</dt><dd>{{ data.summary.films | number:'1.0-0':'pt' }}</dd></div><div><dt>Sessões registradas</dt><dd>{{ data.summary.viewings | number:'1.0-0':'pt' }}</dd></div><div><dt>Filmes vistos e avaliados</dt><dd>{{ data.summary.ratedFilms | number:'1.0-0':'pt' }}</dd></div><div><dt>Média das notas atuais</dt><dd class="average-value">{{ data.summary.averageLabel }}</dd></div></dl>
+    <p class="metrics-note">Cada atividade conta como sessão, inclusive se incompleta. A média considera uma nota atual por filme visto, na escala de 0 a 10; filmes sem nota ficam de fora.</p>
+    @if (data.summary.undatedViewings > 0) { <p class="detail">{{ data.summary.undatedViewings | number:'1.0-0':'pt' }} sessão(ões) sem data conhecida incluída(s) no resumo.</p> }
+    <section class="recent-section" aria-labelledby="recent-title">
+      <div class="section-heading"><h2 id="recent-title">De volta ao seu histórico</h2><a class="text-action" href="/history">Ver histórico completo<app-icon name="arrow"/></a></div>
+      <p class="section-description">Até seis filmes com atividade, pela última data conhecida. Reassistidas ficam reunidas no mesmo filme.</p>
+      @if (data.recent.length === 0) {
+        <div class="empty-state"><app-icon name="film"/><h3>Sua primeira sessão começa aqui.</h3><p>Cadastre um filme para registrar uma visualização ou importe seu histórico da Netflix com revisão das correspondências.</p><div class="entry-actions"><a class="button primary" href="/movies/new"><app-icon name="plus"/>Cadastrar filme</a><a class="button secondary" href="/imports">Importar histórico</a></div></div>
+      } @else {
+        <ul class="recent-list">
+          @for (film of data.recent; track film.id) {
+            <li><span class="film-token" aria-hidden="true"><app-icon name="film"/></span><div class="film-identity"><h3><a [href]="'/movies/' + film.id">{{ film.title ?? 'Título desconhecido' }}</a></h3><p>{{ film.year ?? 'Ano desconhecido' }}<span class="film-sessions">{{ film.viewings }} sessão(ões)</span></p></div><div class="film-rating"><app-icon name="star"/><span>{{ film.ratingLabel }}</span></div><time [attr.datetime]="film.lastDate">{{ film.lastDate ? (film.lastDate | date:'dd/MM/yyyy':'+0000':'pt') : 'Data desconhecida' }}</time></li>
+          }
+        </ul>
+      }
+    </section>
+    <p class="updated-at">Resumo consultado em {{ data.generatedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC). <a href="/statistics">Explorar estatísticas</a></p>
+  }
+</div>
+<section class="next-step" aria-labelledby="next-title"><span class="import-symbol" aria-hidden="true"><app-icon name="upload"/></span><div><h2 id="next-title">Seu histórico está espalhado?</h2><p>Traga seu CSV Netflix e revise as correspondências antes de registrar o consumo.</p></div><a class="button secondary" href="/imports">Preparar importação<app-icon name="arrow"/></a></section>

@@ -34,6 +34,9 @@ dependencies {
 }
 
 sourceSets {
+    main {
+        resources.srcDir layout.buildDirectory.dir('generated/frontend')
+    }
     integrationTest {
         compileClasspath += sourceSets.main.output
         runtimeClasspath += sourceSets.main.output
@@ -109,6 +112,41 @@ tasks.named('integrationTest') { dependsOn 'modelParityFixture' }
 tasks.named('bootJar') {
     archiveFileName = 'streaming-history.jar'
 }
+
+// O JAR é a unidade de execução: Node só é necessário na compilação/testes.
+tasks.register('frontendInstall', Exec) {
+    workingDir 'frontend'
+    inputs.files('frontend/package.json', 'frontend/package-lock.json', 'frontend/.npmrc')
+    outputs.file('frontend/node_modules/.package-lock.json')
+    commandLine 'npm', 'ci', '--no-audit', '--no-fund'
+}
+
+tasks.register('frontendBuild', Exec) {
+    dependsOn 'frontendInstall'
+    workingDir 'frontend'
+    inputs.files(fileTree('frontend/src'), fileTree('frontend/public'))
+    inputs.files('frontend/angular.json', 'frontend/tsconfig.json', 'frontend/package-lock.json')
+    outputs.dir('frontend/dist')
+    commandLine 'npm', 'run', 'build'
+}
+
+tasks.register('frontendResources', Sync) {
+    dependsOn 'frontendBuild'
+    from('frontend/dist') { exclude 'prerendered-routes.json' }
+    into layout.buildDirectory.dir('generated/frontend/static/ui')
+}
+
+tasks.named('processResources') { dependsOn 'frontendResources' }
+
+tasks.register('frontendTest', Exec) {
+    dependsOn 'frontendBuild'
+    workingDir 'frontend'
+    // Chromium é instalado explicitamente na preparação local/CI, nunca no runtime pessoal.
+    commandLine 'npm', 'test'
+    outputs.upToDateWhen { false }
+}
+
+tasks.named('check') { dependsOn 'frontendTest' }
 
 tasks.register('prepareTraining', JavaExec) {
     description = 'Valida snapshot privado e exporta baselines locais, sem banco ou rede.'

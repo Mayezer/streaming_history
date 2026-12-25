@@ -1,0 +1,15 @@
+import { Component } from '@angular/core';
+import { Routes, RouterLink } from '@angular/router';
+import { DashboardComponent } from './dashboard.component';
+
+@Component({
+  selector: 'app-not-found',
+  imports: [RouterLink],
+  template: `<div class="empty-state"><h1>Página não encontrada</h1><p>Este caminho ainda não está disponível na nova interface.</p><a class="button primary" routerLink="/">Voltar ao início</a><a href="/">Abrir interface clássica</a></div>`,
+})
+class NotFoundComponent {}
+
+export const routes: Routes = [
+  { path: '', component: DashboardComponent, title: 'Início — Streaming History', pathMatch: 'full' },
+  { path: '**', component: NotFoundComponent, title: 'Página não encontrada — Streaming History' },
+];

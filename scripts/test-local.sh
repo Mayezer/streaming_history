@@ -4,7 +4,7 @@ set -euo pipefail
 # Projeto Compose descartável, sem acesso ao banco/volume pessoal nem ao .env.
 project_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$project_dir"
-for executable in docker python3 java; do
+for executable in docker python3 java node npm; do
     command -v "$executable" >/dev/null || { printf 'Pré-requisito ausente: %s\n' "$executable" >&2; exit 1; }
 done
 docker compose version >/dev/null

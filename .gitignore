@@ -7,6 +7,11 @@ out/
 .vscode/
 .venv-training/
 __pycache__/
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+frontend/test-results/
+frontend/playwright-report/
 
 # Configuração privada
 .env
