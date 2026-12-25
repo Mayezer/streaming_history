@@ -107,6 +107,80 @@ class ModelIntegrationTest {
         return new AutomaticLearningWorker(database, training, models, repository, trainer);
     }
 
+    @Test void comparisonPreservesTheModelAndPersonalDataAndRendersActualOfflineMetricsOverHttp() throws Exception {
+        activate();
+        var before = personalRows();
+        var stored = repository.active().orElseThrow();
+        var inputs = training.snapshot().inputs();
+        var result = candidates.comparison();
+        assertThat(result.activeStrategy()).isEqualTo(models.status().version());
+        assertThat(result.modelStatus().test()).isEqualTo(models.status().test());
+        assertThat(result.strategies()).hasSize(3).allSatisfy(s -> {
+            assertThat(s.items()).extracting(item -> item.candidate().snapshot().film().id())
+                    .containsExactlyInAnyOrder("Q11", "Q12", "Q13");
+            assertThat(s.sharedWithContent()).isEqualTo(3);
+        });
+        assertThat(result.strategies().getFirst().items()).isEqualTo(candidates.recommendations().items());
+        assertThat(result.strategies().getLast().items()).extracting(s -> s.candidate().snapshot().film().id())
+                .containsExactly("Q11", "Q12", "Q13");
+        try (var client = HttpClient.newHttpClient()) {
+            var page = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/recommendations/comparison"))
+                    .GET().build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(page.statusCode()).isEqualTo(200);
+            assertThat(page.headers().firstValue("Cache-Control").orElseThrow()).contains("no-store");
+            assertThat(page.body()).contains("Comparação de recomendações", "MAE Ridge", "MAE média do treino",
+                    "general-id-v1", "&lt;Filme fictício&gt;", "não há Precision@K, Recall@K ou ganho")
+                    .doesNotContain("<Filme fictício>", "<form");
+        }
+        assertThat(personalRows()).isEqualTo(before);
+        assertThat(training.snapshot().inputs()).isEqualTo(inputs);
+        assertThat(repository.active().orElseThrow().artifact()).isEqualTo(stored.artifact());
+        assertThat(repository.active().orElseThrow().activatedAt()).isEqualTo(stored.activatedAt());
+        assertThat(repository.automaticEnabled()).isFalse();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM recommendation_interest", Integer.class)).isZero();
+    }
+
+    @Test void comparisonKeepsBothRankingsInOneReadOnlySnapshotDuringAConcurrentRatingEdit() throws Exception {
+        activate();
+        var before = candidates.comparison();
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            doAnswer(invocation -> {
+                assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
+                assertThat(jdbc.queryForObject("SHOW transaction_isolation", String.class)).isEqualTo("repeatable read");
+                assertThat(jdbc.queryForObject("SHOW transaction_read_only", String.class)).isEqualTo("on");
+                executor.submit(() -> ratings.save(movies.getFirst(), "10", ratings.rating(movies.getFirst()).version())).get(10, TimeUnit.SECONDS);
+                return invocation.callRealMethod();
+            }).doCallRealMethod().when(repository).active();
+            var result = candidates.comparison();
+            assertThat(result.modelStatus().state()).isEqualTo("ACTIVE");
+            assertThat(result.strategies()).isEqualTo(before.strategies());
+            var next = candidates.comparison();
+            assertThat(next.modelStatus().state()).isEqualTo("STALE");
+            assertThat(next.activeStrategy()).isEqualTo("content-v1");
+            assertThat(next.strategies()).extracting(RecommendationComparison.Strategy::version)
+                    .containsExactly("content-v1", "general-id-v1");
+        }
+    }
+
+    @Test void comparisonAppliesRatedOnlyViewedOnlyAndDismissedExclusionsToEveryStrategy() throws Exception {
+        activate();
+        UUID rated = UUID.randomUUID(); movies.add(rated);
+        jdbc.update("INSERT INTO movie(id,user_title) VALUES (?, 'Avaliado sem consumo fictício')", rated);
+        jdbc.update("INSERT INTO movie_external_identity(movie_id,provider,media_type,external_id) VALUES (?,'WIKIDATA','MOVIE','Q11')", rated);
+        ratings.save(rated, "0", 0L);
+        recommendationRatings.save("Q12", "10", 0L, null);
+        UUID viewed = catalog.localId("Q12").orElseThrow(); movies.add(viewed);
+        ratings.delete(viewed, ratings.rating(viewed).version());
+        candidates.dismiss("Q13", 0L);
+        movies.add(candidates.feedback(0).items().getFirst().movieId());
+        var before = personalRows();
+        var result = candidates.comparison();
+        assertThat(result.pool().total()).isEqualTo(data.inputs().poolIds().size());
+        assertThat(result.pool().items()).isEmpty();
+        assertThat(result.strategies()).allSatisfy(s -> assertThat(s.items()).isEmpty());
+        assertThat(personalRows()).isEqualTo(before);
+    }
+
     @Test void automaticLearningFitsEveryRatingAndUpdatesAfterEditAndRemovalWithoutManualActivation() throws Exception {
         var before = personalRows();
         var worker = automaticWorker(automaticTrainer);

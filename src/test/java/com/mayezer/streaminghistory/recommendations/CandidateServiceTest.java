@@ -30,6 +30,22 @@ class CandidateServiceTest {
 
     static Film film(int n) { return new Film("Q" + n, "Fictício " + n, null, null, null, null, List.of(), List.of(), 1); }
 
+    @Test void comparisonReadsOnePoolAndOneProfileWithoutRefreshingTrainingOrWriting() {
+        var pool = RecommendationComparisonTest.pool(12);
+        List<Evidence> evidence = List.of(new Evidence(UUID.randomUUID(), film(900001), 100, List.of()));
+        when(repository.pool()).thenReturn(pool);
+        when(repository.evidence()).thenReturn(evidence);
+        when(models.rank(pool, evidence)).thenReturn(RecommendationComparisonTest.trained(pool, null));
+        var result = service.comparison();
+        assertThat(result.pool()).isSameAs(pool);
+        assertThat(result.strategies()).hasSize(3);
+        verify(repository).pool();
+        verify(repository).evidence();
+        verify(models).rank(pool, evidence);
+        verifyNoMoreInteractions(repository, models);
+        verifyNoInteractions(client);
+    }
+
     @Test void interestSavesTheServerScoreAndRejectsChangedStrategiesAndIneligibleMovies() {
         var pool = new Pool(List.of(new Candidate(new com.mayezer.streaminghistory.catalog.CatalogData.Snapshot(
                 film(900001), NOW, NOW.plusSeconds(86400)), null, 0)), 1, 0, null, NOW);

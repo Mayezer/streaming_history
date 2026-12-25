@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Comparação de recomendações')}"></head>
+<body><nav th:replace="~{fragments :: nav}"></nav>
+<main id="conteudo" tabindex="-1" th:with="pool=${comparison.pool},status=${comparison.modelStatus}">
+    <h1>Comparação de recomendações</h1>
+    <p><a th:href="@{/recommendations}">Voltar às recomendações</a> · <a th:href="@{/recommendations/model}">Estado do modelo</a></p>
+    <p th:text="'Estratégia em uso: ' + ${comparison.activeStrategy}"></p>
+    <p th:if="${status != null}" role="status" th:text="${status.message}"></p>
+    <p>As estratégias usam os mesmos candidatos locais, excluindo filmes avaliados, assistidos ou marcados sem interesse.
+        A seleção geral segue a ordem textual dos identificadores, sem personalização ou popularidade.</p>
+    <p th:text="'Comparação gerada em (UTC): ' + ${pool.generatedAt}"></p>
+    <p th:text="${pool.items.size()} + ' candidatos elegíveis de ' + ${pool.total} + ' filmes no conjunto local.'"></p>
+    <p>Recarregue para aplicar mudanças. A ordenação é determinística com os mesmos dados, versão e data de referência;
+        a recência da baseline pode mudar com a data. Esta consulta não guarda um experimento congelado.</p>
+    <p th:if="${pool.refresh == null}">O conjunto não tem registro de atualização externa.</p>
+    <th:block th:if="${pool.refresh != null}">
+        <p th:if="${pool.refresh.succeededAt != null}" th:text="'Última atualização completa do conjunto (UTC): ' + ${pool.refresh.succeededAt}"></p>
+        <p th:if="${pool.refresh.errorCode != null}" role="status">A última consulta ao catálogo falhou; o conjunto anterior foi preservado.</p>
+        <p th:if="${pool.refresh.succeededAt != null and !pool.refresh.succeededAt.plusSeconds(86400).isAfter(pool.generatedAt)}" role="status">Conjunto desatualizado; a cobertura é parcial.</p>
+    </th:block>
+    <p>Filmes sem identidade conciliada podem ainda aparecer. Títulos iguais não comprovam a mesma obra.</p>
+    <p th:if="${pool.unresolved > 0}"><a th:href="@{/imports}" th:text="${pool.unresolved} + ' itens de importação aguardam conciliação.'"></a></p>
+    <p th:if="${pool.items.isEmpty()}" role="status">Não há candidatos elegíveis para comparar no conjunto local.</p>
+    <section aria-labelledby="comparison-title" th:unless="${pool.items.isEmpty()}">
+        <h2 id="comparison-title">Até dez primeiros de cada estratégia</h2>
+        <p>Coincidência conta os filmes também presentes nos primeiros da content-v1, sem considerar a posição.
+            Gêneros e diretores contam identidades distintas conhecidas, mesmo quando os nomes são iguais.
+            Mais variedade ou coincidência não comprova maior relevância.</p>
+        <div class="table-wrap"><table>
+            <caption>Composição das listas sobre os mesmos candidatos</caption>
+            <thead><tr><th scope="col">Estratégia</th><th scope="col">Filmes</th><th scope="col">Coincidência com content-v1</th><th scope="col">Gêneros distintos</th><th scope="col">Diretores distintos</th><th scope="col">Sem gênero</th><th scope="col">Sem direção</th></tr></thead>
+            <tbody><tr th:each="strategy : ${comparison.strategies}">
+                <th scope="row" th:text="${strategy.label}"></th>
+                <td th:text="${strategy.items.size()}"></td><td th:text="${strategy.sharedWithContent}"></td>
+                <td th:text="${strategy.genres}"></td><td th:text="${strategy.directors}"></td>
+                <td th:text="${strategy.withoutGenres}"></td><td th:text="${strategy.withoutDirectors}"></td>
+            </tr></tbody>
+        </table></div>
+    </section>
+    <section aria-labelledby="evaluation-title">
+        <h2 id="evaluation-title">Avaliação independente disponível</h2>
+        <th:block th:if="${status != null and status.version != null}">
+            <p th:text="'Artefato: ' + ${status.version} + '; obras no treino: ' + ${status.trainingCount}"></p>
+            <th:block th:if="${status.validation != null and status.test != null}">
+                <p>Valores registrados no experimento offline original, sem novo treino ou avaliação nesta consulta.
+                    A validação escolheu o hiperparâmetro; o teste permaneceu separado. Se o modelo estiver desatualizado,
+                    estas métricas continuam referentes aos dados originais.</p>
+                <div class="table-wrap"><table>
+                    <caption>Erro absoluto médio (MAE) no mesmo recorte de notas</caption>
+                    <thead><tr><th scope="col">Recorte</th><th scope="col">Obras</th><th scope="col">MAE Ridge</th><th scope="col">MAE média do treino</th></tr></thead>
+                    <tbody><tr th:each="partition : ${ {'validation', 'test'} }" th:with="metric=${partition == 'test' ? status.test : status.validation}">
+                        <th scope="row" th:text="${partition == 'test' ? 'Teste' : 'Validação'}"></th>
+                        <td th:text="${metric.count}"></td>
+                        <td th:text="${#numbers.formatDecimal(metric.mae, 1, 4)}"></td>
+                        <td th:text="${#numbers.formatDecimal(metric.meanMae, 1, 4)}"></td>
+                    </tr></tbody>
+                </table></div>
+            </th:block>
+            <p th:if="${status.validation == null or status.test == null}">Este modelo automático usa todas as notas utilizáveis e não possui avaliação independente de validação/teste.
+                Não há nova medida de qualidade. Para avaliar fora do treino, use o <a th:href="@{/recommendations/training}">experimento offline com recortes separados</a>.</p>
+        </th:block>
+        <p th:if="${status == null or status.version == null}">Não há métricas de um artefato válido disponível. As baselines locais continuam comparáveis.</p>
+        <p>MAE menor indica menor erro de estimativa de notas nesse recorte, sem comprovar melhor descoberta.
+            Os scores da content-v1 e da seleção geral não são notas estimadas e não recebem MAE.
+            Os candidatos inéditos não têm relevância conhecida: não há Precision@K, Recall@K ou ganho de qualidade medido aqui.</p>
+    </section>
+    <section th:each="strategy, position : ${comparison.strategies}" th:attr="aria-labelledby='strategy-' + ${position.index}">
+        <h2 th:id="'strategy-' + ${position.index}" th:text="${strategy.label}"></h2>
+        <p th:text="'Versão: ' + ${strategy.version}"></p>
+        <p th:if="${strategy.mode.name() == 'GENERAL'}">Seleção geral: sem sinais compartilhados suficientes para personalização.</p>
+        <p th:if="${strategy.mode.name() == 'INSUFFICIENT'}">Afinidade positiva insuficiente com os sinais locais disponíveis.</p>
+        <p th:if="${strategy.items.isEmpty()}">Sem candidatos elegíveis.</p>
+        <ol th:unless="${strategy.items.isEmpty()}"><li th:each="item : ${strategy.items}" th:with="snapshot=${item.candidate.snapshot}">
+            <span th:text="${snapshot.film.title}"></span>
+            <span th:if="${snapshot.film.year != null}" th:text="' (' + ${snapshot.film.year} + ')'"></span>
+            <small class="detail" th:text="'Wikidata: ' + ${snapshot.film.id}"></small>
+            <small class="detail" th:if="${strategy.version != 'general-id-v1'}" th:text="'Score desta estratégia: ' + ${#numbers.formatDecimal(item.score, 1, 4)}"></small>
+            <small class="detail" th:text="'Metadados consultados em (UTC): ' + ${snapshot.fetchedAt}"></small>
+            <small class="detail" th:if="${!snapshot.expiresAt.isAfter(pool.generatedAt)}">Metadados desatualizados.</small>
+        </li></ol>
+    </section>
+    <p>Scores de estratégias diferentes têm escalas distintas: compare as ordenações, sem subtrair scores entre elas.
+        A consulta usa somente dados locais e não treina, ativa ou altera o modelo.</p>
+</main></body>
+</html>

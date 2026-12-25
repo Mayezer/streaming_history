@@ -38,6 +38,12 @@ public class CandidateController {
     @GetMapping("/recommendations/rewatch")
     String rewatch(@RequestParam(defaultValue = "0") int page, Model model) { return list(true, page, model); }
 
+    @GetMapping("/recommendations/comparison")
+    String comparison(Model model) {
+        model.addAttribute("comparison", candidates.comparison());
+        return "recommendation-comparison";
+    }
+
     private String list(boolean rewatch, int page, Model model) {
         if (page < 0 || page > 1_000_000) throw new HistoryProblem(400, "Página inválida.");
         var ranking = rewatch ? candidates.rewatchRecommendations() : candidates.recommendations();

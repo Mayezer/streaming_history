@@ -50,6 +50,13 @@ public class CandidateService {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public RecommendationComparison comparison() {
+        var pool = repository.pool();
+        var evidence = repository.evidence();
+        return RecommendationComparison.compare(models.rank(pool, evidence), ContentRanking.rank(pool, evidence));
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Ranking rewatchRecommendations() {
         var ranking = models.rank(repository.rewatchPool(), repository.evidence());
         var items = ranking.items().stream().sorted(java.util.Comparator

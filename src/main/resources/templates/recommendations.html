@@ -9,6 +9,7 @@
         <a th:href="@{/recommendations/rewatch}" th:attr="aria-current=${rewatch ? 'page' : null}">Rever filmes que já assistiu</a>
     </nav>
     <p><a th:href="@{/recommendations/model}">Modelo — estado e ativação</a></p>
+    <p><a th:href="@{/recommendations/comparison}">Comparar estratégias e avaliar o modelo</a></p>
     <p><a th:href="@{/recommendations/training}">Dados para treino — cobertura e snapshot privado</a></p>
     <p><a th:href="@{/recommendations/feedback}">Filmes sem interesse — desfazer</a></p>
     <p th:text="'Estratégia: ' + ${ranking.strategy}"></p>
