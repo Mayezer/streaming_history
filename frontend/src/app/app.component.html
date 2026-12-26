@@ -15,7 +15,7 @@
     <a routerLink="/statistics" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()"><app-icon name="chart"/>Estatísticas</a>
     <span class="nav-divider" aria-hidden="true"></span>
     <a href="/movies/search"><app-icon name="film"/>Filmes locais</a>
-    <a href="/catalog/search"><app-icon name="search"/>Catálogo Wikidata</a>
+    <a routerLink="/catalog/search" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()"><app-icon name="search"/>Catálogo Wikidata</a>
     <a href="/imports"><app-icon name="upload"/>Importações</a>
     <a href="/data"><app-icon name="shield"/>Controle de dados</a>
   </nav>

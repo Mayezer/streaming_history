@@ -62,6 +62,29 @@ public class CatalogService {
         }
     }
 
+    /** Local presentation reads never invoke the provider, even after cache expiry. */
+    public synchronized Optional<Results> cachedSearch(String title, Integer year, int page) {
+        title = title == null ? "" : title.strip();
+        if (title.length() > 300 || page < 0 || page > 99 || (year != null && (year < 1 || year > 9999)))
+            throw new HistoryProblem(400, "Busca: informe título de até 300 caracteres, ano válido e página entre 1 e 100.");
+        String key = title + "\n" + year + "\n" + page;
+        Results result = searches.get(key);
+        if (result == null) return Optional.empty();
+        return Optional.of(new Results(result.items(), page, result.hasNext(), searchExpiry.get(key).isAfter(Instant.now())
+                ? result.warning() : "Resultados anteriores. O cache da busca venceu; consulte a fonte explicitamente para atualizar."));
+    }
+
+    public Optional<Snapshot> cachedDetail(String id) { validateId(id); return repository.snapshot(id); }
+    public Optional<String> externalId(UUID movieId) { return repository.externalId(movieId); }
+    public boolean enabled() { return enabled; }
+
+    public UUID selectReviewed(String id, UUID target, boolean confirmed, Long revision) {
+        validateId(id);
+        if (!confirmed) throw new HistoryProblem(422, "Confirme que esta é a obra correta antes de associar.");
+        if (revision == null) throw new HistoryProblem(422, "Confira os metadados e a revisão antes de confirmar a identidade.");
+        return repository.associateReviewed(id, target, revision);
+    }
+
     public Detail detail(String id, boolean refresh) {
         validateId(id);
         Optional<Snapshot> cached = repository.snapshot(id);

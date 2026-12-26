@@ -62,7 +62,7 @@ test('discovery preserves server order scores reasons identities states and clas
   await expect(page.locator('.ranking-explanation')).toContainText('não é nota pessoal nem probabilidade');
   await page.locator('.ranking-explanation summary').click();
   await expect(page.getByRole('link', { name: 'Uma origem fictícia' })).toHaveAttribute('href', '/app/movies/' + item.reasons[0]!.movieId);
-  await expect(films.first().getByRole('link', { name: 'O farol fictício' })).toHaveAttribute('href', '/catalog/' + item.id);
+  await expect(films.first().getByRole('link', { name: 'O farol fictício' })).toHaveAttribute('href', '/app/catalog/' + item.id);
   await expect(films.first().getByRole('link', { name: 'Já assisti — dar nota' })).toHaveAttribute('href', '/app/recommendations/' + item.id + '/rating?rewatch=false&page=0');
   await expect(films.first().getByRole('link', { name: 'Interesse e desinteresse' })).toHaveAttribute('href', '/app/recommendations/' + item.id + '/preferences?rewatch=false&page=0');
   await expect(page.getByRole('link', { name: 'Abrir filme local' })).toHaveAttribute('href', '/app/movies/' + item.localId);
@@ -77,7 +77,7 @@ test('discovery preserves server order scores reasons identities states and clas
   await expect(films.first()).toContainText('sem confirmação de oferta atual');
   await expect(films.first()).toContainText('Drama fictício (Q123)');
   await expect(films.first()).toContainText('Drama fictício (Q124)');
-  await expect(films.first().getByRole('link', { name: 'Abrir consulta de disponibilidade' })).toHaveAttribute('href', '/recommendations/' + item.id + '/availability');
+  await expect(films.first().getByRole('link', { name: 'Abrir consulta de disponibilidade' })).toHaveAttribute('href', '/app/recommendations/' + item.id + '/availability?rewatch=false&page=0');
   expect(requests.every(request => request.method === 'GET' && new URL(request.url).origin === 'http://127.0.0.1:4173')).toBe(true);
   expect(await page.evaluate(() => (window as unknown as { violations: string[] }).violations)).toEqual([]);
   expect(errors).toEqual([]);

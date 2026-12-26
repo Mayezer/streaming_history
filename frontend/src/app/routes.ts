@@ -6,6 +6,7 @@ import { StatisticsComponent } from './statistics.component';
 import { RecommendationsComponent } from './recommendations.component';
 import { MovieComponent } from './movie.component';
 import { MovieFormComponent } from './movie-form.component';
+import { CatalogComponent } from './catalog.component';
 import { AssessmentComponent } from './assessment.component';
 
 @Component({
@@ -24,6 +25,11 @@ export const routes: Routes = [
   { path: 'recommendations/feedback', component: AssessmentComponent, data: { mode: 'feedback' }, title: 'Filmes sem interesse — Streaming History' },
   { path: 'recommendations/:id/rating', component: AssessmentComponent, data: { mode: 'rating' }, title: 'Avaliar filme — Streaming History' },
   { path: 'recommendations/:id/preferences', component: AssessmentComponent, data: { mode: 'preferences' }, title: 'Interesse e desinteresse — Streaming History' },
+  { path: 'catalog/update', component: CatalogComponent, data: { mode: 'pool' }, title: 'Atualizar catálogo de descoberta — Streaming History' },
+  { path: 'catalog/search', component: CatalogComponent, data: { mode: 'search' }, title: 'Catálogo Wikidata — Streaming History' },
+  { path: 'catalog/:id', component: CatalogComponent, data: { mode: 'detail' }, title: 'Identidade e metadados — Streaming History' },
+  { path: 'recommendations/:id/availability', component: CatalogComponent, data: { mode: 'availability' }, title: 'Onde assistir no Brasil — Streaming History' },
+  { path: 'movies/:id/catalog', component: CatalogComponent, data: { mode: 'movie' }, title: 'Metadados do filme — Streaming History' },
   { path: 'movies/new', component: MovieFormComponent, data: { mode: 'movie' }, title: 'Cadastrar filme — Streaming History' },
   { path: 'movies/:id/rating', component: AssessmentComponent, data: { mode: 'local' }, title: 'Minha avaliação — Streaming History' },
   { path: 'movies/:id', component: MovieComponent, title: 'Detalhe do filme — Streaming History' },

@@ -94,4 +94,19 @@ class CatalogServiceTest {
         assertThat(repository.associations).isOne();
         assertThat(client.requests).isOne();
     }
+    @Test void frontendCacheReadsNeverFetchEvenWhenExpiredOrMissing() {
+        assertThat(catalog.cachedSearch("Fictício", null, 0)).isEmpty();
+        assertThat(catalog.cachedDetail(FILM.id())).isEmpty();
+        assertThat(client.requests).isZero();
+        var found = catalog.search("Fictício", null, 0);
+        assertThat(catalog.cachedSearch(" Fictício ", null, 0).orElseThrow()).isEqualTo(found);
+        Instant old = Instant.now().minusSeconds(172800);
+        repository.save(new Snapshot(FILM, old, old.plusSeconds(86400)));
+        assertThat(catalog.cachedDetail(FILM.id()).orElseThrow().stale()).isTrue();
+        assertThat(client.requests).isOne();
+        assertThatThrownBy(() -> catalog.cachedSearch("Fictício", null, 100)).isInstanceOf(HistoryProblem.class);
+        assertThatThrownBy(() -> catalog.cachedDetail("bad-id")).isInstanceOf(HistoryProblem.class);
+        assertThat(client.requests).isOne();
+    }
+
 }

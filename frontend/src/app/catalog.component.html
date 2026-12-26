@@ -1,0 +1,135 @@
+<header class="page-heading catalog-heading">
+  <div><h1 #heading tabindex="-1">{{ mode() === 'pool' ? 'Atualizar catálogo de descoberta' : mode() === 'search' ? 'Catálogo Wikidata' : mode() === 'availability' ? 'Onde assistir no Brasil' : 'Identidade e metadados' }}</h1><p>{{ mode() === 'pool' ? 'Amplie os candidatos com uma consulta explícita à fonte.' : mode() === 'availability' ? 'Fonte, modalidade e datas para conferir a oferta.' : 'Confira a obra antes de trazê-la para sua cinemateca.' }}</p></div>
+  <button class="text-action" type="button" (click)="reload()" [disabled]="loading() || saving()">{{ blocked() ? 'Conferir estado atual e recarregar' : 'Reler dados locais' }}</button>
+</header>
+@if (message()) { <div #feedback class="form-feedback" tabindex="-1" role="status"><p>{{ message() }}</p>@if (reference()) { <p>Referência: {{ reference() }}</p> }</div> }
+@if (mode() === 'search') {
+  <p class="catalog-introduction">Dados estruturados CC0, com cobertura e traduções parciais. A busca cobre itens classificados diretamente como filme. O ano filtra somente os resultados de cada página.</p>
+  <form class="catalog-search-form" (submit)="submitSearch($event)" aria-describedby="catalog-search-effect">
+    <fieldset [disabled]="loading() || saving() || blocked() || search()?.enabled === false">
+      <label for="catalog-title">Título<input id="catalog-title" name="title" required maxlength="300" [value]="title()"></label>
+      <label for="catalog-year">Ano (opcional)<input id="catalog-year" name="year" type="number" min="1" max="9999" step="1" [value]="year()"></label>
+      <button class="button primary" type="submit">Buscar no Wikidata</button>
+    </fieldset>
+  </form>
+  <p id="catalog-search-effect" class="section-description">Buscar consulta a fonte externa usando título e página. Nenhuma busca registra visualização ou avaliação. Abrir esta tela, voltar ou recarregar lê somente o cache local.</p>
+}
+<section [attr.aria-busy]="loading() || saving()" aria-label="Dados do catálogo e disponibilidade">
+  @if (loading()) { <p class="loading-state" role="status">{{ saving() ? 'Consultando a busca solicitada…' : 'Lendo dados locais…' }}</p> }
+  @else if (failure()) {
+    <div class="empty-state" role="alert">
+      <h2>{{ failure() === 'missing' ? 'Obra ou metadados não encontrados' : failure() === 'invalid' ? 'Confira os campos e o endereço' : 'Não foi possível carregar os dados' }}</h2>
+      <p>{{ failure() === 'missing' ? 'Consulte a identidade pelo catálogo ou confira o filme local.' : failure() === 'invalid' ? 'Use um título de até 300 caracteres, ano entre 1 e 9999 e página de zero a 99.' : 'Confira o serviço local. Uma falha não confirma ausência de oferta ou de obra.' }}</p>
+      <button class="button secondary" (click)="reload()">Reler cache local</button><a class="text-action" routerLink="/catalog/search">Abrir busca sem filtros</a>
+    </div>
+  }
+  @if (pool(); as p) {
+    <h2>Estado do catálogo</h2><p>{{ p.total }} filme(s) no conjunto local.</p>
+    @if (!p.enabled) { <p class="cache-warning">Catálogo externo desativado. Os candidatos locais continuam disponíveis.</p> }
+    @if (p.running) { <p role="status">Atualização em andamento. O conjunto anterior continua disponível; releia os dados locais ao terminar.</p> }
+    @if (!p.attemptedAt) { <p>Nenhuma atualização realizada.</p> }
+    @else { <p>Última tentativa: {{ p.attemptedAt | date:'dd/MM/yyyy, HH:mm:ss':'UTC' }} (UTC).</p> }
+    @if (p.succeededAt) { <p>Última atualização completa: {{ p.succeededAt | date:'dd/MM/yyyy, HH:mm:ss':'UTC' }} (UTC).</p> }
+    @if (p.failed) { <p class="cache-warning" role="status">Fonte indisponível na última tentativa. Conjunto e metadados anteriores preservados; não há garantia de atualização.</p> }
+    @if (p.stale) { <p class="cache-warning">Conjunto desatualizado. Confira as datas antes de usar os metadados.</p> }
+    <form class="catalog-refresh" (submit)="action($event, 'pool')"><fieldset [disabled]="saving() || blocked() || !p.enabled || p.running"><button class="button primary" type="submit">Atualizar candidatos no Wikidata</button></fieldset></form>
+    <p class="catalog-introduction">Esta ação consulta até 100 filmes no Wikidata para atualizar o conjunto de descoberta. Cobertura parcial, sem medida de popularidade. O intervalo mínimo entre tentativas permanece em um minuto. Nenhuma visualização ou avaliação é registrada.</p>
+    <p class="section-description">Abrir esta tela e reler os dados locais não inicia atualização nem acompanha o progresso automaticamente.</p>
+    <a class="text-action" routerLink="/recommendations">Voltar à descoberta</a>
+  }
+  @if (search(); as result) {
+    @if (result.target) { <p class="catalog-target">Associar à obra local: <a [routerLink]="['/movies', result.target.id]">{{ result.target.title ?? 'Título desconhecido' }}</a>. Ano: {{ result.target.year ?? 'desconhecido' }}. Confira a identidade antes de confirmar.</p> }
+    @if (!result.enabled) { <p class="cache-warning">Catálogo externo desativado. Os dados locais continuam disponíveis.</p> }
+    @if (result.warning) { <p class="cache-warning" role="status">{{ result.warning }}</p> }
+    @if (!result.consulted) { <div class="empty-state"><h2>{{ result.title ? 'Esta busca não está no cache local' : 'Encontre uma obra no catálogo' }}</h2><p>Preencha o título e escolha Buscar no Wikidata para consultar a fonte explicitamente.</p></div> }
+    @else {
+      <h2 class="section-title">Resultados da busca</h2>
+      <p class="section-description">Busca aplicada: {{ result.title }}. Ano: {{ result.year ?? 'qualquer' }}. Página {{ result.number + 1 }}.</p>
+      <ul class="catalog-results">
+        @for (film of result.items; track film.id) {
+          <li><article><h3><a [routerLink]="['/catalog', film.id]" [queryParams]="{movieId: movieId() || null, title: title(), year: year() || null, page: page()}">{{ film.title ?? 'Título desconhecido' }}</a></h3>
+            <p>Ano: {{ film.year ?? 'desconhecido' }}. Wikidata: {{ film.id }}. Revisão: {{ film.revision }}.</p><p>{{ film.description ?? 'Descrição desconhecida' }}</p>
+            <p class="detail">Consulta: {{ film.fetchedAt | date:'dd/MM/yyyy, HH:mm:ss':'UTC' }} (UTC). Validade: {{ film.expiresAt | date:'dd/MM/yyyy, HH:mm:ss':'UTC' }} (UTC).</p>
+            @if (film.stale) { <p class="cache-warning">Metadados desatualizados; confira a revisão no detalhe.</p> }
+          </article></li>
+        } @empty { <li class="empty-state">Nenhum filme nesta página com estes filtros. Você pode continuar nas próximas páginas ou cadastrar uma obra local.</li> }
+      </ul>
+      <nav class="history-pagination" aria-label="Paginação do catálogo">
+        @if (result.number > 0) { <button class="button secondary" [disabled]="saving() || blocked() || !result.enabled" (click)="searchPage(result.number - 1)">Consultar página anterior</button> }
+        <span>Página {{ result.number + 1 }}</span>
+        @if (result.hasNext) { <button class="button secondary" [disabled]="saving() || blocked() || !result.enabled" (click)="searchPage(result.number + 1)">Consultar próxima página</button> }
+      </nav>
+      <p class="section-description">Os controles de paginação consultam a busca solicitada; o serviço reutiliza o cache válido. Voltar e avançar no navegador apenas leem o cache.</p>
+    }
+    <a class="text-action" routerLink="/movies/new">Cadastrar uma obra local</a>
+  }
+  @if (detail(); as d) {
+    @if (d.target) { <p class="catalog-target">Obra local: <a [routerLink]="['/movies', d.target.id]">{{ d.target.title ?? 'Título desconhecido' }}</a>. Ano pessoal: {{ d.target.year ?? 'desconhecido' }}.</p> }
+    @if (d.warning) { <p class="cache-warning" role="status">{{ d.warning }}</p> }
+    @if (!d.id) {
+      <div class="empty-state"><h2>Obra sem identidade Wikidata associada</h2><p>O filme local continua com seus dados pessoais. Busque e confira a identidade antes de associar.</p><a class="button primary" routerLink="/catalog/search" [queryParams]="{movieId: d.target?.id, title: d.target?.title, year: d.target?.year}">Buscar identidade no catálogo</a></div>
+    } @else {
+      <p class="catalog-source-id">Wikidata: {{ d.id }}</p>
+      @if (d.metadata; as m) {
+        <div class="catalog-metadata"><h2>{{ m.title ?? 'Título desconhecido' }}</h2><p>{{ m.description ?? 'Descrição desconhecida' }}</p>
+          <p class="section-description">Descrição estruturada CC0; não é uma sinopse.</p>
+          @if (m.stale) { <p class="cache-warning">Metadados desatualizados. A leitura preserva os dados anteriores sem consultar a fonte.</p> }
+          <dl class="viewing-facts">
+            <div><dt>Título declarado na fonte</dt><dd>{{ m.sourceTitle ?? 'Desconhecido' }}</dd></div>
+            <div><dt>Ano</dt><dd>{{ m.year ?? 'Desconhecido' }}</dd></div><div><dt>Duração em minutos</dt><dd>{{ m.runtimeMinutes ?? 'Desconhecida' }}</dd></div>
+            <div><dt>Revisão na fonte</dt><dd>{{ m.revision }}</dd></div>
+            <div><dt>Consulta (UTC)</dt><dd>{{ m.fetchedAt | date:'dd/MM/yyyy, HH:mm:ss':'UTC' }}</dd></div>
+            <div><dt>Validade do cache (UTC)</dt><dd>{{ m.expiresAt | date:'dd/MM/yyyy, HH:mm:ss':'UTC' }}</dd></div>
+          </dl>
+          <h3>Gêneros</h3><ul>@for (genre of m.genres; track genre.id) { <li>{{ genre.label ?? genre.id }}@if (genre.label) { ({{ genre.id }}) }</li> } @empty { <li>Desconhecidos</li> }</ul>
+          <h3>Direção</h3><ul>@for (director of m.directors; track director.id) { <li>{{ director.label ?? director.id }}@if (director.label) { ({{ director.id }}) }</li> } @empty { <li>Desconhecida</li> }</ul>
+        </div>
+        @if (d.localId) { <p>Esta identidade já está na biblioteca. <a [routerLink]="['/movies', d.localId]">Abrir filme local</a>.</p> }
+        @if (d.localId && d.target && d.target.id !== d.localId) { <p class="cache-warning">Esta identidade pertence a outra obra local. Nenhuma obra ou sessão será unida.</p> }
+        @if (!d.localId) {
+          <form class="catalog-confirmation" (submit)="action($event, 'select')" aria-describedby="catalog-selection-effect">
+            <fieldset [disabled]="saving() || blocked()"><legend>Confirmar identidade</legend>
+              <input type="hidden" name="revision" [value]="m.revision">@if (d.target) { <input type="hidden" name="movieId" [value]="d.target.id"> }
+              <label class="checkbox-label"><input type="checkbox" name="confirmed" value="true" required [checked]="identityConfirmed()" (change)="identityConfirmed.set($any($event.target).checked)">Confirmo que esta é a obra correta.</label>
+              <button class="button primary" type="submit">{{ d.target ? 'Associar à obra local' : 'Adicionar à biblioteca local' }}</button>
+            </fieldset>
+          </form>
+          <p id="catalog-selection-effect" class="section-description">Esta ação não registra visualização nem avaliação. Título e ano pessoais, notas e sessões serão preservados. Obras com títulos iguais continuam separadas.</p>
+        }
+        <a class="button secondary" [routerLink]="['/recommendations', d.id, 'availability']">Onde assistir no Brasil</a>
+      } @else { <div class="empty-state"><h2>Metadados ainda desconhecidos</h2><p>Consulte a fonte explicitamente para conferir esta identidade. Abrir o endereço não faz uma consulta externa.</p></div> }
+      <form class="catalog-refresh" (submit)="action($event, 'refresh')"><fieldset [disabled]="saving() || blocked() || !d.enabled">
+        @if (d.target) { <input type="hidden" name="movieId" [value]="d.target.id"> }
+        <button class="button secondary" type="submit">Consultar metadados no Wikidata</button>
+      </fieldset></form>
+      @if (!d.enabled) { <p class="cache-warning">Catálogo externo desativado. A confirmação usa somente os metadados locais.</p> }
+      <p class="section-description">Consultar metadados usa apenas a identidade desta obra. Falhas preservam o cache anterior.</p>
+    }
+    <a class="text-action" routerLink="/catalog/search" [queryParams]="{movieId: d.target?.id, title: title() || null, year: year() || null, page: page()}">Voltar à busca</a>
+  }
+  @if (availability(); as a) {
+    <p>Identidade consultada: <a [routerLink]="['/catalog', a.id]">Wikidata {{ a.id }}</a>. País: Brasil (BR).</p>
+    @if (!a.enabled) { <p class="cache-warning">Consulta externa desativada ou sem chave configurada. Informação atual desconhecida.</p> }
+    @if (a.warning) { <p role="status" class="cache-warning">{{ a.warning }}</p> }
+    @if (!a.known) { <div class="empty-state"><h2>Disponibilidade ainda desconhecida</h2><p>Escolha Consultar disponibilidade BR para solicitar a informação à fonte.</p></div> }
+    @else {
+      @if (a.stale) { <p class="cache-warning">Disponibilidade desatualizada. Informações anteriores, sem confirmação de oferta atual.</p> } @else { <p>Consulta recente; a oferta pode ter mudado.</p> }
+      @if (!a.identityKnown) { <p>Identidade IMDb ausente ou ambígua no Wikidata. A fonte de disponibilidade não foi consultada.</p> }
+      @else {
+        <ul class="catalog-offers">@for (offer of a.offers; track $index) {
+          <li><strong>{{ offer.service }}</strong><span>{{ offer.modality }}@if (offer.addon) { ({{ offer.addon }}) }</span>
+            @if (offer.link) { <a [href]="offer.link" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Conferir na fonte<span class="visually-hidden"> (abre em nova aba)</span></a> }
+            @if (offer.expiresAt) { <span class="detail">Validade informada: {{ offer.expiresAt | date:'dd/MM/yyyy, HH:mm:ss':'UTC' }} (UTC).</span> }
+          </li>
+        } @empty { <li>Não há informação de oferta BR nesta fonte. Isso não significa que o filme não esteja em nenhum serviço.</li> }</ul>
+      }
+      <dl class="viewing-facts"><div><dt>Consulta (UTC)</dt><dd>{{ a.fetchedAt | date:'dd/MM/yyyy, HH:mm:ss':'UTC' }}</dd></div><div><dt>Validade do cache (UTC)</dt><dd>{{ a.expiresAt | date:'dd/MM/yyyy, HH:mm:ss':'UTC' }}</dd></div></dl>
+    }
+    @if (a.attemptedAt) { <p>Última tentativa: {{ a.attemptedAt | date:'dd/MM/yyyy, HH:mm:ss':'UTC' }} (UTC).</p> }
+    <form class="catalog-refresh" (submit)="action($event, 'availability')"><fieldset [disabled]="saving() || blocked() || !a.enabled"><button type="submit" class="button primary">Consultar disponibilidade BR</button></fieldset></form>
+    <p class="section-description">Uma consulta por filme solicitado; o serviço reutiliza o cache válido por até 24 horas e mantém o intervalo entre tentativas. Usa identificação Wikidata/IMDb.</p>
+    <p class="catalog-attribution">Informações de disponibilidade fornecidas por <a href="https://www.movieofthenight.com/about/api" rel="noreferrer">Streaming Availability API by Movie of the Night</a>. Cobertura parcial; assinatura não confirma inclusão no seu plano. Confirme região, preço e condições no serviço.</p>
+    <a class="text-action" [routerLink]="rewatch() ? '/recommendations/rewatch' : '/recommendations'" [queryParams]="rewatch() ? {page: page()} : {}">Voltar às recomendações</a>
+  }
+</section>
+@if (mode() !== 'availability') { <p class="catalog-attribution">Fonte: <a href="https://www.wikidata.org" rel="noreferrer">Wikidata</a>. <a href="https://www.wikidata.org/wiki/Wikidata:Licensing" rel="noreferrer">Dados estruturados CC0</a>. Metadados não substituem seus dados pessoais.</p> }

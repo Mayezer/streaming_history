@@ -53,7 +53,7 @@ test('detail preserves identity precision unknowns ratings and Angular session l
   await expect(page.locator('.viewing-list > li').last()).toContainText('Conclusão desconhecida');
   await expect(page.getByRole('link', { name: 'Editar visualização', exact: true }).first()).toHaveAttribute('href', '/app/viewings/' + eventId + '/edit');
   await expect(page.getByRole('link', { name: 'Avaliar filme', exact: true })).toHaveAttribute('href', '/app/movies/' + movieId + '/rating');
-  await expect(page.getByRole('link', { name: 'Metadados na interface clássica' })).toHaveAttribute('href', '/movies/' + movieId);
+  await expect(page.getByRole('link', { name: 'Identidade e metadados' })).toHaveAttribute('href', '/app/movies/' + movieId + '/catalog');
   expect(await page.evaluate(() => ({ local: localStorage.length, session: sessionStorage.length }))).toEqual({ local: 0, session: 0 });
   expect(await page.evaluate(() => (window as unknown as { violations: string[] }).violations)).toEqual([]);
   expect(errors).toEqual([]); expect(mutations).toEqual([]);

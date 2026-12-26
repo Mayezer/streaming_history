@@ -39,13 +39,13 @@
       <div class="empty-state"><app-icon name="film"/>
         @if (report.total > 0 && report.number > 0) { <h3>Esta página ficou sem filmes.</h3><p>A lista pode ter mudado. Volte à primeira página para consultar as recomendações atuais.</p><a class="button primary" routerLink="/recommendations/rewatch">Voltar à primeira página</a> }
         @else if (rewatch) { <h3>Ainda não há filmes para rever.</h3><p>A lista reúne filmes avaliados ou com atividade e identidade Wikidata nos metadados locais. Confira os vínculos e os filmes sem interesse.</p><a class="button secondary" routerLink="/history">Consultar histórico</a> }
-        @else { <h3>Nenhum candidato elegível agora.</h3><p>Isso não significa que você já viu todos os filmes. Confira o estado do catálogo, as identidades e as exclusões. A atualização externa está na interface clássica.</p><a class="button secondary" href="/recommendations">Abrir controles de descoberta</a> }
+        @else { <h3>Nenhum candidato elegível agora.</h3><p>Isso não significa que você já viu todos os filmes. Confira o estado do catálogo, as identidades e as exclusões. A atualização externa exige uma ação explícita nos controles de descoberta.</p><a class="button secondary" routerLink="/catalog/update">Abrir controles de descoberta</a> }
       </div>
     } @else {
       <ol class="discovery-list" [start]="report.number * 25 + 1" aria-label="Filmes em ordem de recomendação">
         @for (film of report.items; track film.id) {
           <li><article [attr.aria-labelledby]="'film-' + film.id">
-            <header class="discovery-film-heading"><div><h3 [id]="'film-' + film.id"><a [href]="'/catalog/' + film.id">{{ film.title ?? 'Título desconhecido' }}</a></h3><p>{{ film.metadata.year ?? 'Ano desconhecido' }}<span class="discovery-id">{{ film.id }}</span>@if (film.interested) { <span class="interest-label">Interesse registrado</span> }</p></div><div class="discovery-score"><span>{{ report.model?.inUse ? 'Score do modelo' : 'Afinidade' }}</span><strong>{{ film.score | number:'1.4-4':'pt' }}</strong>@if (rewatch) { <span>Minha avaliação: {{ film.ratingLabel }}</span> }</div></header>
+            <header class="discovery-film-heading"><div><h3 [id]="'film-' + film.id"><a [routerLink]="['/catalog', film.id]">{{ film.title ?? 'Título desconhecido' }}</a></h3><p>{{ film.metadata.year ?? 'Ano desconhecido' }}<span class="discovery-id">{{ film.id }}</span>@if (film.interested) { <span class="interest-label">Interesse registrado</span> }</p></div><div class="discovery-score"><span>{{ report.model?.inUse ? 'Score do modelo' : 'Afinidade' }}</span><strong>{{ film.score | number:'1.4-4':'pt' }}</strong>@if (rewatch) { <span>Minha avaliação: {{ film.ratingLabel }}</span> }</div></header>
             <div class="discovery-reasons">
               @if (report.model?.inUse) {
                 <p>Intercepto: {{ report.model?.intercept | number:'1.4-4':'pt' }}. O score pode ficar fora de 0–10.</p>
@@ -77,7 +77,7 @@
                   }
                   @if (film.availability.attemptedAt) { <p>Última tentativa: {{ film.availability.attemptedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC).</p> }
                   <p>Fonte: <a href="https://www.movieofthenight.com/about/api" rel="noreferrer">Streaming Availability API by Movie of the Night</a>. Identificação Wikidata/IMDb. Cobertura parcial; assinatura não confirma inclusão no seu plano. Confirme região, preço e condições no serviço.</p>
-                  <a class="text-action" [href]="'/recommendations/' + film.id + '/availability'">Abrir consulta de disponibilidade<app-icon name="arrow"/></a>
+                  <a class="text-action" [routerLink]="['/recommendations', film.id, 'availability']" [queryParams]="{rewatch: rewatch, page: report.number}">Abrir consulta de disponibilidade<app-icon name="arrow"/></a>
                 </section>
               </div>
             </details>
@@ -96,7 +96,7 @@
         @if (!report.catalogEnabled) { <p>Catálogo externo desativado. A consulta aos candidatos locais continua disponível.</p> }
         @if (report.refreshRunning) { <p role="status">Atualização em andamento. O conjunto anterior continua disponível; atualize a lista local ao terminar.</p> }
         <p>Fonte: <a href="https://www.wikidata.org/wiki/Wikidata:Licensing" rel="noreferrer">Wikidata, dados estruturados CC0</a>. Até 100 filmes por atualização externa; cobertura parcial, sem medida de popularidade.</p>
-        <a class="text-action" href="/recommendations">Abrir controles de descoberta<app-icon name="arrow"/></a>
+        <a class="text-action" routerLink="/catalog/update">Abrir controles de descoberta<app-icon name="arrow"/></a>
       } @else { <p>{{ report.pool.total | number:'1.0-0':'pt' }} filme(s) avaliado(s) ou com atividade e metadados locais.</p> }
       <p>Filmes vistos sem identidade Wikidata e itens ainda não conciliados podem aparecer na descoberta; títulos iguais não comprovam a mesma obra.</p>
       @if (report.pool.unresolved > 0) { <p><a href="/imports">{{ report.pool.unresolved | number:'1.0-0':'pt' }} item(ns) de importação aguarda(m) conciliação.</a></p> }
@@ -104,4 +104,4 @@
     <p class="updated-at">Lista consultada em {{ report.pool.generatedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC). Atualize a lista local para aplicar mudanças em notas, histórico, interesse ou modelo.</p>
   }
 </div>
-<aside class="discovery-controls" aria-label="Ações e limites das recomendações"><p>Abrir esta tela ou atualizar a lista lê somente dados locais. Enviar uma reação em “Já assisti — dar nota” confirma a primeira visualização quando ainda não existe nenhuma; interesse e desinteresse não registram consumo. Consultas externas continuam nos controles clássicos.</p><div><a routerLink="/recommendations/feedback">Filmes sem interesse — desfazer</a><a href="/recommendations/comparison">Comparar estratégias</a><a href="/recommendations/training">Dados para treino</a></div></aside>
+<aside class="discovery-controls" aria-label="Ações e limites das recomendações"><p>Abrir esta tela ou atualizar a lista lê somente dados locais. Enviar uma reação em “Já assisti — dar nota” confirma a primeira visualização quando ainda não existe nenhuma; interesse e desinteresse não registram consumo. Catálogo e disponibilidade têm ações explícitas nas suas próprias telas.</p><div><a routerLink="/recommendations/feedback">Filmes sem interesse — desfazer</a><a href="/recommendations/comparison">Comparar estratégias</a><a href="/recommendations/training">Dados para treino</a></div></aside>

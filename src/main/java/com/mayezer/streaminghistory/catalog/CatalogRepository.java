@@ -46,8 +46,25 @@ public class CatalogRepository {
 
     @Transactional
     public UUID associate(String externalId, UUID target) {
+        return associate(externalId, target, null);
+    }
+
+    @Transactional
+    public UUID associateReviewed(String externalId, UUID target, long revision) {
+        return associate(externalId, target, revision);
+    }
+
+    private UUID associate(String externalId, UUID target, Long revision) {
         // Serializa a mesma identidade inclusive quando ainda não existe linha para bloquear.
         jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", "WIKIDATA:" + externalId);
+        if (revision != null) {
+            var versions = jdbc.queryForList("""
+                    SELECT (document->>'revision')::bigint FROM catalog_metadata
+                    WHERE provider = 'WIKIDATA' AND external_id = ? FOR UPDATE
+                    """, Long.class, externalId);
+            if (versions.isEmpty() || !revision.equals(versions.getFirst()))
+                throw new HistoryProblem(409, "Os metadados mudaram ou não estão mais disponíveis. Recarregue e confira a identidade e a revisão antes de confirmar.");
+        }
         var existing = localId(externalId);
         if (existing.isPresent()) {
             if (target != null && !target.equals(existing.get())) conflict();
