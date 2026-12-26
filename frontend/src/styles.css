@@ -159,6 +159,46 @@ main { max-width: 1100px; margin: 0 auto; padding: 39px 0 18px; }
 .history-pagination { display: flex; justify-content: flex-end; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 24px; }
 .history-pagination > span { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .error-state .text-action { margin-left: 18px; }
+.statistics-heading { align-items: flex-start; }
+.statistics-heading > a { flex-shrink: 0; }
+.statistics-filters { display: flex; flex-wrap: wrap; gap: 16px 20px; align-items: flex-end; padding: 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.statistics-filters label { display: grid; gap: 7px; min-width: 0; flex: 1 1 160px; color: var(--muted); font-size: 13px; }
+.statistics-filters input { width: 100%; min-width: 0; min-height: 44px; padding: 9px 11px; border: 1px solid #526174; border-radius: 6px; background: var(--canvas); color: var(--ink); font-size: 14px; }
+.statistics-filters input:focus-visible { outline-offset: 2px; }
+.statistics-filters .filter-help { flex-basis: 100%; margin: 0; }
+.statistics-period { margin-bottom: 16px; color: var(--muted); font-size: 14px; }
+.statistics-metrics dd.average-value { font-size: clamp(20px, 2vw, 30px); letter-spacing: -.5px; }
+.undated-note { margin: 14px 0 26px; padding-left: 14px; border-left: 2px solid var(--accent); color: var(--muted); font-size: 13px; max-width: 80ch; }
+.distribution { margin-top: 36px; }
+.distribution h3 { font-family: 'Trebuchet MS', system-ui, sans-serif; font-size: 20px; font-weight: 600; margin-bottom: 12px; }
+.distribution .section-description { max-width: 80ch; margin-bottom: 10px; }
+.distribution-scale, .distribution-empty { color: var(--muted); font-size: 12px; }
+.distribution-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.distribution-table caption { text-align: left; color: var(--muted); font-size: 12px; padding: 8px 0 12px; }
+.distribution-table th, .distribution-table td { border-bottom: 1px solid var(--line); padding: 15px 12px; text-align: left; vertical-align: middle; }
+.distribution-table thead th { color: var(--muted); font-size: 12px; font-weight: 500; border-top: 1px solid var(--line); }
+.distribution-table th:first-child { padding-left: 0; width: 38%; }
+.distribution-table th:nth-child(2) { width: 20%; }
+.distribution-table th:last-child, .distribution-table td:last-child { padding-right: 0; }
+.distribution-table tbody th { font-weight: 500; }
+.genre-id { display: block; color: var(--muted); font-size: 11px; margin-top: 3px; }
+.distribution-value { display: inline-block; min-width: 3ch; margin-right: 16px; }
+.distribution-table meter { width: calc(100% - 7ch - 16px); height: 10px; vertical-align: middle; border: 0; border-radius: 4px; background: var(--line); }
+.distribution-table meter::-webkit-meter-bar { background: var(--line); border: 0; border-radius: 4px; }
+.distribution-table meter::-webkit-meter-optimum-value { background: var(--accent); border-radius: 4px; }
+.distribution-table meter::-moz-meter-bar { background: var(--accent); border-radius: 4px; }
+@media (max-width: 600px) {
+  .statistics-heading { flex-direction: column; gap: 8px; }
+  .statistics-filters { padding: 20px 16px; gap: 16px 12px; }
+  .statistics-filters label { flex-basis: 100%; }
+  .statistics-metrics dd.average-value { font-size: 21px; }
+  .distribution-table { font-size: 13px; }
+  .distribution-table th, .distribution-table td { padding: 14px 7px; }
+  .distribution-table th:first-child { width: 43%; }
+  .distribution-table th:nth-child(2) { width: 27%; }
+  .distribution-value { display: block; margin: 0 0 7px; }
+  .distribution-table meter { width: 100%; }
+}
 @media (max-width: 1200px) {
   .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .history-columns { display: none; }
@@ -254,7 +294,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 39px 0 18px; }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes cinema-reveal { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   .cinema-entry { animation: cinema-reveal 420ms ease-out both; }
-  .history-heading { animation: cinema-reveal 260ms ease-out both; }
+  .history-heading, .statistics-heading { animation: cinema-reveal 260ms ease-out both; }
   .button, .main-nav a { transition: background-color 160ms ease-out, border-color 160ms ease-out; }
   .button:active { transform: translateY(1px); }
 }

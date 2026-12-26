@@ -39,4 +39,15 @@ public class FrontendService {
                 movie.year(), movie.total(), movie.lastDate(), movie.ratingLabel())).toList();
         return new FrontendHistory(movies, page.number(), page.total(), page.hasNext(), FrontendHistory.reactionOptions());
     }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public FrontendStatistics statistics(StatisticsData.Filter filter) {
+        var report = statistics.report(filter);
+        var summary = report.summary();
+        return new FrontendStatistics(new FrontendStatistics.Summary(summary.films(), summary.viewings(),
+                summary.ratedFilms(), summary.averageLabel(), summary.undatedViewings()),
+                report.periods().stream().map(row -> new FrontendStatistics.Period(row.year(), row.films(), row.viewings())).toList(),
+                report.genres().stream().map(row -> new FrontendStatistics.Genre(row.id(), row.label(), row.films(), row.viewings())).toList(),
+                report.generatedAt());
+    }
 }

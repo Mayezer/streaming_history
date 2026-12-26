@@ -130,4 +130,63 @@ class FrontendWebTest {
         mvc.perform(get("/app/history").param("page", "2")).andExpect(forwardedUrl("/ui/index.html"));
         verifyNoInteractions(service);
     }
+
+    @Test void statisticsBindsInclusiveDatesAndExposesOnlyTheExplicitReadContract() throws Exception {
+        var filter = new com.mayezer.streaminghistory.statistics.StatisticsData.Filter(
+                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 2));
+        when(service.statistics(filter)).thenReturn(new FrontendStatistics(
+                new FrontendStatistics.Summary(2, 3, 1, "0,00", 4),
+                List.of(new FrontendStatistics.Period(2026, 2, 3)),
+                List.of(new FrontendStatistics.Genre("Q123", "<script>Gênero</script>", 1, 2),
+                        new FrontendStatistics.Genre(null, null, 1, 1)), Instant.EPOCH));
+        mvc.perform(get("/api/frontend/statistics").param("from", "2026-01-01").param("to", "2026-01-02"))
+                .andExpect(status().isOk()).andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(jsonPath("$.summary.films").value(2)).andExpect(jsonPath("$.summary.viewings").value(3))
+                .andExpect(jsonPath("$.summary.ratedFilms").value(1)).andExpect(jsonPath("$.summary.averageLabel").value("0,00"))
+                .andExpect(jsonPath("$.summary.undatedViewings").value(4))
+                .andExpect(jsonPath("$.summary.averageRating").doesNotExist())
+                .andExpect(jsonPath("$.periods[0].year").value(2026)).andExpect(jsonPath("$.periods[0].films").value(2))
+                .andExpect(jsonPath("$.periods[0].viewings").value(3))
+                .andExpect(jsonPath("$.genres[0].id").value("Q123"))
+                .andExpect(jsonPath("$.genres[0].label").value("<script>Gênero</script>"))
+                .andExpect(jsonPath("$.genres[1].id").isEmpty()).andExpect(jsonPath("$.genres[1].label").isEmpty())
+                .andExpect(jsonPath("$.generatedAt").value("1970-01-01T00:00:00Z"))
+                .andExpect(jsonPath("$.reactions").doesNotExist()).andExpect(jsonPath("$.movies").doesNotExist())
+                .andExpect(header().string("Cache-Control", containsString("no-store")))
+                .andExpect(header().string("Content-Security-Policy", not(containsString("unsafe-"))))
+                .andExpect(header().string("X-Frame-Options", "DENY"));
+        verify(service).statistics(filter);
+    }
+
+    @Test void malformedStatisticsDatesReturnSafeJsonBeforeCallingTheService() throws Exception {
+        for (var invalid : List.of(new String[]{"from", "not-a-date"}, new String[]{"to", "2026-02-30"})) {
+            mvc.perform(get("/api/frontend/statistics").param(invalid[0], invalid[1]))
+                    .andExpect(status().isBadRequest()).andExpect(content().contentTypeCompatibleWith("application/json"))
+                    .andExpect(jsonPath("$.message").value("Período inválido: confira as datas."))
+                    .andExpect(jsonPath("$.reference").isString())
+                    .andExpect(header().string("Cache-Control", containsString("no-store")));
+        }
+        verifyNoInteractions(service);
+    }
+
+    @Test void statisticsDomainAndReadFailuresStayPrivateAndRecoverable() throws Exception {
+        when(service.statistics(any())).thenThrow(new HistoryProblem(400, "Período inválido."));
+        mvc.perform(get("/api/frontend/statistics").param("from", "2026-12-31").param("to", "2026-01-01"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("Período inválido."));
+        doThrow(new DataAccessResourceFailureException("PRIVATE_DATABASE_DETAILS")).when(service).statistics(any());
+        mvc.perform(get("/api/frontend/statistics")).andExpect(status().isServiceUnavailable())
+                .andExpect(content().string(not(containsString("PRIVATE_DATABASE_DETAILS"))));
+        doThrow(new IllegalStateException("PRIVATE_TRACE")).when(service).statistics(any());
+        mvc.perform(get("/api/frontend/statistics")).andExpect(status().isInternalServerError())
+                .andExpect(content().string(not(containsString("PRIVATE_TRACE"))));
+    }
+
+    @Test void statisticsKeepsOriginHostCsrfAndReadOnlyMethods() throws Exception {
+        mvc.perform(get("/api/frontend/statistics").header("Origin", "https://example.com")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/frontend/statistics").with(request -> { request.setServerName("example.com"); return request; })).andExpect(status().isForbidden());
+        mvc.perform(post("/api/frontend/statistics")).andExpect(status().isForbidden());
+        mvc.perform(post("/api/frontend/statistics").with(csrf())).andExpect(status().isMethodNotAllowed());
+        mvc.perform(get("/app/statistics").param("from", "2026-01-01")).andExpect(forwardedUrl("/ui/index.html"));
+        verifyNoInteractions(service);
+    }
 }

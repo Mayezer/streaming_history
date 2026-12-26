@@ -12,7 +12,7 @@
     <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" ariaCurrentWhenActive="page" (click)="closeMenu()"><app-icon name="home"/>Início</a>
     <a routerLink="/history" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()"><app-icon name="history"/>Meu histórico</a>
     <a href="/recommendations"><app-icon name="discover"/>Descobrir filmes</a>
-    <a href="/statistics"><app-icon name="chart"/>Estatísticas</a>
+    <a routerLink="/statistics" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()"><app-icon name="chart"/>Estatísticas</a>
     <span class="nav-divider" aria-hidden="true"></span>
     <a href="/movies/search"><app-icon name="film"/>Filmes locais</a>
     <a href="/catalog/search"><app-icon name="search"/>Catálogo Wikidata</a>

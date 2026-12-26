@@ -20,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.mayezer.streaminghistory.frontend.FrontendService;
 import com.mayezer.streaminghistory.frontend.FrontendHistory;
+import com.mayezer.streaminghistory.frontend.FrontendStatistics;
+import com.mayezer.streaminghistory.statistics.StatisticsData;
 import com.mayezer.streaminghistory.catalog.CatalogRepository;
 import com.mayezer.streaminghistory.catalog.CatalogData.Film;
 import com.mayezer.streaminghistory.catalog.CatalogData.Named;
@@ -146,6 +148,21 @@ class FrontendIntegrationTest {
             assertThat(invalid.statusCode()).isEqualTo(400);
             assertThat(invalid.headers().firstValue("Content-Type").orElseThrow()).contains("application/json");
             assertThat(invalid.body()).contains("Filtros inválidos", "reactions").doesNotContain("stackTrace", "java.time");
+            var statisticsApi = get(client, "/api/frontend/statistics?from=2026-01-01&to=2026-01-01");
+            assertThat(statisticsApi.statusCode()).isEqualTo(200);
+            assertThat(statisticsApi.headers().firstValue("Cache-Control").orElseThrow()).contains("no-store");
+            var report = JsonMapper.builder().build().readTree(statisticsApi.body());
+            assertThat(report.path("summary").path("viewings").asLong()).isZero();
+            assertThat(report.path("summary").path("averageLabel").asString()).isEqualTo("Sem avaliações");
+            assertThat(report.path("periods").size()).isZero();
+            assertThat(report.path("genres").size()).isZero();
+            for (String query : List.of("from=not-a-date", "from=2026-12-31&to=2026-01-01", "to=%2B10000-01-01")) {
+                var rejected = get(client, "/api/frontend/statistics?" + query);
+                assertThat(rejected.statusCode()).isEqualTo(400);
+                assertThat(rejected.headers().firstValue("Content-Type").orElseThrow()).contains("application/json");
+                assertThat(rejected.headers().firstValue("Cache-Control").orElseThrow()).contains("no-store");
+                assertThat(rejected.body()).contains("Período inválido").doesNotContain("stackTrace", "java.time");
+            }
         }
     }
 
@@ -323,6 +340,127 @@ class FrontendIntegrationTest {
             assertThat(result.summary().averageLabel()).isEqualTo("0,00");
             assertThat(result.recent().getFirst().ratingLabel()).isEqualTo("Deslike");
             assertThat(result.recent().getFirst().title()).isEqualTo("Antes da alteração");
+        } finally {
+            reset(statistics);
+            jdbc.execute("TRUNCATE movie CASCADE");
+        }
+    }
+
+    StatisticsData.Filter dates(String from, String to) {
+        return new StatisticsData.Filter(from == null ? null : LocalDate.parse(from), to == null ? null : LocalDate.parse(to));
+    }
+
+    void assertStatisticsParity(StatisticsData.Filter filter) {
+        var expected = statistics.report(filter);
+        var actual = frontend.statistics(filter);
+        var summary = expected.summary();
+        assertThat(actual.summary()).isEqualTo(new FrontendStatistics.Summary(summary.films(), summary.viewings(),
+                summary.ratedFilms(), summary.averageLabel(), summary.undatedViewings()));
+        assertThat(actual.periods()).containsExactlyElementsOf(expected.periods().stream().map(row ->
+                new FrontendStatistics.Period(row.year(), row.films(), row.viewings())).toList());
+        assertThat(actual.genres()).containsExactlyElementsOf(expected.genres().stream().map(row ->
+                new FrontendStatistics.Genre(row.id(), row.label(), row.films(), row.viewings())).toList());
+        assertThat(actual.generatedAt()).isNotNull();
+    }
+
+    @Test void angularStatisticsMatchesJavaForInclusiveOneSidedAndEmptyPeriodsWithNoWrites() {
+        UUID zero = movie("Homônimo fictício", "2025-12-31", "0");
+        event(zero, LocalDate.of(2026, 1, 1)); event(zero, null);
+        movie("Homônimo fictício", "2026-01-02", "10");
+        movie("Sem avaliação", "UNKNOWN", null);
+        movie("Somente avaliado", null, "10");
+        var events = jdbc.queryForList("SELECT * FROM viewing_event ORDER BY id");
+        var preferences = jdbc.queryForList("SELECT * FROM personal_rating ORDER BY movie_id");
+        for (var filter : List.of(dates(null, null), dates("2026-01-01", "2026-01-02"),
+                dates("2026-01-01", "2026-01-01"), dates(null, "2025-12-31"),
+                dates("2026-01-02", null), dates("2027-01-01", null))) assertStatisticsParity(filter);
+        assertThat(frontend.statistics(dates(null, null)).summary())
+                .isEqualTo(new FrontendStatistics.Summary(3, 5, 2, "5,00", 2));
+        assertThat(frontend.statistics(dates("2026-01-01", "2026-01-02")).summary())
+                .isEqualTo(new FrontendStatistics.Summary(2, 2, 2, "5,00", 2));
+        assertThat(frontend.statistics(dates("2026-01-01", "2026-01-01")).summary().averageLabel()).isEqualTo("0,00");
+        assertThat(frontend.statistics(dates(null, null)).periods()).containsExactly(
+                new FrontendStatistics.Period(2026, 2, 2), new FrontendStatistics.Period(2025, 1, 1));
+        assertThat(jdbc.queryForList("SELECT * FROM viewing_event ORDER BY id")).isEqualTo(events);
+        assertThat(jdbc.queryForList("SELECT * FROM personal_rating ORDER BY movie_id")).isEqualTo(preferences);
+    }
+
+    @Test void angularStatisticsPreservesLocalOldGenreIdentitiesDuplicatesUnknownsAndOverlap() {
+        UUID first = movie("Fictício", "2026-01-01", null);
+        event(first, LocalDate.of(2026, 1, 1));
+        movie("Sem gênero", "UNKNOWN", null);
+        var catalog = new CatalogRepository(jdbc);
+        var old = java.time.Instant.parse("2025-01-01T00:00:00Z");
+        catalog.save(new Snapshot(new Film("Q999777102", "Título fictício", null, null, null, null,
+                List.of(new Named("Q123", "Mesmo nome"), new Named("Q123", "Mesmo nome"),
+                        new Named("Q124", "Mesmo nome"), new Named("Q125", null)), List.of(), 1), old, old.plusSeconds(1)));
+        catalog.associate("Q999777102", first);
+        var metadata = jdbc.queryForList("SELECT * FROM catalog_metadata ORDER BY external_id");
+        assertStatisticsParity(dates(null, null));
+        assertThat(frontend.statistics(dates(null, null)).genres()).containsExactly(
+                new FrontendStatistics.Genre("Q123", "Mesmo nome", 1, 2),
+                new FrontendStatistics.Genre("Q124", "Mesmo nome", 1, 2),
+                new FrontendStatistics.Genre("Q125", null, 1, 2),
+                new FrontendStatistics.Genre(null, null, 1, 1));
+        assertThat(jdbc.queryForList("SELECT * FROM catalog_metadata ORDER BY external_id")).isEqualTo(metadata);
+    }
+
+    @Test void angularStatisticsKeepsMissingRatingsDistinctFromZeroAndReflectsEditsAndDeletions() {
+        UUID id = movie("Somente avaliado", null, "10");
+        var empty = frontend.statistics(dates(null, null));
+        assertThat(empty.summary()).isEqualTo(new FrontendStatistics.Summary(0, 0, 0, "Sem avaliações", 0));
+        assertThat(empty.periods()).isEmpty(); assertThat(empty.genres()).isEmpty();
+        UUID unrated = movie("Sem avaliação", "UNKNOWN", null);
+        assertThat(frontend.statistics(dates(null, null)).summary().averageLabel()).isEqualTo("Sem avaliações");
+        ratings.save(unrated, "0", 0L);
+        assertThat(frontend.statistics(dates(null, null)).summary().averageLabel()).isEqualTo("0,00");
+        event(id, LocalDate.of(2026, 1, 1));
+        assertThat(frontend.statistics(dates(null, null)).summary().averageLabel()).isEqualTo("5,00");
+        ratings.save(unrated, "10", ratings.rating(unrated).version());
+        assertThat(frontend.statistics(dates(null, null)).summary().averageLabel()).isEqualTo("10,00");
+        var activity = history.viewings(unrated, 0).items().getFirst();
+        history.delete(activity.id(), activity.version(), true);
+        assertStatisticsParity(dates(null, null));
+        assertThat(frontend.statistics(dates(null, null)).summary().viewings()).isOne();
+        assertThat(ratings.rating(unrated).scoreTenths()).isEqualTo(100);
+    }
+
+    @Test void angularStatisticsDelegatesInvalidPeriodsToTheExistingJavaValidation() {
+        for (var invalid : List.of(dates("2026-12-31", "2026-01-01"),
+                dates("0000-01-01", null), dates(null, "+10000-01-01"))) {
+            assertThatThrownBy(() -> frontend.statistics(invalid)).isInstanceOfSatisfying(HistoryProblem.class,
+                    problem -> assertThat(problem.status()).isEqualTo(400));
+        }
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void angularStatisticsDelegatesInsideOneReadOnlySnapshotDuringConcurrentChanges() throws Exception {
+        UUID id = movie("Antes", "2026-01-01", "0");
+        var read = new CountDownLatch(1); var resume = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            assertThat(jdbc.queryForObject("SHOW transaction_isolation", String.class)).isEqualTo("repeatable read");
+            assertThat(jdbc.queryForObject("SHOW transaction_read_only", String.class)).isEqualTo("on");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM movie", Long.class)).isOne();
+            read.countDown();
+            assertThat(resume.await(10, TimeUnit.SECONDS)).isTrue();
+            return invocation.callRealMethod();
+        }).when(statistics).report(any());
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var request = executor.submit(() -> frontend.statistics(dates(null, null)));
+            try {
+                assertThat(read.await(10, TimeUnit.SECONDS)).isTrue();
+                ratings.save(id, "10", ratings.rating(id).version());
+                movie("Depois", "2025-01-01", null);
+            } finally { resume.countDown(); }
+            var result = request.get(10, TimeUnit.SECONDS);
+            assertThat(result.summary()).isEqualTo(new FrontendStatistics.Summary(1, 1, 1, "0,00", 0));
+            assertThat(result.periods()).containsExactly(new FrontendStatistics.Period(2026, 1, 1));
+            assertThat(result.genres()).containsExactly(new FrontendStatistics.Genre(null, null, 1, 1));
+            reset(statistics);
+            var next = frontend.statistics(dates(null, null));
+            assertThat(next.summary()).isEqualTo(new FrontendStatistics.Summary(2, 2, 1, "10,00", 0));
+            assertThat(next.periods()).hasSize(2);
         } finally {
             reset(statistics);
             jdbc.execute("TRUNCATE movie CASCADE");

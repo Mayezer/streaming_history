@@ -26,7 +26,7 @@
         </ul>
       }
     </section>
-    <p class="updated-at">Resumo consultado em {{ data.generatedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC). <a href="/statistics">Explorar estatísticas</a></p>
+    <p class="updated-at">Resumo consultado em {{ data.generatedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC). <a routerLink="/statistics">Explorar estatísticas</a></p>
   }
 </div>
 <section class="next-step" aria-labelledby="next-title"><span class="import-symbol" aria-hidden="true"><app-icon name="upload"/></span><div><h2 id="next-title">Seu histórico está espalhado?</h2><p>Traga seu CSV Netflix e revise as correspondências antes de registrar o consumo.</p></div><a class="button secondary" href="/imports">Preparar importação<app-icon name="arrow"/></a></section>

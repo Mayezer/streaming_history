@@ -1,0 +1,90 @@
+<div class="page-heading statistics-heading">
+  <div><h1>Estatísticas</h1><p>Um olhar sobre os filmes e as sessões da sua história.</p></div>
+  <a class="text-action" [href]="classicUrl()">Abrir estatísticas clássicas<app-icon name="arrow"/></a>
+</div>
+<form class="statistics-filters" action="/app/statistics" method="get" aria-label="Período das estatísticas" (submit)="apply($event)" (input)="edit($event)" (change)="edit($event)">
+  <label>De<input name="from" type="date" min="0001-01-01" max="9999-12-31" [value]="draft().from" aria-describedby="period-help"/></label>
+  <label>Até<input name="to" type="date" min="0001-01-01" max="9999-12-31" [value]="draft().to" aria-describedby="period-help"/></label>
+  <button class="button primary" type="submit">Aplicar período</button>
+  <a class="text-action" routerLink="/statistics" (click)="resetDraft()">Limpar período</a>
+  <p id="period-help" class="filter-help">As duas datas estão incluídas. Deixe uma ou ambas vazias para ampliar o período.</p>
+</form>
+<section aria-labelledby="statistics-results-title">
+  <div class="section-heading"><h2 #resultsTitle id="statistics-results-title" tabindex="-1">Seu consumo</h2><button class="text-action" type="button" (click)="reload()" [disabled]="loading()"><app-icon name="refresh"/>Atualizar estatísticas</button></div>
+  <div class="data-region" [attr.aria-busy]="loading()">
+    @if (loading()) { <div class="loading-state" role="status"><span class="loading-dot" aria-hidden="true"></span>Consultando suas estatísticas locais…</div> }
+    @if (failure(); as problem) {
+      <div class="error-state" role="alert">
+        <h3>{{ problem === 'filters' ? 'Confira o período.' : 'As estatísticas não carregaram.' }}</h3>
+        <p>{{ problem === 'filters' ? 'Use datas válidas entre os anos 1 e 9999, com o início anterior ou igual ao fim. Corrija os campos ou limpe o período para consultar todo o histórico.' : 'Confira se o banco local está disponível e tente novamente.' }}</p>
+        @if (problem === 'filters') { <a class="button secondary" routerLink="/statistics" (click)="resetDraft()">Limpar período</a> }
+        @else { <button class="button primary" type="button" (click)="reload()">Tentar novamente</button> }
+        <a class="text-action" [href]="classicUrl()">Abrir estatísticas clássicas</a>
+      </div>
+    }
+    @if (data(); as report) {
+      <p class="statistics-period" role="status">
+        @if (!bounded()) { Todo o histórico }
+        @else if (query()['from'] && query()['to']) { De {{ query()['from'] | date:'dd/MM/yyyy':'+0000':'pt' }} até {{ query()['to'] | date:'dd/MM/yyyy':'+0000':'pt' }} }
+        @else if (query()['from']) { Desde {{ query()['from'] | date:'dd/MM/yyyy':'+0000':'pt' }} }
+        @else { Até {{ query()['to'] | date:'dd/MM/yyyy':'+0000':'pt' }} }
+      </p>
+      <dl class="metrics statistics-metrics" aria-label="Resumo do consumo">
+        <div><dt>Filmes distintos</dt><dd>{{ report.summary.films | number:'1.0-0':'pt' }}</dd></div>
+        <div><dt>Sessões registradas</dt><dd>{{ report.summary.viewings | number:'1.0-0':'pt' }}</dd></div>
+        <div><dt>Filmes avaliados</dt><dd>{{ report.summary.ratedFilms | number:'1.0-0':'pt' }}</dd></div>
+        <div><dt>Média atual (0 a 10)</dt><dd class="average-value">{{ report.summary.averageLabel }}</dd></div>
+      </dl>
+      <p class="metrics-note">Cada atividade conta como sessão, inclusive incompleta ou de conclusão desconhecida. A média usa a avaliação atual de cada filme visto uma única vez, incluindo zero; filmes sem avaliação ficam de fora. Ela não reconstrói opiniões do passado.</p>
+      <p class="undated-note">{{ report.summary.undatedViewings | number:'1.0-0':'pt' }} sessão(ões) sem data em todo o histórico:
+        {{ bounded() ? 'fora dos totais deste período.' : 'incluída(s) no resumo, fora da distribuição anual.' }}</p>
+      @if (report.summary.viewings === 0) {
+        <div class="empty-state">
+          <app-icon name="chart"/>
+          <h3>{{ bounded() ? 'Nenhuma sessão neste período.' : 'Sua primeira sessão começa aqui.' }}</h3>
+          <p>{{ bounded() ? 'Amplie ou limpe o período. Sessões sem data não entram quando há um limite de data.' : 'Cadastre um filme e registre uma visualização ou importe seu histórico da Netflix. Filmes apenas cadastrados ou avaliados não contam como consumo.' }}</p>
+          <div class="entry-actions">
+            @if (bounded()) { <a class="button secondary" routerLink="/statistics" (click)="resetDraft()">Consultar todo o histórico</a> }
+            @else { <a class="button primary" href="/movies/new">Cadastrar filme</a><a class="button secondary" href="/imports">Importar histórico</a> }
+          </div>
+        </div>
+      } @else {
+        <section class="distribution" aria-labelledby="years-title">
+          <h3 id="years-title">Por ano</h3>
+          <p class="section-description" id="years-help">Anos com sessões de data conhecida, do mais recente ao mais antigo. Um filme pode contar em vários anos; a soma de filmes por ano pode superar o total de filmes distintos.</p>
+          @if (report.periods.length === 0) { <p class="distribution-empty">Nenhuma sessão com data conhecida para distribuir por ano.</p> }
+          @else {
+            <p class="distribution-scale" id="years-scale">Barras de sessões: de zero a {{ yearMaximum() | number:'1.0-0':'pt' }}, o maior valor desta tabela.</p>
+            <table class="distribution-table" aria-describedby="years-help years-scale">
+              <caption>Consumo anual — valores exatos</caption>
+              <thead><tr><th scope="col">Ano</th><th scope="col">Filmes distintos</th><th scope="col">Sessões</th></tr></thead>
+              <tbody>
+                @for (row of report.periods; track row.year) {
+                  <tr><th scope="row">{{ row.year }}</th><td>{{ row.films | number:'1.0-0':'pt' }}</td><td><span class="distribution-value">{{ row.viewings | number:'1.0-0':'pt' }}</span><meter aria-hidden="true" min="0" [max]="yearMaximum()" [value]="row.viewings"></meter></td></tr>
+                }
+              </tbody>
+            </table>
+          }
+        </section>
+        <section class="distribution" aria-labelledby="genres-title">
+          <h3 id="genres-title">Por gênero</h3>
+          <p class="section-description" id="genres-help">Metadados locais, inclusive antigos, sem consulta externa. Gêneros são separados pelo ID, mesmo quando têm o mesmo nome. Um filme com vários gêneros conta em cada um; os totais podem se sobrepor.</p>
+          @if (report.genres.length === 0) { <p class="distribution-empty">Nenhum gênero disponível para este consumo.</p> }
+          @else {
+            <p class="distribution-scale" id="genres-scale">Barras de sessões: de zero a {{ genreMaximum() | number:'1.0-0':'pt' }}, o maior valor desta tabela.</p>
+            <table class="distribution-table" aria-describedby="genres-help genres-scale">
+              <caption>Consumo por gênero — valores exatos</caption>
+              <thead><tr><th scope="col">Gênero</th><th scope="col">Filmes distintos</th><th scope="col">Sessões</th></tr></thead>
+              <tbody>
+                @for (row of report.genres; track row.id) {
+                  <tr><th scope="row">{{ row.id ? (row.label || row.id) : 'Sem gênero informado' }}@if (row.id && row.label) { <span class="genre-id">{{ row.id }}</span> }</th><td>{{ row.films | number:'1.0-0':'pt' }}</td><td><span class="distribution-value">{{ row.viewings | number:'1.0-0':'pt' }}</span><meter aria-hidden="true" min="0" [max]="genreMaximum()" [value]="row.viewings"></meter></td></tr>
+                }
+              </tbody>
+            </table>
+          }
+        </section>
+      }
+      <p class="updated-at">Estatísticas consultadas em {{ report.generatedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC). <a routerLink="/history" [queryParams]="query()">Consultar histórico deste período</a></p>
+    }
+  </div>
+</section>

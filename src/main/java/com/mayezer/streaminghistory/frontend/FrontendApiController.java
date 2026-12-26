@@ -21,4 +21,11 @@ public class FrontendApiController {
         if (binding.hasErrors()) throw new HistoryProblem(400, "Filtros inválidos: confira datas e números.");
         return service.history(filter);
     }
+
+    @GetMapping("/api/frontend/statistics")
+    FrontendStatistics statistics(@ModelAttribute com.mayezer.streaminghistory.statistics.StatisticsData.Filter filter,
+            BindingResult binding) {
+        if (binding.hasErrors()) throw new HistoryProblem(400, "Período inválido: confira as datas.");
+        return service.statistics(filter);
+    }
 }
