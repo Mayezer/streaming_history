@@ -6,6 +6,7 @@ import { StatisticsComponent } from './statistics.component';
 import { RecommendationsComponent } from './recommendations.component';
 import { MovieComponent } from './movie.component';
 import { MovieFormComponent } from './movie-form.component';
+import { AssessmentComponent } from './assessment.component';
 
 @Component({
   selector: 'app-not-found',
@@ -20,7 +21,11 @@ export const routes: Routes = [
   { path: 'statistics', component: StatisticsComponent, title: 'Estatísticas — Streaming History' },
   { path: 'recommendations', component: RecommendationsComponent, title: 'Descobrir filmes — Streaming History' },
   { path: 'recommendations/rewatch', component: RecommendationsComponent, data: { rewatch: true }, title: 'Rever filmes — Streaming History' },
+  { path: 'recommendations/feedback', component: AssessmentComponent, data: { mode: 'feedback' }, title: 'Filmes sem interesse — Streaming History' },
+  { path: 'recommendations/:id/rating', component: AssessmentComponent, data: { mode: 'rating' }, title: 'Avaliar filme — Streaming History' },
+  { path: 'recommendations/:id/preferences', component: AssessmentComponent, data: { mode: 'preferences' }, title: 'Interesse e desinteresse — Streaming History' },
   { path: 'movies/new', component: MovieFormComponent, data: { mode: 'movie' }, title: 'Cadastrar filme — Streaming History' },
+  { path: 'movies/:id/rating', component: AssessmentComponent, data: { mode: 'local' }, title: 'Minha avaliação — Streaming History' },
   { path: 'movies/:id', component: MovieComponent, title: 'Detalhe do filme — Streaming History' },
   { path: 'viewings/new', component: MovieFormComponent, data: { mode: 'add' }, title: 'Registrar visualização — Streaming History' },
   { path: 'viewings/:id/edit', component: MovieFormComponent, data: { mode: 'edit' }, title: 'Editar visualização — Streaming History' },

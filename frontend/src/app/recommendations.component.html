@@ -81,7 +81,7 @@
                 </section>
               </div>
             </details>
-            <div class="discovery-actions">@if (film.localId) { <a class="text-action" [routerLink]="['/movies', film.localId]">Abrir filme local</a> }<a class="button secondary" [href]="'/recommendations/' + film.id + '/rating?rewatch=' + rewatch">{{ rewatch ? 'Alterar minha avaliação' : 'Já assisti — dar nota' }}</a><a class="text-action" [href]="classicUrl() + '#film-' + film.id">Interesse e desinteresse<app-icon name="arrow"/></a></div>
+            <div class="discovery-actions">@if (film.localId) { <a class="text-action" [routerLink]="['/movies', film.localId]">Abrir filme local</a> }<a class="button secondary" [routerLink]="['/recommendations', film.id, 'rating']" [queryParams]="{rewatch: rewatch, page: report.number}">{{ rewatch ? 'Alterar minha avaliação' : 'Já assisti — dar nota' }}</a><a class="text-action" [routerLink]="['/recommendations', film.id, 'preferences']" [queryParams]="{rewatch: rewatch, page: report.number}">Interesse e desinteresse<app-icon name="arrow"/></a></div>
           </article></li>
         }
       </ol>
@@ -104,4 +104,4 @@
     <p class="updated-at">Lista consultada em {{ report.pool.generatedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC). Atualize a lista local para aplicar mudanças em notas, histórico, interesse ou modelo.</p>
   }
 </div>
-<aside class="discovery-controls" aria-label="Ações e limites das recomendações"><p>Abrir esta tela ou atualizar a lista lê somente dados locais. A consulta externa e as alterações ficam nas telas atuais. A avaliação em “Já assisti — dar nota” confirma uma visualização; interesse e desinteresse não registram consumo.</p><div><a href="/recommendations/feedback">Filmes sem interesse — desfazer</a><a href="/recommendations/comparison">Comparar estratégias</a><a href="/recommendations/training">Dados para treino</a></div></aside>
+<aside class="discovery-controls" aria-label="Ações e limites das recomendações"><p>Abrir esta tela ou atualizar a lista lê somente dados locais. Enviar uma reação em “Já assisti — dar nota” confirma a primeira visualização quando ainda não existe nenhuma; interesse e desinteresse não registram consumo. Consultas externas continuam nos controles clássicos.</p><div><a routerLink="/recommendations/feedback">Filmes sem interesse — desfazer</a><a href="/recommendations/comparison">Comparar estratégias</a><a href="/recommendations/training">Dados para treino</a></div></aside>

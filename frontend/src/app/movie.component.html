@@ -25,7 +25,8 @@
       <p class="section-description">A avaliação é opcional e permanece a mesma ao registrar, editar ou excluir uma sessão. Ausência de avaliação é diferente de zero.</p>
       <div class="entry-actions">
         <a class="button primary" routerLink="/viewings/new" [queryParams]="{movieId: detail.movie.id}">Registrar visualização</a>
-        <a class="button secondary" [href]="'/movies/' + detail.movie.id">Avaliação e metadados na interface clássica</a>
+        <a class="button secondary" [routerLink]="['/movies', detail.movie.id, 'rating']">Avaliar filme</a>
+        <a class="text-action" [href]="'/movies/' + detail.movie.id">Metadados na interface clássica</a>
       </div>
     </div>
     <div class="section-heading"><div><h3>Visualizações individuais</h3><p class="section-description">Inclui atividades não concluídas e de conclusão desconhecida. A ordem estável de sessões no mesmo dia não presume um horário.</p></div><button class="text-action" (click)="reload()">Atualizar dados locais</button></div>

@@ -63,8 +63,8 @@ test('discovery preserves server order scores reasons identities states and clas
   await page.locator('.ranking-explanation summary').click();
   await expect(page.getByRole('link', { name: 'Uma origem fictícia' })).toHaveAttribute('href', '/app/movies/' + item.reasons[0]!.movieId);
   await expect(films.first().getByRole('link', { name: 'O farol fictício' })).toHaveAttribute('href', '/catalog/' + item.id);
-  await expect(films.first().getByRole('link', { name: 'Já assisti — dar nota' })).toHaveAttribute('href', '/recommendations/' + item.id + '/rating?rewatch=false');
-  await expect(films.first().getByRole('link', { name: 'Interesse e desinteresse' })).toHaveAttribute('href', '/recommendations#film-' + item.id);
+  await expect(films.first().getByRole('link', { name: 'Já assisti — dar nota' })).toHaveAttribute('href', '/app/recommendations/' + item.id + '/rating?rewatch=false&page=0');
+  await expect(films.first().getByRole('link', { name: 'Interesse e desinteresse' })).toHaveAttribute('href', '/app/recommendations/' + item.id + '/preferences?rewatch=false&page=0');
   await expect(page.getByRole('link', { name: 'Abrir filme local' })).toHaveAttribute('href', '/app/movies/' + item.localId);
   await expect(page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Descobrir filmes' })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('.discovery-catalog')).toContainText('8 filme(s) no conjunto; 2 candidato(s) após exclusões.');
@@ -101,8 +101,8 @@ test('rewatch URL pagination reload back forward and classical links use the bac
   await expect(page).toHaveURL(/rewatch\?page=1$/);
   await expect(page.locator('.discovery-list')).toHaveAttribute('start', '26');
   await expect(page.getByRole('link', { name: 'Abrir recomendações clássicas' })).toHaveAttribute('href', '/recommendations/rewatch?page=1');
-  await expect(page.getByRole('link', { name: 'Alterar minha avaliação' })).toHaveAttribute('href', '/recommendations/' + item.id + '/rating?rewatch=true');
-  await expect(page.getByRole('link', { name: 'Interesse e desinteresse' })).toHaveAttribute('href', '/recommendations/rewatch?page=1#film-' + item.id);
+  await expect(page.getByRole('link', { name: 'Alterar minha avaliação' })).toHaveAttribute('href', '/app/recommendations/' + item.id + '/rating?rewatch=true&page=1');
+  await expect(page.getByRole('link', { name: 'Interesse e desinteresse' })).toHaveAttribute('href', '/app/recommendations/' + item.id + '/preferences?rewatch=true&page=1');
   await expect(page.locator('.discovery-score')).toContainText('Minha avaliação: Sem avaliação');
   await page.reload(); await expect(page.locator('.discovery-list')).toHaveAttribute('start', '26');
   await page.goBack(); await expect(page.locator('.discovery-list > li')).toHaveCount(25);

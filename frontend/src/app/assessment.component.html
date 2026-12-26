@@ -1,0 +1,56 @@
+<header class="page-heading assessment-heading"><div><h1 #screenTitle tabindex="-1">{{ title() }}</h1><p>{{ mode() === 'feedback' ? 'Suas escolhas podem mudar. Cada obra mantém sua identidade.' : 'Uma escolha consciente para cada filme.' }}</p></div></header>
+<div aria-live="polite" aria-atomic="true">
+  @if (message()) {
+    <div #feedback tabindex="-1" class="form-feedback" role="status"><h2>Resultado da ação</h2><p>{{ message() }}</p>
+      @if (reference()) { <p class="form-help">Referência: {{ reference() }}</p> }
+      @if (dismissalConfirmed()) { <a class="button secondary" routerLink="/recommendations/feedback">Conferir desinteresse e desfazer</a> }
+      @else if (blocked()) { <p>Confira o estado atual antes de continuar. Recarregar descarta a data não enviada e lê a versão atual; nenhuma ação será reaplicada.</p><button type="button" class="button secondary" (click)="reload()">Conferir estado atual e recarregar</button> }
+    </div>
+  }
+</div>
+@if (loading()) {
+  <p class="loading-state" role="status">Carregando escolhas atuais…</p>
+} @else if (loadFailure()) {
+  <div class="empty-state" role="alert"><h2>{{ loadFailure() === 'missing' ? 'Obra indisponível para esta ação' : loadFailure() === 'invalid' ? 'Endereço ou página inválidos' : 'Não foi possível carregar as escolhas' }}</h2><p>Confira a identidade da obra e a lista atual. Se o serviço local estiver indisponível, tente novamente.</p><button class="button primary" type="button" (click)="reload()">Tentar novamente</button>@if (mode() === 'feedback') { <a class="text-action" routerLink="/recommendations/feedback">Abrir primeira página</a> }</div>
+} @else {
+  @if (rating(); as editor) {
+    <section class="assessment-editor" aria-labelledby="assessment-film-title" [attr.aria-busy]="saving()">
+      <div class="editor-movie"><h2 id="assessment-film-title">{{ editor.title ?? 'Título desconhecido' }}</h2><p>Ano: {{ editor.year ?? 'desconhecido' }}</p><p class="assessment-current">Minha avaliação atual: <strong>{{ editor.ratingLabel }}</strong></p><p>Visualizações registradas: {{ editor.viewings | number:'1.0-0':'pt-BR' }}.</p></div>
+      @if (mode() === 'local') { <p id="assessment-effect">Avaliar ou remover a avaliação altera somente sua opinião atual. Suas visualizações e suas datas serão preservadas; esta ação não registra consumo.</p> }
+      @else if (editor.viewings === 0) { <p id="assessment-effect" class="assessment-effect">Ao enviar uma reação abaixo, você confirma que já assistiu a este filme. Será registrada a primeira visualização, com conclusão desconhecida. A obra sairá da descoberta.</p> }
+      @else { <p id="assessment-effect">Este filme já tem visualização registrada. Enviar uma reação altera sua avaliação atual, preservando todas as sessões e datas. Nenhuma nova sessão será criada.</p> }
+      <form (submit)="submit($event, 'rate')" aria-describedby="assessment-effect">
+        <input type="hidden" name="version" [value]="editor.version">
+        <fieldset class="assessment-fields" [disabled]="saving() || blocked()"><legend class="visually-hidden">Avaliar este filme</legend>
+          @if (mode() !== 'local' && editor.viewings === 0) { <label for="assessment-date">Data em que assisti (opcional)</label><input id="assessment-date" name="date" type="date" min="0001-01-01" max="9999-12-31" aria-describedby="assessment-date-help"><p id="assessment-date-help" class="form-help">Não lembro a data: deixe vazio. A visualização ficará com data desconhecida. A data de hoje não será preenchida automaticamente.</p> }
+          <fieldset class="reaction-choices"><legend>Como foi assistir a este filme?</legend>@for (choice of editor.choices; track choice.name) { <button class="reaction-button" type="submit" name="score" [value]="choice.score" [attr.aria-pressed]="editor.reaction === choice.name"><span aria-hidden="true">{{ choice.icon }}</span>{{ choice.label }}</button> }</fieldset>
+          <p class="form-help">Uma vez só: valeu assistir, mas você não gostaria de rever. Você pode mudar sua avaliação depois. Sem avaliação é diferente de zero.</p>
+        </fieldset>
+      </form>
+      @if (mode() === 'local' && editor.ratingScore !== null) { <form class="remove-assessment" (submit)="submit($event, 'remove')"><input type="hidden" name="version" [value]="editor.version"><button class="button secondary" type="submit" [disabled]="saving() || blocked()">Remover avaliação</button><p class="form-help">Deixa o filme sem avaliação e preserva suas sessões.</p></form> }
+      @if (editor.movieId) { <a class="text-action" [routerLink]="['/movies', editor.movieId]">Conferir filme e sessões</a>@if (mode() !== 'local') { <a class="text-action" [routerLink]="['/movies', editor.movieId, 'rating']">Avaliar ou remover sem registrar consumo</a> } }
+    </section>
+  }
+  @if (preferences(); as editor) {
+    <section class="assessment-editor" aria-labelledby="preference-film-title" [attr.aria-busy]="saving()">
+      <div class="editor-movie"><h2 id="preference-film-title">{{ editor.title ?? 'Título desconhecido' }}</h2><p>Ano: {{ editor.year ?? 'desconhecido' }} · {{ editor.externalId }}</p></div>
+      <p>Interesse e desinteresse não criam visualizações nem alteram sua avaliação.</p>
+      <div class="preference-section"><h3>Interesse nesta recomendação</h3><p>Registra que esta sugestão chamou sua atenção na estratégia atual. Isso não confirma que você assistiu ou gostou do filme.</p>
+        @if (editor.interestId) { <p class="interest-label">Interesse registrado em {{ editor.interestedAt | date:'dd/MM/yyyy, HH:mm:ss':'UTC' }} (UTC).</p> }
+        <form (submit)="submit($event, editor.interestId ? 'undoInterest' : 'interest')"><input type="hidden" name="strategy" [value]="editor.strategy"><input type="hidden" name="rewatch" [value]="editor.rewatch">@if (editor.interestId) { <input type="hidden" name="interestId" [value]="editor.interestId"> }<button class="button primary" type="submit" [disabled]="saving() || blocked()">{{ editor.interestId ? 'Desfazer interesse' : 'Tenho interesse' }}</button></form>
+      </div>
+      <div class="preference-section"><h3>Retirar das sugestões</h3><p>Sem interesse exclui esta obra das listas de descoberta e de filmes para rever. A identidade local, a avaliação e as visualizações serão preservadas. Você pode desfazer depois.</p><form (submit)="submit($event, 'dismiss')"><input type="hidden" name="version" [value]="editor.version"><button class="button secondary" type="submit" [disabled]="saving() || blocked()">Sem interesse</button></form></div>
+      <a class="text-action" [routerLink]="['/recommendations', editor.externalId, 'rating']" [queryParams]="{rewatch: rewatch(), page: returnPage()}">{{ rewatch() ? 'Alterar minha avaliação' : 'Já assisti — dar nota' }}</a>
+    </section>
+  }
+  @if (dismissed(); as report) {
+    <section aria-labelledby="dismissed-title" [attr.aria-busy]="saving()"><h2 id="dismissed-title">Desinteresses registrados</h2><p>Desfazer permite novas sugestões se a obra estiver no conjunto atual e for elegível. Avaliações e visualizações continuam preservadas; a ação não garante que o filme apareça na descoberta.</p>
+      @if (report.items.length === 0) { <div class="empty-state"><h3>{{ report.total === 0 ? 'Nenhum filme sem interesse' : 'Nenhum filme nesta página' }}</h3><p>{{ report.total === 0 ? 'As obras que você marcar como sem interesse aparecerão aqui, com a opção de desfazer.' : 'A lista pode ter mudado. Consulte a primeira página.' }}</p>@if (report.number > 0) { <a class="button secondary" routerLink="/recommendations/feedback">Voltar à primeira página</a> }</div> }
+      @else { <ul class="feedback-list" aria-label="Filmes sem interesse">@for (item of report.items; track item.movieId) { <li><article><h3><a [routerLink]="['/movies', item.movieId]">{{ item.title ?? 'Título desconhecido' }}</a></h3><p>Ano: {{ item.year ?? 'desconhecido' }}</p><p>Marcado em {{ item.updatedAt | date:'dd/MM/yyyy, HH:mm:ss':'UTC' }} (UTC).</p><form (submit)="submit($event, 'undoFeedback')"><input type="hidden" name="movieId" [value]="item.movieId"><input type="hidden" name="version" [value]="item.version"><button type="submit" class="button secondary" [attr.aria-label]="'Desfazer desinteresse em ' + (item.title ?? 'Título desconhecido')" [disabled]="saving() || blocked()">Desfazer desinteresse</button></form></article></li> }</ul> }
+      <nav class="history-pagination" aria-label="Paginação de filmes sem interesse">@if (report.number > 0) { <a class="button secondary" routerLink="/recommendations/feedback" [queryParams]="{page: report.number - 1}">Anterior</a> }<span>Página {{ report.number + 1 }}</span>@if (report.hasNext) { <a class="button secondary" routerLink="/recommendations/feedback" [queryParams]="{page: report.number + 1}">Próxima</a> }</nav>
+      <button class="text-action" type="button" (click)="reload()" [disabled]="saving()">Atualizar desinteresses locais</button>
+    </section>
+  }
+  @if (saving()) { <p role="status">Aguardando confirmação do serviço local…</p> }
+}
+<nav class="assessment-navigation" aria-label="Navegação das avaliações"><a class="text-action" [routerLink]="rewatch() ? '/recommendations/rewatch' : '/recommendations'" [queryParams]="rewatch() ? {page: returnPage()} : {}">Voltar às recomendações</a><a class="text-action" routerLink="/recommendations/feedback">Filmes sem interesse — desfazer</a></nav>
