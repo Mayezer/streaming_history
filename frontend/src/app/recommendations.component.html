@@ -1,0 +1,107 @@
+<div class="page-heading discovery-heading"><div><h1>{{ rewatch ? 'Rever filmes' : 'Descobrir filmes' }}</h1><p>{{ rewatch ? 'Suas maiores avaliações primeiro. Histórias para reencontrar.' : 'Novas histórias, a partir do que sua cinemateca já sabe.' }}</p></div><a class="text-action" [href]="classicUrl()">Abrir recomendações clássicas<app-icon name="arrow"/></a></div>
+<nav class="discovery-tabs" aria-label="Tipos de recomendação">
+  <a routerLink="/recommendations" [attr.aria-current]="!rewatch ? 'page' : null"><app-icon name="discover"/>Descobrir filmes</a>
+  <a routerLink="/recommendations/rewatch" [attr.aria-current]="rewatch ? 'page' : null"><app-icon name="history"/>Rever filmes</a>
+</nav>
+<div class="section-heading"><h2 #resultsTitle id="discovery-results-title" tabindex="-1">{{ rewatch ? 'Para ver de novo' : 'Para sua próxima sessão' }}</h2><button class="text-action" type="button" (click)="reload()" [disabled]="loading()"><app-icon name="refresh"/>Atualizar lista local</button></div>
+<div class="data-region" [attr.aria-busy]="loading()">
+  @if (loading()) { <div class="loading-state" role="status"><span class="loading-dot" aria-hidden="true"></span>Consultando recomendações e disponibilidade em cache…</div> }
+  @if (failure(); as failed) {
+    <div class="error-state" role="alert"><h3>{{ failed === 'page' ? 'Esta página não é válida.' : 'As recomendações não carregaram.' }}</h3><p>{{ failed === 'page' ? 'Escolha a primeira página para consultar os filmes para rever.' : 'Confira se o banco local está disponível e tente novamente.' }}</p><button class="button primary" type="button" (click)="reload()">Tentar novamente</button>@if (rewatch) { <a class="text-action" routerLink="/recommendations/rewatch">Voltar à primeira página</a> }</div>
+  }
+  @if (data(); as report) {
+    <section class="ranking-context" aria-label="Como esta lista foi ordenada">
+      <p class="ranking-mode" role="status">
+        @switch (report.mode) {
+          @case ('PERSONALIZED') { Afinidade com suas notas e visualizações identificadas. }
+          @case ('TRAINED') { Modelo treinado: estimativa linear de preferência, sem probabilidade calibrada ou garantia de qualidade. }
+          @case ('GENERAL') { Seleção geral, não personalizada: sem sinais compartilhados suficientes. }
+          @case ('INSUFFICIENT') { Afinidade positiva insuficiente: os sinais locais ordenam a lista, mas não sustentam uma recomendação positiva. }
+          @case ('EMPTY') { Conjunto sem candidatos elegíveis. }
+        }
+      </p>
+      <p class="ranking-strategy">Estratégia: <span>{{ report.strategy }}</span></p>
+      @if (report.model; as model) {
+        <p class="model-status">{{ model.message }}</p>
+      }
+      @if (report.learning.enabled) { <p class="learning-status" role="status">{{ report.learning.message }}</p> }
+      <p>{{ report.interestCount | number:'1.0-0':'pt' }} interesse(s) registrado(s) nesta estratégia. <a href="/recommendations/model">Estado e ativação do modelo</a></p>
+      <details class="ranking-explanation"><summary>Entender a ordem e os limites</summary>
+        @if (rewatch) { <p>Filmes avaliados ou com atividade identificada, pelas maiores avaliações; score desempata, seguido do identificador. Uma avaliação isolada não comprova consumo.</p> }
+        @else { <p>Filmes com nota pessoal ou atividade identificada ficam em “Rever filmes”. Desinteresse exclui a obra das duas listas. A seleção geral segue a ordem de identificador.</p> }
+        <p>Pontuação expressa afinidade, não é nota pessoal nem probabilidade de gostar. Gêneros e direção conhecidos entram no cálculo; palavras-chave e popularidade não estão disponíveis nesta fonte.</p>
+        @if (report.model?.version) { <p>Versão do modelo: {{ report.model?.version }}. Ativado em {{ report.model?.activatedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC).</p> }
+        @if (report.learning.enabled && report.learning.updatedAt) { <p>Aprendizado atualizado em {{ report.learning.updatedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC).</p> }
+      </details>
+    </section>
+    <p class="discovery-count" role="status">{{ report.total | number:'1.0-0':'pt' }} filme(s) nesta lista.@if (rewatch) { Página {{ report.number + 1 | number:'1.0-0':'pt' }}. }</p>
+    @if (report.items.length === 0) {
+      <div class="empty-state"><app-icon name="film"/>
+        @if (report.total > 0 && report.number > 0) { <h3>Esta página ficou sem filmes.</h3><p>A lista pode ter mudado. Volte à primeira página para consultar as recomendações atuais.</p><a class="button primary" routerLink="/recommendations/rewatch">Voltar à primeira página</a> }
+        @else if (rewatch) { <h3>Ainda não há filmes para rever.</h3><p>A lista reúne filmes avaliados ou com atividade e identidade Wikidata nos metadados locais. Confira os vínculos e os filmes sem interesse.</p><a class="button secondary" routerLink="/history">Consultar histórico</a> }
+        @else { <h3>Nenhum candidato elegível agora.</h3><p>Isso não significa que você já viu todos os filmes. Confira o estado do catálogo, as identidades e as exclusões. A atualização externa está na interface clássica.</p><a class="button secondary" href="/recommendations">Abrir controles de descoberta</a> }
+      </div>
+    } @else {
+      <ol class="discovery-list" [start]="report.number * 25 + 1" aria-label="Filmes em ordem de recomendação">
+        @for (film of report.items; track film.id) {
+          <li><article [attr.aria-labelledby]="'film-' + film.id">
+            <header class="discovery-film-heading"><div><h3 [id]="'film-' + film.id"><a [href]="'/catalog/' + film.id">{{ film.title ?? 'Título desconhecido' }}</a></h3><p>{{ film.metadata.year ?? 'Ano desconhecido' }}<span class="discovery-id">{{ film.id }}</span>@if (film.interested) { <span class="interest-label">Interesse registrado</span> }</p></div><div class="discovery-score"><span>{{ report.model?.inUse ? 'Score do modelo' : 'Afinidade' }}</span><strong>{{ film.score | number:'1.4-4':'pt' }}</strong>@if (rewatch) { <span>Minha avaliação: {{ film.ratingLabel }}</span> }</div></header>
+            <div class="discovery-reasons">
+              @if (report.model?.inUse) {
+                <p>Intercepto: {{ report.model?.intercept | number:'1.4-4':'pt' }}. O score pode ficar fora de 0–10.</p>
+                @if (film.modelReasons.length === 0) { <p>Sem características conhecidas pelo modelo; somente o intercepto contribuiu.</p> }
+                @else { <ul>@for (reason of film.modelReasons; track $index) { <li>{{ reason.block }}: {{ reason.feature.label ?? reason.feature.id }}@if (reason.feature.label) { ({{ reason.feature.id }}) }; contribuição aprendida: {{ reason.value | number:'1.4-4':'pt' }}.</li> }</ul> }
+              }
+              @if (film.score <= 0 && film.modelReasons.length === 0 && !report.model?.inUse) { <p>Sem afinidade positiva suficiente; esta sugestão não tem justificativa positiva personalizada.</p> }
+              @if (film.reasons.length > 0) {
+                <ul>@for (reason of film.reasons; track $index) { <li>Compartilha {{ reason.block }}: {{ reason.feature.label ?? reason.feature.id }}@if (reason.feature.label) { ({{ reason.feature.id }}) } com <a [href]="'/movies/' + reason.movieId">{{ reason.title ?? 'Título desconhecido' }}</a>.@if (reason.rated) { Sua avaliação usada: {{ reason.ratingLabel }}. } @else { Consumo sem nota: sinal fraco, sem presumir que você gostou. } Visualizações: {{ reason.viewings | number:'1.0-0':'pt' }}; contribuição: {{ reason.value | number:'1.4-4':'pt' }}.</li> }</ul>
+              }
+            </div>
+            <details class="discovery-details"><summary>Metadados e disponibilidade BR<span>{{ film.metadata.stale ? 'Metadados desatualizados' : 'Metadados em cache' }}</span></summary>
+              <div class="discovery-detail-grid">
+                <section [attr.aria-labelledby]="'metadata-' + film.id"><h4 [id]="'metadata-' + film.id">Sobre o filme</h4>
+                  <dl class="discovery-metadata"><div><dt>Título declarado na fonte</dt><dd>{{ film.metadata.sourceTitle ?? 'Desconhecido' }}</dd></div><div><dt>Duração</dt><dd>{{ film.metadata.runtimeMinutes !== null ? film.metadata.runtimeMinutes + ' min' : 'Desconhecida' }}</dd></div><div><dt>Descrição da fonte</dt><dd>{{ film.metadata.description ?? 'Desconhecida' }}</dd></div><div><dt>Gêneros</dt><dd>@for (genre of film.metadata.genres; track $index) { <span class="metadata-feature">{{ genre.label ?? genre.id }}@if (genre.label) { ({{ genre.id }}) }</span> } @empty { Desconhecidos }</dd></div><div><dt>Direção</dt><dd>@for (director of film.metadata.directors; track $index) { <span class="metadata-feature">{{ director.label ?? director.id }}@if (director.label) { ({{ director.id }}) }</span> } @empty { Desconhecida }</dd></div></dl>
+                  <p>Fonte: Wikidata, dados estruturados CC0. Revisão: {{ film.metadata.revision }}. Sinopse, palavras-chave e classificação indicativa BR não são fornecidas por esta integração.</p>
+                  <p>Metadados consultados em {{ film.metadata.fetchedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC). Validade até {{ film.metadata.expiresAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC).</p>
+                  @if (film.metadata.stale) { <p class="cache-warning">Cache desatualizado. Dados anteriores preservados; os metadados podem ter mudado.</p> }
+                </section>
+                <section [attr.aria-labelledby]="'availability-' + film.id"><h4 [id]="'availability-' + film.id">Onde assistir no Brasil</h4>
+                  @if (!film.availability.enabled) { <p>Consulta externa desativada ou sem chave configurada. Informação atual desconhecida.</p> }
+                  @if (film.availability.warning) { <p class="cache-warning">{{ film.availability.warning }}</p> }
+                  @if (!film.availability.known) { <p>Disponibilidade ainda desconhecida.</p> }
+                  @else {
+                    @if (film.availability.stale) { <p class="cache-warning">Disponibilidade desatualizada. Informações anteriores, sem confirmação de oferta atual.</p> } @else { <p>Consulta recente; a oferta pode ter mudado.</p> }
+                    @if (!film.availability.identityKnown) { <p>Identidade IMDb ausente ou ambígua no Wikidata. A fonte de disponibilidade não foi consultada.</p> }
+                    @else { <ul class="availability-offers">@for (offer of film.availability.offers; track $index) { <li>{{ offer.service }} — {{ offer.modality }}@if (offer.addon) { ({{ offer.addon }}) }</li> } @empty { <li>Não há informação de oferta BR nesta fonte. Isso não significa que o filme não esteja em nenhum serviço.</li> }</ul> }
+                    <p>Consulta em {{ film.availability.fetchedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC). Validade até {{ film.availability.expiresAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC).</p>
+                  }
+                  @if (film.availability.attemptedAt) { <p>Última tentativa: {{ film.availability.attemptedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC).</p> }
+                  <p>Fonte: <a href="https://www.movieofthenight.com/about/api" rel="noreferrer">Streaming Availability API by Movie of the Night</a>. Identificação Wikidata/IMDb. Cobertura parcial; assinatura não confirma inclusão no seu plano. Confirme região, preço e condições no serviço.</p>
+                  <a class="text-action" [href]="'/recommendations/' + film.id + '/availability'">Abrir consulta de disponibilidade<app-icon name="arrow"/></a>
+                </section>
+              </div>
+            </details>
+            <div class="discovery-actions">@if (film.localId) { <a class="text-action" [href]="'/movies/' + film.localId">Abrir filme local</a> }<a class="button secondary" [href]="'/recommendations/' + film.id + '/rating?rewatch=' + rewatch">{{ rewatch ? 'Alterar minha avaliação' : 'Já assisti — dar nota' }}</a><a class="text-action" [href]="classicUrl() + '#film-' + film.id">Interesse e desinteresse<app-icon name="arrow"/></a></div>
+          </article></li>
+        }
+      </ol>
+    }
+    @if (rewatch && (report.number > 0 || report.hasNext)) { <nav class="history-pagination" aria-label="Paginação dos filmes para rever">@if (report.number > 0) { <a class="button secondary" routerLink="/recommendations/rewatch" [queryParams]="{page: report.number - 1}">Anterior</a> }<span>Página {{ report.number + 1 | number:'1.0-0':'pt' }}</span>@if (report.hasNext) { <a class="button secondary" routerLink="/recommendations/rewatch" [queryParams]="{page: report.number + 1}">Próxima</a> }</nav> }
+    <section class="discovery-catalog" aria-labelledby="catalog-status-title"><h2 id="catalog-status-title">{{ rewatch ? 'Cobertura da lista' : 'Estado do catálogo' }}</h2>
+      @if (!rewatch) {
+        <p>{{ report.pool.total | number:'1.0-0':'pt' }} filme(s) no conjunto; {{ report.pool.eligible | number:'1.0-0':'pt' }} candidato(s) após exclusões.</p>
+        @if (!report.pool.refresh) { <p>Nenhuma atualização realizada. Use os controles de descoberta para buscar candidatos fora do histórico.</p> }
+        @else { <p>Última tentativa: {{ report.pool.refresh.attemptedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC).</p>@if (report.pool.refresh.succeededAt) { <p>Última atualização completa: {{ report.pool.refresh.succeededAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC).</p> }@if (report.pool.refresh.failed) { <p class="cache-warning" role="status">Fonte indisponível na última tentativa. Conjunto e metadados anteriores preservados; não há garantia de atualização.</p> } }
+        @if (report.pool.stale) { <p class="cache-warning">Conjunto desatualizado. Dados CC0 anteriores continuam disponíveis; confira as datas.</p> }
+        @if (!report.catalogEnabled) { <p>Catálogo externo desativado. A consulta aos candidatos locais continua disponível.</p> }
+        @if (report.refreshRunning) { <p role="status">Atualização em andamento. O conjunto anterior continua disponível; atualize a lista local ao terminar.</p> }
+        <p>Fonte: <a href="https://www.wikidata.org/wiki/Wikidata:Licensing" rel="noreferrer">Wikidata, dados estruturados CC0</a>. Até 100 filmes por atualização externa; cobertura parcial, sem medida de popularidade.</p>
+        <a class="text-action" href="/recommendations">Abrir controles de descoberta<app-icon name="arrow"/></a>
+      } @else { <p>{{ report.pool.total | number:'1.0-0':'pt' }} filme(s) avaliado(s) ou com atividade e metadados locais.</p> }
+      <p>Filmes vistos sem identidade Wikidata e itens ainda não conciliados podem aparecer na descoberta; títulos iguais não comprovam a mesma obra.</p>
+      @if (report.pool.unresolved > 0) { <p><a href="/imports">{{ report.pool.unresolved | number:'1.0-0':'pt' }} item(ns) de importação aguarda(m) conciliação.</a></p> }
+    </section>
+    <p class="updated-at">Lista consultada em {{ report.pool.generatedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC). Atualize a lista local para aplicar mudanças em notas, histórico, interesse ou modelo.</p>
+  }
+</div>
+<aside class="discovery-controls" aria-label="Ações e limites das recomendações"><p>Abrir esta tela ou atualizar a lista lê somente dados locais. A consulta externa e as alterações ficam nas telas atuais. A avaliação em “Já assisti — dar nota” confirma uma visualização; interesse e desinteresse não registram consumo.</p><div><a href="/recommendations/feedback">Filmes sem interesse — desfazer</a><a href="/recommendations/comparison">Comparar estratégias</a><a href="/recommendations/training">Dados para treino</a></div></aside>

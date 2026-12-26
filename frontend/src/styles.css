@@ -225,6 +225,74 @@ main { max-width: 1100px; margin: 0 auto; padding: 39px 0 18px; }
   .history-pagination { justify-content: center; gap: 12px; }
   .history-note { font-size: 12px; }
 }
+.discovery-heading { align-items: flex-start; }
+.discovery-heading > a { flex-shrink: 0; }
+.discovery-tabs { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
+.discovery-tabs a { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 9px 16px; border: 1px solid transparent; border-radius: 8px; color: var(--muted); text-decoration: none; font-size: 14px; }
+.discovery-tabs a[aria-current] { background: #95d9c314; color: var(--accent); border-color: #95d9c34a; }
+.ranking-context { padding: 20px 24px; background: var(--surface); border-left: 3px solid var(--accent); }
+.ranking-context p { max-width: 85ch; margin-bottom: 10px; color: var(--muted); font-size: 13px; }
+.ranking-context p:last-child { margin-bottom: 0; }
+.ranking-context .ranking-mode { color: var(--ink); font-size: 15px; font-weight: 600; }
+.ranking-strategy span { color: var(--accent); overflow-wrap: anywhere; }
+.ranking-explanation { margin-top: 10px; }
+.ranking-explanation summary { min-height: 44px; padding: 10px 0; cursor: pointer; color: var(--accent); font-size: 13px; }
+.ranking-explanation p { padding-top: 6px; }
+.discovery-count { margin: 22px 0 12px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.discovery-list { margin: 0; padding-left: 36px; }
+.discovery-list > li { padding: 27px 0 24px 12px; border-top: 1px solid var(--line); }
+.discovery-list > li::marker { color: var(--accent); font-size: 16px; font-variant-numeric: tabular-nums; }
+.discovery-list article { min-width: 0; }
+.discovery-film-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+.discovery-film-heading > div:first-child { min-width: 0; }
+.discovery-film-heading h3 { margin: 0 0 8px; font-family: 'Trebuchet MS', system-ui, sans-serif; font-size: 22px; font-weight: 600; line-height: 1.35; }
+.discovery-film-heading h3 a { text-decoration: none; }
+.discovery-film-heading h3 a:hover { text-decoration: underline; }
+.discovery-film-heading p { color: var(--muted); font-size: 12px; }
+.discovery-id { display: inline-block; margin-left: 14px; }
+.interest-label { display: inline-block; margin-left: 14px; color: var(--accent); }
+.discovery-score { display: grid; justify-items: end; gap: 2px; flex-shrink: 0; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.discovery-score strong { font-size: 21px; color: var(--ink); font-weight: 500; }
+.discovery-reasons { max-width: 85ch; color: var(--muted); font-size: 13px; }
+.discovery-reasons p { margin-bottom: 12px; }
+.discovery-reasons ul { padding-left: 20px; margin: 8px 0 18px; }
+.discovery-reasons li + li { margin-top: 9px; }
+.discovery-reasons a { color: var(--ink); }
+.discovery-details { margin-top: 18px; border-block: 1px solid #34425599; }
+.discovery-details summary { min-height: 48px; padding: 12px 0; color: var(--accent); font-size: 13px; cursor: pointer; }
+.discovery-details summary > span { display: inline-block; margin-left: 14px; font-size: 11px; color: var(--muted); }
+.discovery-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; padding: 16px 0 20px; }
+.discovery-detail-grid h4 { margin: 0 0 16px; color: var(--ink); font-size: 15px; font-weight: 600; }
+.discovery-detail-grid p, .discovery-detail-grid li { color: var(--muted); font-size: 12px; max-width: 75ch; }
+.discovery-metadata { margin: 0 0 18px; font-size: 12px; }
+.discovery-metadata > div { margin-bottom: 12px; }
+.discovery-metadata dt { color: var(--muted); }
+.discovery-metadata dd { margin: 2px 0 0; }
+.metadata-feature { display: block; }
+.cache-warning { padding-left: 12px; border-left: 2px solid var(--focus); }
+.availability-offers { padding-left: 20px; }
+.availability-offers li + li { margin-top: 8px; }
+.discovery-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding-top: 16px; }
+.discovery-catalog { border-top: 1px solid var(--line); margin-top: 32px; padding-top: 24px; }
+.discovery-catalog h2 { font-size: 18px; font-weight: 600; margin-bottom: 18px; }
+.discovery-catalog p, .discovery-controls p { font-size: 12px; color: var(--muted); max-width: 85ch; }
+.discovery-controls { margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--line); }
+.discovery-controls > div { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.discovery-controls a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-size: 12px; }
+@media (max-width: 1200px) { .discovery-detail-grid { grid-template-columns: 1fr; gap: 18px; } }
+@media (max-width: 600px) {
+  .discovery-heading { flex-direction: column; gap: 8px; }
+  .discovery-tabs { gap: 4px; }
+  .discovery-tabs a { padding-inline: 10px; font-size: 12px; gap: 7px; }
+  .ranking-context { padding: 18px 16px; }
+  .discovery-list { padding-left: 24px; }
+  .discovery-list > li { padding-left: 5px; }
+  .discovery-film-heading { flex-direction: column; gap: 0; }
+  .discovery-film-heading h3 { font-size: 20px; }
+  .discovery-score { justify-items: start; margin-bottom: 16px; }
+  .discovery-details summary > span { display: block; margin: 4px 0 0 16px; }
+  .discovery-actions { align-items: flex-start; flex-direction: column; gap: 6px; }
+}
 .mobile-header, .menu-backdrop { display: none; }
 @media (min-width: 1800px) { .workspace { padding: 0 70px; } }
 @media (max-width: 1200px) {
@@ -294,7 +362,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 39px 0 18px; }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes cinema-reveal { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   .cinema-entry { animation: cinema-reveal 420ms ease-out both; }
-  .history-heading, .statistics-heading { animation: cinema-reveal 260ms ease-out both; }
+  .history-heading, .statistics-heading, .discovery-heading { animation: cinema-reveal 260ms ease-out both; }
   .button, .main-nav a { transition: background-color 160ms ease-out, border-color 160ms ease-out; }
   .button:active { transform: translateY(1px); }
 }

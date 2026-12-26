@@ -54,6 +54,7 @@ class ModelIntegrationTest {
     @Autowired RatingService ratings;
     @Autowired RecommendationRatingService recommendationRatings;
     @Autowired AutomaticTrainer automaticTrainer;
+    @Autowired com.mayezer.streaminghistory.frontend.FrontendDiscoveryService frontendDiscovery;
     @Autowired javax.sql.DataSource database;
     @Autowired com.mayezer.streaminghistory.history.HistoryService history;
     @Autowired Environment env;
@@ -102,6 +103,30 @@ class ModelIntegrationTest {
 
     static String hash(byte[] raw) throws Exception { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(raw)); }
     void activate() throws Exception { models.activate(artifact, hash(artifact), true); }
+
+    @Test void angularDiscoveryPreservesActiveTrainedScoresReasonsAndStaleFallbackWithoutChangingModel() throws Exception {
+        activate();
+        var stored = repository.active().orElseThrow();
+        var expected = candidates.recommendations();
+        var report = frontendDiscovery.recommendations(false, 0);
+        assertThat(report.mode()).isEqualTo("TRAINED");
+        assertThat(report.model().state()).isEqualTo("ACTIVE");
+        assertThat(report.model().inUse()).isTrue();
+        assertThat(report.strategy()).isEqualTo(expected.strategy());
+        for (int i = 0; i < report.items().size(); i++) {
+            var item = report.items().get(i); var suggestion = expected.items().get(i);
+            assertThat(item.id()).isEqualTo(suggestion.candidate().snapshot().film().id());
+            assertThat(item.score()).isEqualTo(suggestion.score());
+            assertThat(item.modelReasons()).extracting(r -> r.value())
+                    .containsExactlyElementsOf(suggestion.modelContributions().stream().map(r -> r.value()).toList());
+        }
+        ratings.save(movies.getFirst(), "10", ratings.rating(movies.getFirst()).version());
+        var stale = frontendDiscovery.recommendations(false, 0);
+        assertThat(stale.model().state()).isEqualTo("STALE"); assertThat(stale.model().inUse()).isFalse();
+        assertThat(stale.strategy()).isEqualTo("content-v1");
+        assertThat(repository.active().orElseThrow().artifact()).isEqualTo(stored.artifact());
+        assertThat(repository.active().orElseThrow().activatedAt()).isEqualTo(stored.activatedAt());
+    }
 
     AutomaticLearningWorker automaticWorker(AutomaticTrainer trainer) {
         return new AutomaticLearningWorker(database, training, models, repository, trainer);

@@ -52,7 +52,7 @@
     <p>Filmes vistos sem identidade Wikidata e itens ainda não conciliados podem aparecer nesta lista; títulos iguais não comprovam a mesma obra.</p>
     <p th:if="${pool.unresolved > 0}"><a th:href="@{/imports}" th:text="${pool.unresolved} + ' itens de importação aguardam conciliação.'"></a></p>
     <p th:if="${pool.items.isEmpty()}" role="status">Não há candidatos elegíveis no conjunto local. Isso não significa que você já viu todos os filmes; confira a atualização e as exclusões.</p>
-    <article th:each="item : ${ranking.items}" th:with="candidate=${item.candidate}">
+    <article th:each="item : ${ranking.items}" th:with="candidate=${item.candidate}" th:id="'film-' + ${candidate.snapshot.film.id}">
         <h2><a th:href="@{/catalog/{id}(id=${candidate.snapshot.film.id})}" th:text="${candidate.snapshot.film.title}"></a></h2>
         <p th:if="${rewatch}" th:text="'Minha avaliação: ' + ${candidate.ratingLabel()}"></p>
         <p th:text="(${ranking.modelStatus != null and (ranking.modelStatus.state == 'ACTIVE' or ranking.modelStatus.state == 'UPDATING')} ? 'Score do modelo: ' : 'Afinidade: ') + ${#numbers.formatDecimal(item.score, 1, 4)}"></p>

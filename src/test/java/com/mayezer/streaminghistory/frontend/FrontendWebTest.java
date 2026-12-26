@@ -27,6 +27,62 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class FrontendWebTest {
     @Autowired MockMvc mvc;
     @MockitoBean FrontendService service;
+    @MockitoBean FrontendDiscoveryService discovery;
+
+    @Test void discoveryAndRewatchExposePrivateJsonAndPreservePageBinding() throws Exception {
+        var result = new FrontendRecommendations(true, "EMPTY", "content-v1", null,
+                new FrontendRecommendations.Learning(false, "DISABLED", "Desativado", null),
+                new FrontendRecommendations.Pool(0, 0, 0, null, false, Instant.EPOCH),
+                List.of(), 1, 0, false, 0, false, false);
+        when(discovery.recommendations(true, 1)).thenReturn(result);
+        when(discovery.recommendations(false, 0)).thenReturn(result);
+        for (String path : List.of("/api/frontend/recommendations", "/api/frontend/recommendations/rewatch?page=1")) {
+            mvc.perform(get(path)).andExpect(status().isOk())
+                    .andExpect(content().contentTypeCompatibleWith("application/json"))
+                    .andExpect(jsonPath("$.mode").value("EMPTY"))
+                    .andExpect(jsonPath("$.strategy").value("content-v1"))
+                    .andExpect(jsonPath("$.pool.generatedAt").value("1970-01-01T00:00:00Z"))
+                    .andExpect(jsonPath("$.hasNext").value(false))
+                    .andExpect(header().string("Cache-Control", containsString("no-store")))
+                    .andExpect(header().string("Content-Security-Policy", not(containsString("unsafe-"))))
+                    .andExpect(header().string("X-Frame-Options", "DENY"));
+        }
+        verify(discovery).recommendations(false, 0);
+        verify(discovery).recommendations(true, 1);
+    }
+
+    @Test void malformedRewatchPagesAreRejectedBeforeReadingTheRanking() throws Exception {
+        for (String page : List.of("1.5", "not-a-page", "2147483648")) {
+            mvc.perform(get("/api/frontend/recommendations/rewatch").param("page", page))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("Página inválida."))
+                    .andExpect(jsonPath("$.reference").isString());
+        }
+        verifyNoInteractions(discovery);
+    }
+
+    @Test void discoveryDomainDatabaseAndUnexpectedErrorsStaySafeAndRecoverable() throws Exception {
+        when(discovery.recommendations(true, -1)).thenThrow(new HistoryProblem(400, "Página inválida."));
+        mvc.perform(get("/api/frontend/recommendations/rewatch?page=-1"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("Página inválida."));
+        when(discovery.recommendations(false, 0)).thenThrow(new DataAccessResourceFailureException("PRIVATE_DATABASE_DETAILS"));
+        mvc.perform(get("/api/frontend/recommendations")).andExpect(status().isServiceUnavailable())
+                .andExpect(content().string(not(containsString("PRIVATE_DATABASE_DETAILS"))));
+        doThrow(new IllegalStateException("PRIVATE_ARTIFACT_PATH")).when(discovery).recommendations(false, 0);
+        mvc.perform(get("/api/frontend/recommendations")).andExpect(status().isInternalServerError())
+                .andExpect(content().string(not(containsString("PRIVATE_ARTIFACT_PATH"))));
+    }
+
+    @Test void discoveryKeepsHostOriginCsrfReadOnlyMethodsAndDeepLinks() throws Exception {
+        for (String path : List.of("/api/frontend/recommendations", "/api/frontend/recommendations/rewatch")) {
+            mvc.perform(get(path).header("Origin", "https://example.com")).andExpect(status().isForbidden());
+            mvc.perform(get(path).with(request -> { request.setServerName("example.com"); return request; })).andExpect(status().isForbidden());
+            mvc.perform(post(path)).andExpect(status().isForbidden());
+            mvc.perform(post(path).with(csrf())).andExpect(status().isMethodNotAllowed());
+        }
+        for (String path : List.of("/app/recommendations", "/app/recommendations/rewatch?page=1"))
+            mvc.perform(get(path)).andExpect(forwardedUrl("/ui/index.html"));
+        verifyNoInteractions(discovery);
+    }
 
     @Test void exposesOnlyTheExplicitReadContractWithPrivateHeaders() throws Exception {
         UUID id = UUID.randomUUID();

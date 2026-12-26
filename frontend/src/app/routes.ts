@@ -3,6 +3,7 @@ import { Routes, RouterLink } from '@angular/router';
 import { DashboardComponent } from './dashboard.component';
 import { HistoryComponent } from './history.component';
 import { StatisticsComponent } from './statistics.component';
+import { RecommendationsComponent } from './recommendations.component';
 
 @Component({
   selector: 'app-not-found',
@@ -15,5 +16,7 @@ export const routes: Routes = [
   { path: '', component: DashboardComponent, title: 'Início — Streaming History', pathMatch: 'full' },
   { path: 'history', component: HistoryComponent, title: 'Meu histórico — Streaming History' },
   { path: 'statistics', component: StatisticsComponent, title: 'Estatísticas — Streaming History' },
+  { path: 'recommendations', component: RecommendationsComponent, title: 'Descobrir filmes — Streaming History' },
+  { path: 'recommendations/rewatch', component: RecommendationsComponent, data: { rewatch: true }, title: 'Rever filmes — Streaming History' },
   { path: '**', component: NotFoundComponent, title: 'Página não encontrada — Streaming History' },
 ];

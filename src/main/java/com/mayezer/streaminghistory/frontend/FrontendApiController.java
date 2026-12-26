@@ -11,7 +11,20 @@ import com.mayezer.streaminghistory.history.HistoryProblem;
 @RestController
 public class FrontendApiController {
     private final FrontendService service;
-    public FrontendApiController(FrontendService service) { this.service = service; }
+    private final FrontendDiscoveryService discovery;
+    public FrontendApiController(FrontendService service, FrontendDiscoveryService discovery) {
+        this.service = service;
+        this.discovery = discovery;
+    }
+
+    @GetMapping("/api/frontend/recommendations")
+    FrontendRecommendations recommendations() { return discovery.recommendations(false, 0); }
+
+    @GetMapping("/api/frontend/recommendations/rewatch")
+    FrontendRecommendations rewatch(@ModelAttribute FrontendRecommendations.Filter filter, BindingResult binding) {
+        if (binding.hasErrors()) throw new HistoryProblem(400, "Página inválida.");
+        return discovery.recommendations(true, filter.pageNumber());
+    }
 
     @GetMapping("/api/frontend/overview")
     FrontendOverview overview() { return service.overview(); }
