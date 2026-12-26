@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.mayezer.streaminghistory.history.HistoryProblem;
 
-@RestControllerAdvice(assignableTypes = {FrontendApiController.class, FrontendMovieController.class, FrontendAssessmentController.class, FrontendCatalogController.class})
+@RestControllerAdvice(assignableTypes = {FrontendApiController.class, FrontendMovieController.class, FrontendAssessmentController.class, FrontendCatalogController.class, FrontendImportController.class})
 public class FrontendErrorHandler {
     private static final Logger LOG = LoggerFactory.getLogger(FrontendErrorHandler.class);
     record Error(String message, String reference, List<FrontendHistory.ReactionOption> reactions) {}
@@ -21,7 +21,8 @@ public class FrontendErrorHandler {
     ResponseEntity<Error> problem(HistoryProblem problem) { return error(problem.status(), problem.getMessage()); }
 
     @ExceptionHandler({org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
-            org.springframework.web.bind.MissingServletRequestParameterException.class})
+            org.springframework.web.bind.MissingServletRequestParameterException.class,
+            org.springframework.web.multipart.support.MissingServletRequestPartException.class})
     ResponseEntity<Error> binding(Exception failure) { return error(400, "Parâmetros inválidos: confira os campos e o endereço."); }
 
     @ExceptionHandler(DataAccessException.class)

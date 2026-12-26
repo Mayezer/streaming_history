@@ -17,7 +17,7 @@
       <div class="section-heading"><h2 id="recent-title">De volta ao seu histórico</h2><a class="text-action" routerLink="/history">Ver histórico completo<app-icon name="arrow"/></a></div>
       <p class="section-description">Até seis filmes com atividade, pela última data conhecida. Reassistidas ficam reunidas no mesmo filme.</p>
       @if (data.recent.length === 0) {
-        <div class="empty-state"><app-icon name="film"/><h3>Sua primeira sessão começa aqui.</h3><p>Cadastre um filme para registrar uma visualização ou importe seu histórico da Netflix com revisão das correspondências.</p><div class="entry-actions"><a class="button primary" routerLink="/movies/new"><app-icon name="plus"/>Cadastrar filme</a><a class="button secondary" href="/imports">Importar histórico</a></div></div>
+        <div class="empty-state"><app-icon name="film"/><h3>Sua primeira sessão começa aqui.</h3><p>Cadastre um filme para registrar uma visualização ou importe seu histórico da Netflix com revisão das correspondências.</p><div class="entry-actions"><a class="button primary" routerLink="/movies/new"><app-icon name="plus"/>Cadastrar filme</a><a class="button secondary" routerLink="/imports">Importar histórico</a></div></div>
       } @else {
         <ul class="recent-list">
           @for (film of data.recent; track film.id) {
@@ -29,4 +29,4 @@
     <p class="updated-at">Resumo consultado em {{ data.generatedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC). <a routerLink="/statistics">Explorar estatísticas</a></p>
   }
 </div>
-<section class="next-step" aria-labelledby="next-title"><span class="import-symbol" aria-hidden="true"><app-icon name="upload"/></span><div><h2 id="next-title">Seu histórico está espalhado?</h2><p>Traga seu CSV Netflix e revise as correspondências antes de registrar o consumo.</p></div><a class="button secondary" href="/imports">Preparar importação<app-icon name="arrow"/></a></section>
+<section class="next-step" aria-labelledby="next-title"><span class="import-symbol" aria-hidden="true"><app-icon name="upload"/></span><div><h2 id="next-title">Seu histórico está espalhado?</h2><p>Traga seu CSV Netflix e revise as correspondências antes de registrar o consumo.</p></div><a class="button secondary" routerLink="/imports">Preparar importação<app-icon name="arrow"/></a></section>

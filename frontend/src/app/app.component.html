@@ -16,7 +16,7 @@
     <span class="nav-divider" aria-hidden="true"></span>
     <a href="/movies/search"><app-icon name="film"/>Filmes locais</a>
     <a routerLink="/catalog/search" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()"><app-icon name="search"/>Catálogo Wikidata</a>
-    <a href="/imports"><app-icon name="upload"/>Importações</a>
+    <a routerLink="/imports" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()"><app-icon name="upload"/>Importações</a>
     <a href="/data"><app-icon name="shield"/>Controle de dados</a>
   </nav>
   <div class="sidebar-footer"><span class="local-status"><span aria-hidden="true"></span>Seus dados neste computador</span><a href="/">Interface clássica</a></div>

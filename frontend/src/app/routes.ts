@@ -8,6 +8,7 @@ import { MovieComponent } from './movie.component';
 import { MovieFormComponent } from './movie-form.component';
 import { CatalogComponent } from './catalog.component';
 import { AssessmentComponent } from './assessment.component';
+import { ImportsComponent } from './imports.component';
 
 @Component({
   selector: 'app-not-found',
@@ -20,6 +21,9 @@ export const routes: Routes = [
   { path: '', component: DashboardComponent, title: 'Início — Streaming History', pathMatch: 'full' },
   { path: 'history', component: HistoryComponent, title: 'Meu histórico — Streaming History' },
   { path: 'statistics', component: StatisticsComponent, title: 'Estatísticas — Streaming History' },
+  { path: 'imports', component: ImportsComponent, data: { mode: 'index' }, title: 'Importações — Streaming History' },
+  { path: 'imports/:batch/items/:id', component: ImportsComponent, data: { mode: 'review' }, title: 'Revisar importação — Streaming History' },
+  { path: 'imports/:batch', component: ImportsComponent, data: { mode: 'report' }, title: 'Relatório de importação — Streaming History' },
   { path: 'recommendations', component: RecommendationsComponent, title: 'Descobrir filmes — Streaming History' },
   { path: 'recommendations/rewatch', component: RecommendationsComponent, data: { rewatch: true }, title: 'Rever filmes — Streaming History' },
   { path: 'recommendations/feedback', component: AssessmentComponent, data: { mode: 'feedback' }, title: 'Filmes sem interesse — Streaming History' },

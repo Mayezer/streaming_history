@@ -43,7 +43,7 @@ test('empty library guides registration and never invents a rating', async ({ pa
   await expect(page.getByRole('heading', { name: 'Sua primeira sessão começa aqui.' })).toBeVisible();
   await expect(page.locator('.metrics dd')).toHaveText(['0', '0', '0', 'Sem avaliações']);
   await expect(page.locator('.empty-state').getByRole('link', { name: 'Cadastrar filme' })).toHaveAttribute('href', '/app/movies/new');
-  await expect(page.getByRole('link', { name: 'Importar histórico', exact: true })).toHaveAttribute('href', '/imports');
+  await expect(page.getByRole('link', { name: 'Importar histórico', exact: true })).toHaveAttribute('href', '/app/imports');
   await expect(page.locator('.recent-list')).toHaveCount(0);
 });
 

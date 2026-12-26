@@ -45,7 +45,7 @@
           <p>{{ bounded() ? 'Amplie ou limpe o período. Sessões sem data não entram quando há um limite de data.' : 'Cadastre um filme e registre uma visualização ou importe seu histórico da Netflix. Filmes apenas cadastrados ou avaliados não contam como consumo.' }}</p>
           <div class="entry-actions">
             @if (bounded()) { <a class="button secondary" routerLink="/statistics" (click)="resetDraft()">Consultar todo o histórico</a> }
-            @else { <a class="button primary" routerLink="/movies/new">Cadastrar filme</a><a class="button secondary" href="/imports">Importar histórico</a> }
+            @else { <a class="button primary" routerLink="/movies/new">Cadastrar filme</a><a class="button secondary" routerLink="/imports">Importar histórico</a> }
           </div>
         </div>
       } @else {

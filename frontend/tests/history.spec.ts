@@ -130,7 +130,7 @@ test('no results and pages beyond the end offer recovery without changing the fi
   await page.getByRole('link', { name: 'Limpar filtros', exact: true }).first().click();
   await expect(page).toHaveURL(/\/app\/history$/);
   await expect(page.getByRole('heading', { name: 'Sua primeira sessão começa aqui.' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Importar histórico', exact: true })).toHaveAttribute('href', '/imports');
+  await expect(page.getByRole('link', { name: 'Importar histórico', exact: true })).toHaveAttribute('href', '/app/imports');
 });
 
 test('loading hides stale counts and a failed request can be retried with the same query', async ({ page }) => {

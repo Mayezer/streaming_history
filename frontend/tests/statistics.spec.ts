@@ -168,7 +168,7 @@ test('empty periods and empty libraries offer distinct recovery actions without 
   await expect(page.getByRole('table')).toHaveCount(0);
   await page.getByRole('link', { name: 'Consultar todo o histórico' }).click();
   await expect(page.getByRole('heading', { name: 'Sua primeira sessão começa aqui.' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Importar histórico', exact: true })).toHaveAttribute('href', '/imports');
+  await expect(page.getByRole('link', { name: 'Importar histórico', exact: true })).toHaveAttribute('href', '/app/imports');
   await expect(page.getByRole('link', { name: 'Cadastrar filme', exact: true }).last()).toHaveAttribute('href', '/app/movies/new');
 });
 

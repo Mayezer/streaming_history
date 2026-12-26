@@ -99,7 +99,7 @@
         <a class="text-action" routerLink="/catalog/update">Abrir controles de descoberta<app-icon name="arrow"/></a>
       } @else { <p>{{ report.pool.total | number:'1.0-0':'pt' }} filme(s) avaliado(s) ou com atividade e metadados locais.</p> }
       <p>Filmes vistos sem identidade Wikidata e itens ainda não conciliados podem aparecer na descoberta; títulos iguais não comprovam a mesma obra.</p>
-      @if (report.pool.unresolved > 0) { <p><a href="/imports">{{ report.pool.unresolved | number:'1.0-0':'pt' }} item(ns) de importação aguarda(m) conciliação.</a></p> }
+      @if (report.pool.unresolved > 0) { <p><a routerLink="/imports">{{ report.pool.unresolved | number:'1.0-0':'pt' }} item(ns) de importação aguarda(m) conciliação.</a></p> }
     </section>
     <p class="updated-at">Lista consultada em {{ report.pool.generatedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC). Atualize a lista local para aplicar mudanças em notas, histórico, interesse ou modelo.</p>
   }

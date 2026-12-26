@@ -63,7 +63,7 @@
           <div class="entry-actions">
             @if (page.number > 0) { <a class="button primary" routerLink="/history" [queryParams]="pageParams(0)">Voltar à primeira página</a> }
             @if (hasFilters()) { <a class="button secondary" routerLink="/history" (click)="resetDraft()">Limpar filtros</a> }
-            @else if (page.total === 0) { <a class="button primary" routerLink="/movies/new">Cadastrar filme</a><a class="button secondary" href="/imports">Importar histórico</a> }
+            @else if (page.total === 0) { <a class="button primary" routerLink="/movies/new">Cadastrar filme</a><a class="button secondary" routerLink="/imports">Importar histórico</a> }
           </div>
         </div>
       } @else {
