@@ -41,8 +41,8 @@ test('history deep link shows server counts, all reactions and unknowns with saf
   await expect(page.locator('.history-list > li').last()).toContainText('Ano desconhecido');
   await expect(page.locator('.history-list > li').last()).toContainText('Data desconhecida');
   await expect(page.locator('time').first()).toHaveText('25/12/2026');
-  await expect(page.locator('.history-list h3 a').first()).toHaveAttribute('href', '/movies/' + items[0]!.id);
-  await expect(page.getByRole('link', { name: 'Ver sessões e editar: Mesmo título fictício' }).last()).toHaveAttribute('href', '/movies/' + items[1]!.id);
+  await expect(page.locator('.history-list h3 a').first()).toHaveAttribute('href', '/app/movies/' + items[0]!.id);
+  await expect(page.getByRole('link', { name: 'Ver sessões e editar: Mesmo título fictício' }).last()).toHaveAttribute('href', '/app/movies/' + items[1]!.id);
   await expect(page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Meu histórico' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('link', { name: 'Próxima', exact: true })).toHaveCount(0);
   expect(requests.every(request => request.method === 'GET' && new URL(request.url).origin === 'http://127.0.0.1:4173')).toBe(true);

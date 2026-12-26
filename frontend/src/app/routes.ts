@@ -4,6 +4,8 @@ import { DashboardComponent } from './dashboard.component';
 import { HistoryComponent } from './history.component';
 import { StatisticsComponent } from './statistics.component';
 import { RecommendationsComponent } from './recommendations.component';
+import { MovieComponent } from './movie.component';
+import { MovieFormComponent } from './movie-form.component';
 
 @Component({
   selector: 'app-not-found',
@@ -18,5 +20,10 @@ export const routes: Routes = [
   { path: 'statistics', component: StatisticsComponent, title: 'Estatísticas — Streaming History' },
   { path: 'recommendations', component: RecommendationsComponent, title: 'Descobrir filmes — Streaming History' },
   { path: 'recommendations/rewatch', component: RecommendationsComponent, data: { rewatch: true }, title: 'Rever filmes — Streaming History' },
+  { path: 'movies/new', component: MovieFormComponent, data: { mode: 'movie' }, title: 'Cadastrar filme — Streaming History' },
+  { path: 'movies/:id', component: MovieComponent, title: 'Detalhe do filme — Streaming History' },
+  { path: 'viewings/new', component: MovieFormComponent, data: { mode: 'add' }, title: 'Registrar visualização — Streaming History' },
+  { path: 'viewings/:id/edit', component: MovieFormComponent, data: { mode: 'edit' }, title: 'Editar visualização — Streaming History' },
+  { path: 'viewings/:id/delete', component: MovieFormComponent, data: { mode: 'delete' }, title: 'Excluir visualização — Streaming History' },
   { path: '**', component: NotFoundComponent, title: 'Página não encontrada — Streaming History' },
 ];

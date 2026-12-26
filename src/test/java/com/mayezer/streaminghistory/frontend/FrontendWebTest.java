@@ -111,7 +111,7 @@ class FrontendWebTest {
                 .andExpect(content().string(not(containsString("PRIVATE_DB_PASSWORD_AND_PATH"))));
         doThrow(new IllegalStateException("PRIVATE_STACK_TRACE")).when(service).overview();
         mvc.perform(get("/api/frontend/overview")).andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.message").value(containsString("Não foi possível carregar os dados")))
+                .andExpect(jsonPath("$.message").value(containsString("Não foi possível concluir a solicitação")))
                 .andExpect(content().string(not(containsString("PRIVATE_STACK_TRACE"))));
     }
 

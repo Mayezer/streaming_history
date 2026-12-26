@@ -23,12 +23,29 @@ public class HistoryService {
     public HistoryService(HistoryRepository repository) { this.repository = repository; }
 
     public UUID createMovie(String title, Integer year) {
+        Movie movie = validatedMovie(UUID.randomUUID(), title, year);
+        repository.insertMovie(movie);
+        return movie.id();
+    }
+
+    /** The form's UUID is also the new movie identity; it never merges movies by title. */
+    public UUID createMovie(UUID commandId, String title, Integer year) {
+        if (commandId == null) invalid("Formulário sem identificador. Abra um novo cadastro.");
+        Movie requested = validatedMovie(commandId, title, year);
+        if (!repository.insertMovieIfAbsent(requested)) {
+            // Read the original personal fields, not the catalog's display fallback.
+            Movie existing = repository.movie(commandId, true).orElseThrow();
+            if (!requested.equals(existing)) throw new HistoryProblem(409,
+                    "Este cadastro já foi usado com outros dados. Abra um novo formulário.");
+        }
+        return commandId;
+    }
+
+    private static Movie validatedMovie(UUID id, String title, Integer year) {
         title = optionalText(title);
         if (title == null || title.length() > 300) invalid("Título: informe de 1 a 300 caracteres.");
         if (year != null && (year < 1 || year > 9999)) invalid("Ano: informe um valor entre 1 e 9999 ou deixe vazio.");
-        Movie movie = new Movie(UUID.randomUUID(), title, year);
-        repository.insertMovie(movie);
-        return movie.id();
+        return new Movie(id, title, year);
     }
 
     @Transactional(readOnly = true)

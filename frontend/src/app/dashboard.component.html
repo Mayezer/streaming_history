@@ -17,11 +17,11 @@
       <div class="section-heading"><h2 id="recent-title">De volta ao seu histórico</h2><a class="text-action" routerLink="/history">Ver histórico completo<app-icon name="arrow"/></a></div>
       <p class="section-description">Até seis filmes com atividade, pela última data conhecida. Reassistidas ficam reunidas no mesmo filme.</p>
       @if (data.recent.length === 0) {
-        <div class="empty-state"><app-icon name="film"/><h3>Sua primeira sessão começa aqui.</h3><p>Cadastre um filme para registrar uma visualização ou importe seu histórico da Netflix com revisão das correspondências.</p><div class="entry-actions"><a class="button primary" href="/movies/new"><app-icon name="plus"/>Cadastrar filme</a><a class="button secondary" href="/imports">Importar histórico</a></div></div>
+        <div class="empty-state"><app-icon name="film"/><h3>Sua primeira sessão começa aqui.</h3><p>Cadastre um filme para registrar uma visualização ou importe seu histórico da Netflix com revisão das correspondências.</p><div class="entry-actions"><a class="button primary" routerLink="/movies/new"><app-icon name="plus"/>Cadastrar filme</a><a class="button secondary" href="/imports">Importar histórico</a></div></div>
       } @else {
         <ul class="recent-list">
           @for (film of data.recent; track film.id) {
-            <li><span class="film-token" aria-hidden="true"><app-icon name="film"/></span><div class="film-identity"><h3><a [href]="'/movies/' + film.id">{{ film.title ?? 'Título desconhecido' }}</a></h3><p>{{ film.year ?? 'Ano desconhecido' }}<span class="film-sessions">{{ film.viewings }} sessão(ões)</span></p></div><div class="film-rating"><app-icon name="star"/><span>{{ film.ratingLabel }}</span></div><time [attr.datetime]="film.lastDate">{{ film.lastDate ? (film.lastDate | date:'dd/MM/yyyy':'+0000':'pt') : 'Data desconhecida' }}</time></li>
+            <li><span class="film-token" aria-hidden="true"><app-icon name="film"/></span><div class="film-identity"><h3><a [routerLink]="['/movies', film.id]">{{ film.title ?? 'Título desconhecido' }}</a></h3><p>{{ film.year ?? 'Ano desconhecido' }}<span class="film-sessions">{{ film.viewings }} sessão(ões)</span></p></div><div class="film-rating"><app-icon name="star"/><span>{{ film.ratingLabel }}</span></div><time [attr.datetime]="film.lastDate">{{ film.lastDate ? (film.lastDate | date:'dd/MM/yyyy':'+0000':'pt') : 'Data desconhecida' }}</time></li>
           }
         </ul>
       }

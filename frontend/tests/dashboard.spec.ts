@@ -24,7 +24,7 @@ test('shows actual counts, valid zero, unknown dates and links under strict CSP'
   await expect(page.getByRole('heading', { name: 'Seu cinema, sua história.' })).toBeVisible();
   await expect(page.locator('.metrics')).toContainText('0,00');
   await expect(page.locator('.metrics dd')).toHaveText(['2', '4', '1', '0,00']);
-  await expect(page.getByRole('link', { name: 'O observatório fictício' })).toHaveAttribute('href', '/movies/10000000-0000-0000-0000-000000000001');
+  await expect(page.getByRole('link', { name: 'O observatório fictício' })).toHaveAttribute('href', '/app/movies/10000000-0000-0000-0000-000000000001');
   await expect(page.locator('time').first()).toHaveText('24/12/2026');
   await expect(page.locator('time').last()).toHaveText('Data desconhecida');
   await expect(page.locator('.film-rating').last()).toContainText('Sem avaliação');
@@ -42,7 +42,7 @@ test('empty library guides registration and never invents a rating', async ({ pa
   await page.goto('/app/');
   await expect(page.getByRole('heading', { name: 'Sua primeira sessão começa aqui.' })).toBeVisible();
   await expect(page.locator('.metrics dd')).toHaveText(['0', '0', '0', 'Sem avaliações']);
-  await expect(page.locator('.empty-state').getByRole('link', { name: 'Cadastrar filme' })).toHaveAttribute('href', '/movies/new');
+  await expect(page.locator('.empty-state').getByRole('link', { name: 'Cadastrar filme' })).toHaveAttribute('href', '/app/movies/new');
   await expect(page.getByRole('link', { name: 'Importar histórico', exact: true })).toHaveAttribute('href', '/imports');
   await expect(page.locator('.recent-list')).toHaveCount(0);
 });

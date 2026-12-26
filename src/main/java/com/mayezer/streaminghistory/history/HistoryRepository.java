@@ -52,6 +52,11 @@ public class HistoryRepository {
                 movie.id(), movie.title(), movie.year());
     }
 
+    public boolean insertMovieIfAbsent(Movie movie) {
+        return jdbc.update("INSERT INTO movie (id, user_title, user_year) VALUES (?, ?, ?) ON CONFLICT (id) DO NOTHING",
+                movie.id(), movie.title(), movie.year()) == 1;
+    }
+
     public Page<Movie> search(String title, Integer year, int page) {
         String where = " FROM movie_catalog_display WHERE position(lower(?) IN lower(coalesce(user_title, ''))) > 0"
                 + (year == null ? "" : " AND user_year = ?");

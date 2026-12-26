@@ -12,13 +12,17 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.mayezer.streaminghistory.history.HistoryProblem;
 
-@RestControllerAdvice(assignableTypes = FrontendApiController.class)
+@RestControllerAdvice(assignableTypes = {FrontendApiController.class, FrontendMovieController.class})
 public class FrontendErrorHandler {
     private static final Logger LOG = LoggerFactory.getLogger(FrontendErrorHandler.class);
     record Error(String message, String reference, List<FrontendHistory.ReactionOption> reactions) {}
 
     @ExceptionHandler(HistoryProblem.class)
     ResponseEntity<Error> problem(HistoryProblem problem) { return error(problem.status(), problem.getMessage()); }
+
+    @ExceptionHandler({org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
+            org.springframework.web.bind.MissingServletRequestParameterException.class})
+    ResponseEntity<Error> binding(Exception failure) { return error(400, "Parâmetros inválidos: confira os campos e o endereço."); }
 
     @ExceptionHandler(DataAccessException.class)
     ResponseEntity<Error> database(DataAccessException failure) {
@@ -27,12 +31,12 @@ public class FrontendErrorHandler {
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<Error> unexpected(Exception failure) {
-        return error(500, "Não foi possível carregar os dados. Tente novamente.");
+        return error(500, "Não foi possível concluir a solicitação. Confira os dados antes de tentar novamente.");
     }
 
     private ResponseEntity<Error> error(int status, String message) {
         String reference = UUID.randomUUID().toString();
-        if (status >= 500) LOG.error("Falha na leitura da interface; referência {}", reference);
+        if (status >= 500) LOG.error("Falha na solicitação da interface; referência {}", reference);
         return ResponseEntity.status(status).body(new Error(message, reference, FrontendHistory.reactionOptions()));
     }
 }

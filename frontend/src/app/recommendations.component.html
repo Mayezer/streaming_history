@@ -54,7 +54,7 @@
               }
               @if (film.score <= 0 && film.modelReasons.length === 0 && !report.model?.inUse) { <p>Sem afinidade positiva suficiente; esta sugestão não tem justificativa positiva personalizada.</p> }
               @if (film.reasons.length > 0) {
-                <ul>@for (reason of film.reasons; track $index) { <li>Compartilha {{ reason.block }}: {{ reason.feature.label ?? reason.feature.id }}@if (reason.feature.label) { ({{ reason.feature.id }}) } com <a [href]="'/movies/' + reason.movieId">{{ reason.title ?? 'Título desconhecido' }}</a>.@if (reason.rated) { Sua avaliação usada: {{ reason.ratingLabel }}. } @else { Consumo sem nota: sinal fraco, sem presumir que você gostou. } Visualizações: {{ reason.viewings | number:'1.0-0':'pt' }}; contribuição: {{ reason.value | number:'1.4-4':'pt' }}.</li> }</ul>
+                <ul>@for (reason of film.reasons; track $index) { <li>Compartilha {{ reason.block }}: {{ reason.feature.label ?? reason.feature.id }}@if (reason.feature.label) { ({{ reason.feature.id }}) } com <a [routerLink]="['/movies', reason.movieId]">{{ reason.title ?? 'Título desconhecido' }}</a>.@if (reason.rated) { Sua avaliação usada: {{ reason.ratingLabel }}. } @else { Consumo sem nota: sinal fraco, sem presumir que você gostou. } Visualizações: {{ reason.viewings | number:'1.0-0':'pt' }}; contribuição: {{ reason.value | number:'1.4-4':'pt' }}.</li> }</ul>
               }
             </div>
             <details class="discovery-details"><summary>Metadados e disponibilidade BR<span>{{ film.metadata.stale ? 'Metadados desatualizados' : 'Metadados em cache' }}</span></summary>
@@ -81,7 +81,7 @@
                 </section>
               </div>
             </details>
-            <div class="discovery-actions">@if (film.localId) { <a class="text-action" [href]="'/movies/' + film.localId">Abrir filme local</a> }<a class="button secondary" [href]="'/recommendations/' + film.id + '/rating?rewatch=' + rewatch">{{ rewatch ? 'Alterar minha avaliação' : 'Já assisti — dar nota' }}</a><a class="text-action" [href]="classicUrl() + '#film-' + film.id">Interesse e desinteresse<app-icon name="arrow"/></a></div>
+            <div class="discovery-actions">@if (film.localId) { <a class="text-action" [routerLink]="['/movies', film.localId]">Abrir filme local</a> }<a class="button secondary" [href]="'/recommendations/' + film.id + '/rating?rewatch=' + rewatch">{{ rewatch ? 'Alterar minha avaliação' : 'Já assisti — dar nota' }}</a><a class="text-action" [href]="classicUrl() + '#film-' + film.id">Interesse e desinteresse<app-icon name="arrow"/></a></div>
           </article></li>
         }
       </ol>

@@ -1,0 +1,50 @@
+<header class="page-heading movie-heading"><div><h1>{{ title() }}</h1><p>{{ mode() === 'movie' ? 'Uma identidade própria para cada obra.' : 'Registre somente as informações que você conhece.' }}</p></div></header>
+@if (loading()) {
+  <p class="loading-state" role="status">Carregando formulário…</p>
+} @else if (loadFailure()) {
+  <div class="empty-state" role="alert">
+    <h2>{{ loadFailure() === 'missing' ? 'Registro não encontrado' : loadFailure() === 'invalid' ? 'Endereço do formulário inválido' : 'Não foi possível carregar o formulário' }}</h2>
+    <p>Confira o filme ou a sessão na lista. Se o serviço estiver indisponível, tente novamente.</p>
+    <button type="button" class="button primary" (click)="reload()">Tentar novamente</button><a class="button secondary" routerLink="/history">Voltar ao histórico</a>
+  </div>
+} @else {
+  @if (editor(); as context) { <div class="editor-movie"><h2>{{ context.movie.title ?? 'Título desconhecido' }}</h2><p>Ano: {{ context.movie.year ?? 'desconhecido' }}</p><a class="text-action" [routerLink]="['/movies', context.movie.id]">Conferir filme e sessões</a></div> }
+  <div aria-live="polite" aria-atomic="true">
+    @if (message()) {
+      <div #feedback tabindex="-1" class="form-feedback" role="alert"><h2>Resultado do envio</h2><p>{{ message() }}</p>
+        @if (reference()) { <p class="form-help">Referência: {{ reference() }}</p> }
+        @if (blocked()) { <p>Seu rascunho continua abaixo. Recarregar descarta as alterações e lê a versão atual; nenhuma alteração é reaplicada automaticamente.</p><button type="button" class="button secondary" (click)="reload()">Descartar rascunho e recarregar formulário</button> }
+      </div>
+    }
+  </div>
+  <form class="movie-form" (submit)="submit($event)" [attr.aria-busy]="saving()">
+    <fieldset class="editor-fields" [disabled]="saving() || blocked()"><legend class="visually-hidden">{{ title() }}</legend>
+      @if (newMovie(); as context) {
+        <p>O cadastro cria um filme local independente, mesmo que outra obra tenha o mesmo título. Deixe o ano vazio quando não souber.</p><a class="text-action" href="/movies/search">Conferir filmes já cadastrados</a>
+        <input type="hidden" name="commandId" [value]="context.commandId">
+        <label for="movie-title">Título</label><input id="movie-title" name="title" required maxlength="300" autocomplete="off">
+        <label for="movie-year">Ano (opcional)</label><input id="movie-year" name="year" type="number" min="1" max="9999" step="1">
+      } @else if (editor(); as context) {
+        @if (mode() === 'delete') {
+          <div class="delete-warning"><h3>Excluir somente esta sessão</h3><p>Data: {{ context.form.observedDate ? (context.form.observedDate | date:'dd/MM/yyyy':'UTC') : 'desconhecida' }}. Plataforma: {{ context.form.platform ?? 'desconhecida' }}.</p><p>O filme, a avaliação e as outras sessões serão preservados. Origens importadas desta visualização serão suprimidas para impedir sua recriação por reimportação.</p></div>
+          <input type="hidden" name="version" [value]="context.form.version">
+          <label class="editor-check"><input type="checkbox" name="confirmed" value="true" required>Confirmo a exclusão desta visualização.</label>
+        } @else {
+          <input type="hidden" name="movieId" [value]="context.form.movieId"><input type="hidden" name="commandId" [value]="context.form.commandId"><input type="hidden" name="version" [value]="context.form.version">
+          <label for="viewing-precision">Precisão conhecida</label><select id="viewing-precision" name="timePrecision" required>@for (option of context.precisions; track option.value) { <option [value]="option.value" [selected]="option.value === context.form.timePrecision">{{ option.label }}</option> }</select>
+          <p id="precision-help" class="form-help">Se não lembrar a data, escolha “Não lembro a data” e deixe data, hora, deslocamento e fuso vazios. Para somente data, deixe hora, deslocamento e fuso vazios. Não preencha horários por suposição.</p>
+          <div class="editor-grid"><div><label for="viewing-date">Data</label><input id="viewing-date" type="date" name="observedDate" min="0001-01-01" max="9999-12-31" [value]="context.form.observedDate ?? ''" aria-describedby="precision-help"></div><div><label for="viewing-time">Hora local (se conhecida)</label><input id="viewing-time" type="time" step="1" name="localTime" [value]="context.form.localTime ?? ''" aria-describedby="precision-help"></div></div>
+          <label for="viewing-offset">Deslocamento UTC em minutos (somente para instante conhecido)</label><input id="viewing-offset" name="utcOffsetMinutes" type="number" min="-1080" max="1080" step="1" [value]="context.form.utcOffsetMinutes ?? ''" aria-describedby="offset-help"><p id="offset-help" class="form-help">UTC−03:00 corresponde a −180 minutos. A localização do computador não define este campo.</p>
+          <label for="viewing-zone">Fuso conhecido (opcional)</label><input id="viewing-zone" name="zoneId" maxlength="100" [value]="context.form.zoneId ?? ''" aria-describedby="zone-help"><p id="zone-help" class="form-help">Por exemplo, America/Sao_Paulo. Informe apenas se souber o fuso da sessão.</p>
+          <label for="viewing-platform">Plataforma (opcional)</label><input id="viewing-platform" name="platform" maxlength="100" [value]="context.form.platform ?? ''">
+          <label for="viewing-completion">Conclusão</label><select id="viewing-completion" name="completion" required>@for (option of context.completions; track option.value) { <option [value]="option.value" [selected]="option.value === context.form.completion">{{ option.label }}</option> }</select>
+          <label class="editor-check"><input type="checkbox" name="confirmRepeat" value="true">Confirmo que esta sessão é distinta de outras visualizações deste filme no mesmo dia, inclusive quando as datas são desconhecidas.</label>
+          <p class="form-help">Salvar esta sessão não muda a avaliação do filme. Cada atividade conta, inclusive se a conclusão for desconhecida ou incompleta.</p>
+        }
+      }
+      <button type="submit" class="button" [class.primary]="mode() !== 'delete'" [class.danger-button]="mode() === 'delete'">{{ saving() ? 'Salvando…' : mode() === 'movie' ? 'Cadastrar filme' : mode() === 'delete' ? 'Excluir visualização' : 'Salvar visualização' }}</button>
+    </fieldset>
+    @if (editor(); as context) { <a class="text-action" [routerLink]="['/movies', context.movie.id]">{{ blocked() ? 'Conferir resultado no filme' : 'Cancelar' }}</a> } @else { <a class="text-action" routerLink="/history">Voltar ao histórico</a> }
+    @if (saving()) { <p role="status">Aguardando confirmação do serviço local…</p> }
+  </form>
+}

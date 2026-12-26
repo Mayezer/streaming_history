@@ -63,7 +63,7 @@
           <div class="entry-actions">
             @if (page.number > 0) { <a class="button primary" routerLink="/history" [queryParams]="pageParams(0)">Voltar à primeira página</a> }
             @if (hasFilters()) { <a class="button secondary" routerLink="/history" (click)="resetDraft()">Limpar filtros</a> }
-            @else if (page.total === 0) { <a class="button primary" href="/movies/new">Cadastrar filme</a><a class="button secondary" href="/imports">Importar histórico</a> }
+            @else if (page.total === 0) { <a class="button primary" routerLink="/movies/new">Cadastrar filme</a><a class="button secondary" href="/imports">Importar histórico</a> }
           </div>
         </div>
       } @else {
@@ -71,13 +71,13 @@
         <ul class="history-list" aria-label="Filmes no histórico">
           @for (film of page.items; track film.id) {
             <li>
-              <div class="history-identity"><span class="film-token" aria-hidden="true"><app-icon name="film"/></span><div><h3><a [href]="'/movies/' + film.id">{{ film.title ?? 'Título desconhecido' }}</a></h3><p>{{ film.year ?? 'Ano desconhecido' }}</p></div></div>
+              <div class="history-identity"><span class="film-token" aria-hidden="true"><app-icon name="film"/></span><div><h3><a [routerLink]="['/movies', film.id]">{{ film.title ?? 'Título desconhecido' }}</a></h3><p>{{ film.year ?? 'Ano desconhecido' }}</p></div></div>
               <dl class="history-facts">
                 <div><dt>Sessões</dt><dd>{{ film.viewings | number:'1.0-0':'pt' }}</dd></div>
                 <div><dt>Última data</dt><dd>@if (film.lastDate) { <time [attr.datetime]="film.lastDate">{{ film.lastDate | date:'dd/MM/yyyy':'+0000':'pt' }}</time> } @else { Data desconhecida }</dd></div>
                 <div><dt>Minha avaliação</dt><dd>{{ film.ratingLabel }}</dd></div>
               </dl>
-              <a class="history-detail text-action" [href]="'/movies/' + film.id" [attr.aria-label]="'Ver sessões e editar: ' + (film.title ?? 'Título desconhecido')">Ver sessões<app-icon name="arrow"/></a>
+              <a class="history-detail text-action" [routerLink]="['/movies', film.id]" [attr.aria-label]="'Ver sessões e editar: ' + (film.title ?? 'Título desconhecido')">Ver sessões<app-icon name="arrow"/></a>
             </li>
           }
         </ul>

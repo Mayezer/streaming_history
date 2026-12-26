@@ -61,11 +61,11 @@ test('discovery preserves server order scores reasons identities states and clas
   await page.locator('.ranking-explanation summary').click();
   await expect(page.locator('.ranking-explanation')).toContainText('não é nota pessoal nem probabilidade');
   await page.locator('.ranking-explanation summary').click();
-  await expect(page.getByRole('link', { name: 'Uma origem fictícia' })).toHaveAttribute('href', '/movies/' + item.reasons[0]!.movieId);
+  await expect(page.getByRole('link', { name: 'Uma origem fictícia' })).toHaveAttribute('href', '/app/movies/' + item.reasons[0]!.movieId);
   await expect(films.first().getByRole('link', { name: 'O farol fictício' })).toHaveAttribute('href', '/catalog/' + item.id);
   await expect(films.first().getByRole('link', { name: 'Já assisti — dar nota' })).toHaveAttribute('href', '/recommendations/' + item.id + '/rating?rewatch=false');
   await expect(films.first().getByRole('link', { name: 'Interesse e desinteresse' })).toHaveAttribute('href', '/recommendations#film-' + item.id);
-  await expect(page.getByRole('link', { name: 'Abrir filme local' })).toHaveAttribute('href', '/movies/' + item.localId);
+  await expect(page.getByRole('link', { name: 'Abrir filme local' })).toHaveAttribute('href', '/app/movies/' + item.localId);
   await expect(page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Descobrir filmes' })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('.discovery-catalog')).toContainText('8 filme(s) no conjunto; 2 candidato(s) após exclusões.');
   await expect(page.locator('.discovery-catalog')).toContainText('Conjunto e metadados anteriores preservados');

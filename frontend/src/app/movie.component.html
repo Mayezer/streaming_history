@@ -1,0 +1,69 @@
+<header class="page-heading movie-heading">
+  <div><h1>Detalhe do filme</h1><p>Uma obra, cada sessão preservada.</p></div>
+  <a class="text-action" routerLink="/history">Voltar ao histórico</a>
+</header>
+<section aria-labelledby="movie-results-title" [attr.aria-busy]="loading()">
+  <h2 #resultsTitle id="movie-results-title" tabindex="-1" class="section-title">Filme e visualizações</h2>
+  @if (loading()) {
+    <p role="status" class="loading-state">Carregando filme e sessões…</p>
+  } @else if (failure()) {
+    <div role="alert" class="empty-state">
+      @if (failure() === 'missing') { <h3>Filme não encontrado</h3><p>Confira a identidade da obra no histórico ou nos filmes locais.</p> }
+      @else if (failure() === 'invalid') { <h3>Endereço ou página inválidos</h3><p>Confira o endereço do filme e use uma página inteira a partir de zero.</p><a class="button secondary" [routerLink]="['/movies', id()]">Abrir primeira página</a> }
+      @else { <h3>Não foi possível carregar o filme</h3><p>Confira o serviço local e tente novamente.</p><button class="button primary" (click)="reload()">Tentar novamente</button> }
+      <a class="text-action" href="/movies/search">Conferir filmes locais</a>
+    </div>
+  } @else if (data(); as detail) {
+    <div class="movie-identity">
+      <h3>{{ detail.movie.title ?? 'Título desconhecido' }}</h3>
+      <p>Ano: {{ detail.movie.year ?? 'desconhecido' }}</p>
+      <dl class="movie-summary">
+        <div><dt>Visualizações</dt><dd>{{ detail.total | number:'1.0-0':'pt-BR' }}</dd></div>
+        <div><dt>Última data conhecida</dt><dd>{{ detail.lastDate ? (detail.lastDate | date:'dd/MM/yyyy':'UTC') : 'Nenhuma' }}</dd></div>
+        <div><dt>Minha avaliação atual</dt><dd>{{ detail.ratingLabel }}</dd></div>
+      </dl>
+      <p class="section-description">A avaliação é opcional e permanece a mesma ao registrar, editar ou excluir uma sessão. Ausência de avaliação é diferente de zero.</p>
+      <div class="entry-actions">
+        <a class="button primary" routerLink="/viewings/new" [queryParams]="{movieId: detail.movie.id}">Registrar visualização</a>
+        <a class="button secondary" [href]="'/movies/' + detail.movie.id">Avaliação e metadados na interface clássica</a>
+      </div>
+    </div>
+    <div class="section-heading"><div><h3>Visualizações individuais</h3><p class="section-description">Inclui atividades não concluídas e de conclusão desconhecida. A ordem estável de sessões no mesmo dia não presume um horário.</p></div><button class="text-action" (click)="reload()">Atualizar dados locais</button></div>
+    @if (detail.items.length === 0) {
+      <div class="empty-state">
+        @if (detail.total === 0) { <h3>Nenhuma visualização registrada</h3><p>O cadastro e a avaliação, sozinhos, não registram consumo. Registre uma sessão quando tiver essa informação.</p> }
+        @else { <h3>Nenhuma sessão nesta página</h3><p>As sessões podem ter mudado desde a última consulta.</p><a class="button secondary" [routerLink]="['/movies', detail.movie.id]">Voltar à primeira página</a> }
+      </div>
+    } @else {
+      <ol class="viewing-list" aria-label="Sessões do filme">
+        @for (event of detail.items; track event.id) {
+          <li>
+            <article [attr.aria-labelledby]="'event-' + event.id">
+              <div class="viewing-heading"><h4 [id]="'event-' + event.id">{{ event.observedDate ? (event.observedDate | date:'dd/MM/yyyy':'UTC') : 'Data desconhecida' }}</h4><span>{{ event.precisionLabel }}</span></div>
+              <dl class="viewing-facts">
+                @if (event.localTime !== null) { <div><dt>Hora informada</dt><dd>{{ event.localTime }}</dd></div> }
+                @if (event.utcOffsetMinutes !== null) { <div><dt>Deslocamento UTC em minutos</dt><dd>{{ event.utcOffsetMinutes }}</dd></div> }
+                @if (event.zoneId !== null) { <div><dt>Fuso informado</dt><dd>{{ event.zoneId }}</dd></div> }
+                @if (event.occurredAt !== null) { <div><dt>Instante UTC</dt><dd>{{ event.occurredAt }}</dd></div> }
+                <div><dt>Plataforma</dt><dd>{{ event.platform ?? 'Desconhecida' }}</dd></div>
+                <div><dt>Conclusão</dt><dd>{{ event.completionLabel }}</dd></div>
+                <div><dt>Origem</dt><dd>{{ event.originLabel }}</dd></div>
+              </dl>
+              <div class="entry-actions">
+                <a class="text-action" [routerLink]="['/viewings', event.id, 'edit']">Editar visualização</a>
+                <a class="text-action danger-link" [routerLink]="['/viewings', event.id, 'delete']">Excluir esta visualização</a>
+                <a class="text-action" href="/imports">Consultar procedência</a>
+              </div>
+            </article>
+          </li>
+        }
+      </ol>
+    }
+    <nav class="history-pagination" aria-label="Paginação de visualizações">
+      @if (detail.number > 0) { <a class="button secondary" [routerLink]="['/movies', detail.movie.id]" [queryParams]="{page: detail.number - 1}">Anterior</a> }
+      <span>Página {{ detail.number + 1 }}</span>
+      @if (detail.hasNext) { <a class="button secondary" [routerLink]="['/movies', detail.movie.id]" [queryParams]="{page: detail.number + 1}">Próxima</a> }
+    </nav>
+    <a class="text-action" [href]="classicUrl()">Abrir detalhe clássico nesta página</a>
+  }
+</section>
