@@ -1,0 +1,38 @@
+<header class="page-heading controls-heading"><div><h1 #heading tabindex="-1">{{ restore() ? 'Prévia da restauração' : 'Controle de dados' }}</h1><p>Uma cópia pessoal para guardar; uma confirmação para recuperar.</p></div><button class="button secondary" type="button" (click)="reload()" [disabled]="loading() || saving()">Reler dados locais</button></header>
+<nav class="control-nav" aria-label="Controle de dados"><a routerLink="/history">Ver meu histórico</a>@if (restore()) { <a routerLink="/data">Voltar sem restaurar</a> }</nav>
+@if (message()) { <section #feedback class="form-feedback" role="status" tabindex="-1"><h2>Resultado da solicitação</h2><p>{{ message() }}</p>@if (reference()) { <p class="detail">Referência: {{ reference() }}</p> }@if (blocked()) { <button class="button secondary" type="button" (click)="reload()">Conferir estado atual e recarregar</button><p class="form-help">A releitura descarta arquivos selecionados e confirmações deste formulário. Confira o histórico após um resultado incerto.</p> }</section> }
+@if (saving()) { <p role="status">Solicitação em andamento… Aguarde o resultado antes de repetir a ação.</p> }
+@if (loading()) { <p role="status">Lendo dados locais…</p> }
+@else if (failure()) { <div class="empty-state" role="alert"><h2>Não foi possível ler o controle de dados</h2><p>Confira o serviço local e tente novamente.</p><button class="button primary" type="button" (click)="reload()">Tentar novamente</button></div> }
+@else if (form(); as data) {
+  @if (restore()) {
+    @if (data.preview; as preview) {
+      <section class="control-state" aria-labelledby="preview-title"><h2 id="preview-title">Nenhum registro foi gravado</h2><p>Confira as contagens e o arquivo antes de confirmar. Validar o arquivo não confirma que a instalação esteja vazia. O destino será conferido ao confirmar a restauração.</p>
+        <p>Exportação gerada em (UTC): {{ preview.exportedAt | date:'dd/MM/yyyy HH:mm:ss':'+0000':'pt' }}.</p><p>Prévia válida até (UTC): <strong>{{ preview.expiresAt | date:'dd/MM/yyyy HH:mm:ss':'+0000':'pt' }}</strong>.</p>
+        <p class="detail">Validar outro arquivo nesta sessão, inclusive na interface clássica, substitui esta prévia. Uma prévia expirada exige nova validação.</p>
+      </section>
+      <section class="control-section" aria-labelledby="collections-title"><h2 id="collections-title">Coleções pessoais no arquivo</h2>
+        <table class="restore-counts"><caption>Contagens validadas; registros importados e recibos não são contagens de sessões</caption><thead><tr><th scope="col">Coleção</th><th scope="col">Registros</th></tr></thead><tbody>@for (collection of preview.collections; track collection.name) { <tr><th scope="row">{{ collectionNames[collection.name] || collection.name }}</th><td>{{ collection.count }}</td></tr> }</tbody></table>
+      </section>
+      <section class="control-section" aria-labelledby="confirm-title"><h2 id="confirm-title">Restaurar em instalação vazia</h2>
+        <p>Use outra instalação, sem filmes, importações, cache ou modelo e com aprendizado automático desabilitado. Dados existentes não serão apagados nem mesclados. O destino é conferido novamente ao confirmar. Se houver dados ou outra operação em andamento, a restauração será recusada.</p>
+        <p>Lotes em processamento serão interrompidos para retomada explícita. Disponibilidade, modelo e consentimento de aprendizado não são restaurados; recomendações usam a baseline local.</p>
+        <form class="movie-form" (submit)="action($event, 'confirm')"><fieldset class="editor-fields" [disabled]="saving() || blocked()"><legend>Confirmar os dados desta prévia</legend><label class="editor-check"><input name="confirmed" type="checkbox" value="true" required>Confirmo a restauração destes dados em uma instalação vazia.</label><button class="button primary" type="submit">Confirmar restauração</button></fieldset></form>
+      </section>
+    } @else if (!restored()) { <div class="empty-state" role="status"><h2>Não há prévia válida nesta sessão</h2><p>A prévia pode ter expirado, sido substituída ou já utilizada. Valide novamente o arquivo para conferir os dados.</p><a class="button primary" routerLink="/data">Selecionar exportação pessoal</a></div> }
+  } @else {
+    <section class="control-section" aria-labelledby="export-title"><h2 id="export-title">Exportação pessoal</h2>
+      <p>Salve uma cópia privada dos filmes, visualizações, notas, interesses, desinteresses e importações com seus recibos e pendências. Inclui os metadados estruturados Wikidata CC0 associados às obras.</p>
+      <p>Não inclui disponibilidade, conjunto de descoberta, modelos, datasets, arquivos originais nem consentimento de aprendizado automático. Formato JSON UTF-8 v1, até 50 MB e 100 mil registros por coleção.</p>
+      <p>Guarde fora do Git e não publique: o arquivo contém dados pessoais. Esta ação prepara uma cópia dos dados locais no momento do download.</p>
+      <button class="button primary" type="button" (click)="download()" [disabled]="saving() || blocked()">Baixar exportação pessoal</button>
+    </section>
+    <section class="control-section" aria-labelledby="restore-title"><h2 id="restore-title">Restaurar em instalação vazia</h2>
+      <p>Use outra instalação, sem filmes, importações, cache ou modelo e com aprendizado automático desabilitado. Dados existentes não serão apagados nem mesclados.</p><p>A validação mostra uma prévia sem gravar no banco. Você confirma os dados na próxima tela, em até dez minutos. Validar outro arquivo substitui a prévia anterior desta sessão.</p>
+      <form class="movie-form" (submit)="action($event, 'validate')"><fieldset class="editor-fields" [disabled]="saving() || blocked()"><legend>Preparar prévia</legend><label for="restore-file">Exportação JSON pessoal (até 50 MB)</label><input id="restore-file" name="file" type="file" accept="application/json,.json" required><button class="button primary" type="submit">Validar e ver prévia</button></fieldset></form>
+      @if (data.preview) { <p class="control-resume"><a routerLink="/data/restore">Reabrir prévia atual da sessão</a>. Válida até (UTC): {{ data.preview.expiresAt | date:'dd/MM/yyyy HH:mm:ss':'+0000':'pt' }}.</p> }
+      <p class="form-help">Sem Python ou conta de catálogo. Metadados antigos mantêm a data original. As visualizações, notas e recibos preservam suas identidades.</p>
+    </section>
+    <section class="control-section" aria-labelledby="backup-title"><h2 id="backup-title">Backup completo e fontes</h2><p>A exportação pessoal é diferente do backup completo do PostgreSQL. O backup inclui modelos e caches privados; use pg_dump em formato custom e pg_restore em banco separado, conforme o README.</p><p>Faça backup antes de migrações e após importações importantes, teste a recuperação e mantenha uma cópia em outro dispositivo. Um volume Docker não é backup.</p><p>Fonte do catálogo: <a href="https://www.wikidata.org/wiki/Wikidata:Licensing" rel="noreferrer">dados estruturados Wikidata, CC0 1.0</a>. Disponibilidade: Movie of the Night, excluída da exportação.</p><a href="https://www.postgresql.org/docs/18/backup-dump.html" rel="noreferrer">Documentação PostgreSQL sobre backup e recuperação</a></section>
+  }
+}

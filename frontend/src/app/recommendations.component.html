@@ -25,7 +25,7 @@
         <p class="model-status">{{ model.message }}</p>
       }
       @if (report.learning.enabled) { <p class="learning-status" role="status">{{ report.learning.message }}</p> }
-      <p>{{ report.interestCount | number:'1.0-0':'pt' }} interesse(s) registrado(s) nesta estratégia. <a href="/recommendations/model">Estado e ativação do modelo</a></p>
+      <p>{{ report.interestCount | number:'1.0-0':'pt' }} interesse(s) registrado(s) nesta estratégia. <a routerLink="/recommendations/model">Estado e ativação do modelo</a></p>
       <details class="ranking-explanation"><summary>Entender a ordem e os limites</summary>
         @if (rewatch) { <p>Filmes avaliados ou com atividade identificada, pelas maiores avaliações; score desempata, seguido do identificador. Uma avaliação isolada não comprova consumo.</p> }
         @else { <p>Filmes com nota pessoal ou atividade identificada ficam em “Rever filmes”. Desinteresse exclui a obra das duas listas. A seleção geral segue a ordem de identificador.</p> }
@@ -104,4 +104,4 @@
     <p class="updated-at">Lista consultada em {{ report.pool.generatedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC). Atualize a lista local para aplicar mudanças em notas, histórico, interesse ou modelo.</p>
   }
 </div>
-<aside class="discovery-controls" aria-label="Ações e limites das recomendações"><p>Abrir esta tela ou atualizar a lista lê somente dados locais. Enviar uma reação em “Já assisti — dar nota” confirma a primeira visualização quando ainda não existe nenhuma; interesse e desinteresse não registram consumo. Catálogo e disponibilidade têm ações explícitas nas suas próprias telas.</p><div><a routerLink="/recommendations/feedback">Filmes sem interesse — desfazer</a><a href="/recommendations/comparison">Comparar estratégias</a><a href="/recommendations/training">Dados para treino</a></div></aside>
+<aside class="discovery-controls" aria-label="Ações e limites das recomendações"><p>Abrir esta tela ou atualizar a lista lê somente dados locais. Enviar uma reação em “Já assisti — dar nota” confirma a primeira visualização quando ainda não existe nenhuma; interesse e desinteresse não registram consumo. Catálogo e disponibilidade têm ações explícitas nas suas próprias telas.</p><div><a routerLink="/recommendations/feedback">Filmes sem interesse — desfazer</a><a routerLink="/recommendations/comparison">Comparar estratégias</a><a routerLink="/recommendations/training">Dados para treino</a></div></aside>

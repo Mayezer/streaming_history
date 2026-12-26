@@ -65,7 +65,7 @@ class DataWebTest {
         byte[] raw = bytes(empty()); String hash = PortableData.sha256(raw);
         for (boolean expired : new boolean[] {true, false}) {
             var session = new MockHttpSession();
-            session.setAttribute(DataController.PREVIEW, new DataController.Preview(raw, hash, expired ? Instant.EPOCH : Instant.now().plusSeconds(600)));
+            session.setAttribute(DataPreviews.KEY, new DataPreviews.Preview(raw, hash, expired ? Instant.EPOCH : Instant.now().plusSeconds(600), java.util.UUID.randomUUID()));
             mvc.perform(post("/data/restore/confirm").session(session).with(csrf()).param("hash", expired ? hash : "0".repeat(64)).param("confirmed", "true"))
                     .andExpect(status().isConflict());
         }

@@ -249,4 +249,51 @@ class DataIntegrationTest {
             assertThat(history.statusCode()).isEqualTo(200); assertThat(history.body()).contains("Título pessoal fictício");
         }
     }
+    HttpResponse<String> angularGet(HttpClient client, String path) throws Exception {
+        return client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/frontend/data" + path)).build(), HttpResponse.BodyHandlers.ofString());
+    }
+    HttpResponse<String> angularPost(HttpClient client, String path, String token, String body, boolean multipart) throws Exception {
+        return client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/frontend/data" + path))
+            .header("X-CSRF-TOKEN", token).header("Content-Type", multipart ? "multipart/form-data; boundary=fixture" : "application/x-www-form-urlencoded")
+            .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
+    }
+    String angularPreview(HttpClient client, String token, byte[] raw) throws Exception {
+        String multipart = "--fixture\r\nContent-Disposition: form-data; name=\"file\"; filename=\"private.json\"\r\nContent-Type: application/json\r\n\r\n" + new String(raw, StandardCharsets.UTF_8) + "\r\n--fixture--\r\n";
+        var preview = angularPost(client, "/restore/validate", token, multipart, true);
+        assertThat(preview.statusCode()).isEqualTo(200);
+        assertThat(preview.body()).doesNotContain("source_fingerprint", "file_sha256", "user_title", "score_tenths");
+        return JSON.readTree(preview.body()).path("preview").path("token").asText();
+    }
+    @Test void angularRealHttpExportPreviewAndRestorePreserveAllCollectionsAndSuppressedOrigins() throws Exception {
+        seed(); var original = snapshot();
+        try (var client = HttpClient.newBuilder().cookieHandler(new CookieManager()).build()) {
+            var exported = angularGet(client, "/export"); assertThat(exported.statusCode()).isEqualTo(200);
+            assertThat(exported.headers().firstValue("Content-Disposition").orElse("")).contains("attachment;");
+            assertThat(JSON.readTree(exported.body()).path("data")).isEqualTo(original.path("data"));
+            clean(); var form = angularGet(client, ""); String token = JSON.readTree(form.body()).path("csrf").path("token").asText();
+            String preview = angularPreview(client, token, exported.body().getBytes(StandardCharsets.UTF_8));
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM movie", Integer.class)).isZero();
+            assertThat(angularPost(client, "/restore/confirm", token, "previewToken=" + preview, false).statusCode()).isEqualTo(422);
+            var restored = angularPost(client, "/restore/confirm", token, "confirmed=true&previewToken=" + preview, false);
+            assertThat(restored.statusCode()).isEqualTo(200);
+            ((ObjectNode) original.path("data").path("import_batch").get(0)).put("state", "INTERRUPTED");
+            assertThat(snapshot().path("data")).isEqualTo(original.path("data"));
+            assertThat(jdbc.queryForObject("SELECT enabled FROM recommendation_learning", Boolean.class)).isFalse();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM recommendation_model", Integer.class)).isZero();
+            assertThat(angularPost(client, "/restore/confirm", token, "confirmed=true&previewToken=" + preview, false).statusCode()).isEqualTo(409);
+        }
+    }
+    @Test void angularRestoreRechecksDestinationAfterPreviewAndKeepsExistingDatabaseUntouched() throws Exception {
+        seed(); byte[] raw = service.export(); clean();
+        try (var client = HttpClient.newBuilder().cookieHandler(new CookieManager()).build()) {
+            var form = angularGet(client, ""); String token = JSON.readTree(form.body()).path("csrf").path("token").asText();
+            String preview = angularPreview(client, token, raw);
+            jdbc.update("UPDATE recommendation_learning SET enabled = true");
+            var response = angularPost(client, "/restore/confirm", token, "confirmed=true&previewToken=" + preview, false);
+            assertThat(response.statusCode()).isEqualTo(409); assertThat(response.body()).contains("destino não está vazio");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM movie", Integer.class)).isZero();
+            assertThat(jdbc.queryForObject("SELECT enabled FROM recommendation_learning", Boolean.class)).isTrue();
+        }
+    }
+
 }

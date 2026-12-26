@@ -55,6 +55,7 @@ class ModelIntegrationTest {
     @Autowired RecommendationRatingService recommendationRatings;
     @Autowired AutomaticTrainer automaticTrainer;
     @Autowired com.mayezer.streaminghistory.frontend.FrontendDiscoveryService frontendDiscovery;
+    @Autowired com.mayezer.streaminghistory.frontend.FrontendControlService controls;
     @Autowired javax.sql.DataSource database;
     @Autowired com.mayezer.streaminghistory.history.HistoryService history;
     @Autowired Environment env;
@@ -566,4 +567,104 @@ class ModelIntegrationTest {
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + ".recommendation_model", Integer.class)).isZero();
         } finally { jdbc.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE"); }
     }
+    @Test void angularControlsPreserveJavaComparisonCoverageMetricsAndPrivateInputs() throws Exception {
+        activate(); var before = personalRows(); var stored = repository.active().orElseThrow();
+        var csrf = new com.mayezer.streaminghistory.frontend.FrontendMovie.Csrf("X-CSRF-TOKEN", "fixture");
+        var form = controls.model(csrf); var coverage = controls.training(csrf); var expected = candidates.comparison();
+        assertThat(form.model().inUse()).isTrue(); assertThat(form.model().test().mae()).isEqualTo(models.status().test().mae());
+        assertThat(coverage.coverage().zeroRatings()).isEqualTo(training.snapshot().coverage().zeroRatings());
+        assertThat(coverage.trainCount()).isEqualTo(training.snapshot().split().train().size());
+        assertThat(coverage.blockers()).isEqualTo(training.snapshot().blockers());
+        var report = controls.comparison();
+        for (int i = 0; i < expected.strategies().size(); i++) {
+            var strategy = expected.strategies().get(i); var actual = report.strategies().get(i);
+            assertThat(actual.sharedWithContent()).isEqualTo(strategy.sharedWithContent());
+            assertThat(actual.genres()).isEqualTo(strategy.genres()); assertThat(actual.directors()).isEqualTo(strategy.directors());
+            assertThat(actual.items()).extracting(com.mayezer.streaminghistory.frontend.FrontendControls.Item::id)
+                .containsExactlyElementsOf(strategy.items().stream().map(item -> item.candidate().snapshot().film().id()).toList());
+            assertThat(actual.items()).extracting(com.mayezer.streaminghistory.frontend.FrontendControls.Item::score)
+                .containsExactlyElementsOf(strategy.items().stream().map(CandidateData.Suggestion::score).toList());
+        }
+        String display = JSON.writeValueAsString(coverage);
+        assertThat(display).doesNotContain("snapshotSha256", "movieId", "ratingUpdatedAt", "inputs");
+        assertThat(personalRows()).isEqualTo(before); assertThat(repository.active().orElseThrow().artifact()).isEqualTo(stored.artifact());
+        ratings.save(movies.getFirst(), "0", ratings.rating(movies.getFirst()).version());
+        assertThat(controls.model(csrf).model().state()).isEqualTo("STALE"); assertThat(controls.model(csrf).model().inUse()).isFalse();
+        assertThat(controls.comparison().activeStrategy()).isEqualTo("content-v1");
+    }
+
+    @Test void angularControlReadsUseOneReadOnlyRepeatableSnapshotEvenDuringConcurrentEdits() throws Exception {
+        activate();
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            doAnswer(invocation -> {
+                assertThat(jdbc.queryForObject("SHOW transaction_isolation", String.class)).isEqualTo("repeatable read");
+                assertThat(jdbc.queryForObject("SHOW transaction_read_only", String.class)).isEqualTo("on");
+                executor.submit(() -> ratings.save(movies.getFirst(), "10", ratings.rating(movies.getFirst()).version())).get(10, TimeUnit.SECONDS);
+                return invocation.callRealMethod();
+            }).doCallRealMethod().when(repository).active();
+            assertThat(controls.comparison().model().state()).isEqualTo("ACTIVE");
+            assertThat(controls.comparison().model().state()).isEqualTo("STALE");
+        }
+    }
+
+    @Test void angularHttpConsentAndDeactivationAreExplicitAndPreserveAllPersonalData() throws Exception {
+        activate(); var before = personalRows();
+        try (var client = HttpClient.newBuilder().cookieHandler(new CookieManager()).build()) {
+            String base = "http://127.0.0.1:" + port + "/api/frontend/recommendations/";
+            var page = client.send(HttpRequest.newBuilder(URI.create(base + "model")).build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(page.statusCode()).isEqualTo(200); assertThat(page.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
+            var token = JSON.readTree(page.body()).path("csrf").path("token").asText();
+            for (String action : List.of("automatic", "deactivate")) {
+                var uri = URI.create(base + "model/" + action);
+                var missingCsrf = client.send(HttpRequest.newBuilder(uri).header("Content-Type", "application/x-www-form-urlencoded")
+                    .POST(HttpRequest.BodyPublishers.ofString("confirmed=true")).build(), HttpResponse.BodyHandlers.ofString());
+                assertThat(missingCsrf.statusCode()).isEqualTo(403);
+                var unconfirmed = client.send(HttpRequest.newBuilder(uri).header("Content-Type", "application/x-www-form-urlencoded").header("X-CSRF-TOKEN", token)
+                    .POST(HttpRequest.BodyPublishers.ofString("")).build(), HttpResponse.BodyHandlers.ofString());
+                assertThat(unconfirmed.statusCode()).isEqualTo(422);
+                var confirmed = client.send(HttpRequest.newBuilder(uri).header("Content-Type", "application/x-www-form-urlencoded").header("X-CSRF-TOKEN", token)
+                    .POST(HttpRequest.BodyPublishers.ofString("confirmed=true")).build(), HttpResponse.BodyHandlers.ofString());
+                assertThat(confirmed.statusCode()).isEqualTo(200);
+                assertThat(repository.automaticEnabled()).isEqualTo(action.equals("automatic"));
+            }
+            assertThat(repository.active()).isEmpty(); assertThat(personalRows()).isEqualTo(before);
+        }
+    }
+
+    @Test void angularAutomaticStatesKeepNoIndependentMetricsAndInvalidModelFallsBack() throws Exception {
+        var csrf = new com.mayezer.streaminghistory.frontend.FrontendMovie.Csrf("X-CSRF-TOKEN", "fixture");
+        assertThat(controls.model(csrf).model().state()).isEqualTo("ABSENT");
+        models.enableAutomatic(); automaticWorker(automaticTrainer).update();
+        assertThat(controls.model(csrf).learning().state()).isEqualTo("READY");
+        assertThat(controls.model(csrf).model().validation()).isNull(); assertThat(controls.model(csrf).model().test()).isNull();
+        ratings.save(movies.getFirst(), "0", ratings.rating(movies.getFirst()).version());
+        assertThat(controls.model(csrf).model().state()).isEqualTo("UPDATING"); assertThat(controls.model(csrf).model().inUse()).isTrue();
+        jdbc.update("UPDATE recommendation_model SET artifact = ?", "{}".getBytes(StandardCharsets.UTF_8));
+        assertThat(controls.model(csrf).model().state()).isEqualTo("INVALID"); assertThat(controls.comparison().activeStrategy()).isEqualTo("content-v1");
+    }
+
+    @Test void angularHttpMultipartActivationAndSnapshotKeepExactFilesAndReadFreshInputs() throws Exception {
+        var before = personalRows();
+        try (var client = HttpClient.newBuilder().cookieHandler(new CookieManager()).build()) {
+            String base = "http://127.0.0.1:" + port + "/api/frontend/recommendations/";
+            var page = client.send(HttpRequest.newBuilder(URI.create(base + "model")).build(), HttpResponse.BodyHandlers.ofString());
+            String token = JSON.readTree(page.body()).path("csrf").path("token").asText();
+            String multipart = "--fixture\r\nContent-Disposition: form-data; name=\"reviewed\"\r\n\r\ntrue"
+                + "\r\n--fixture\r\nContent-Disposition: form-data; name=\"artifact\"; filename=\"model.json\"\r\nContent-Type: application/json\r\n\r\n" + new String(artifact, StandardCharsets.UTF_8)
+                + "\r\n--fixture\r\nContent-Disposition: form-data; name=\"checksum\"; filename=\"model.json.sha256\"\r\n\r\n" + hash(artifact) + "  model.json\n\r\n--fixture--\r\n";
+            var activated = client.send(HttpRequest.newBuilder(URI.create(base + "model/activate")).header("X-CSRF-TOKEN", token)
+                .header("Content-Type", "multipart/form-data; boundary=fixture").POST(HttpRequest.BodyPublishers.ofString(multipart)).build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(activated.statusCode()).isEqualTo(200); assertThat(repository.active().orElseThrow().artifact()).isEqualTo(artifact);
+            assertThat(personalRows()).isEqualTo(before);
+            ratings.save(movies.getFirst(), "0", ratings.rating(movies.getFirst()).version());
+            var exported = client.send(HttpRequest.newBuilder(URI.create(base + "training/snapshot")).header("X-CSRF-TOKEN", token)
+                .header("Content-Type", "application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(exported.statusCode()).isEqualTo(200); assertThat(exported.headers().firstValue("Content-Disposition").orElse("")).contains("attachment;");
+            assertThat(JSON.readTree(exported.body()).path("snapshotSha256").asText()).isEqualTo(training.snapshot().snapshotSha256()).isNotEqualTo(data.snapshotSha256());
+            var stale = client.send(HttpRequest.newBuilder(URI.create(base + "model/activate")).header("X-CSRF-TOKEN", token)
+                .header("Content-Type", "multipart/form-data; boundary=fixture").POST(HttpRequest.BodyPublishers.ofString(multipart)).build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(stale.statusCode()).isEqualTo(409); assertThat(repository.active().orElseThrow().artifact()).isEqualTo(artifact);
+        }
+    }
+
 }

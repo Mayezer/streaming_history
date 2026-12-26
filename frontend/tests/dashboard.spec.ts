@@ -69,7 +69,7 @@ test('error keeps navigation usable and retry recovers without polling', async (
   await page.goto('/app/');
   await expect(page.getByRole('alert')).toContainText('O resumo não carregou.');
   await expect(page.locator('body')).not.toContainText('FICTIONAL_PRIVATE_FAILURE');
-  await expect(page.getByRole('link', { name: 'Controle de dados' })).toHaveAttribute('href', '/data');
+  await expect(page.getByRole('link', { name: 'Controle de dados' })).toHaveAttribute('href', '/app/data');
   await page.getByRole('button', { name: 'Tentar novamente' }).click();
   await expect(page.locator('.metrics')).toBeVisible();
   expect(requests).toBe(2);

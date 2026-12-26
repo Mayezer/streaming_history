@@ -1,0 +1,133 @@
+<header class="page-heading controls-heading">
+  <div><h1 #heading tabindex="-1">{{ title() }}</h1><p>Entenda a estratégia em uso e escolha quando alterar seus dados.</p></div>
+  <button type="button" class="button secondary" (click)="reload()" [disabled]="loading() || saving()">Reler dados locais</button>
+</header>
+<nav class="control-nav" aria-label="Controles de recomendação">
+  <a routerLink="/recommendations">Voltar às recomendações</a>
+  @if (mode() !== 'model') { <a routerLink="/recommendations/model">Estado do modelo</a> }
+  @if (mode() !== 'comparison') { <a routerLink="/recommendations/comparison">Comparar estratégias</a> }
+  @if (mode() !== 'training') { <a routerLink="/recommendations/training">Dados para treino</a> }
+</nav>
+@if (message()) {
+  <section #feedback class="form-feedback" role="status" tabindex="-1"><h2>Resultado da solicitação</h2><p>{{ message() }}</p>
+    @if (reference()) { <p class="detail">Referência: {{ reference() }}</p> }
+    @if (blocked()) { <button class="button secondary" type="button" (click)="reload()" [disabled]="loading() || saving()">Conferir estado atual e recarregar</button><p class="form-help">A releitura descarta arquivos selecionados e confirmações deste formulário.</p> }
+  </section>
+}
+@if (saving()) { <p role="status">Solicitação em andamento… Aguarde o resultado antes de repetir a ação.</p> }
+@if (loading()) { <p role="status">Lendo dados locais…</p> }
+@else if (failure()) { <div class="empty-state" role="alert"><h2>Não foi possível ler os controles</h2><p>Confira o serviço local e tente novamente.</p><button class="button primary" type="button" (click)="reload()">Tentar novamente</button></div> }
+@else {
+  @if (model(); as form) {
+    <section class="control-state" aria-labelledby="model-state-title"><h2 id="model-state-title">Estado do modelo</h2>
+      <p class="control-state-name">{{ form.model.state }} @if (form.model.inUse) { <span>Em uso</span> }</p><p>{{ form.model.message }}</p>
+      <p class="detail">Consulta (UTC): {{ form.generatedAt | date:'dd/MM/yyyy HH:mm:ss':'+0000':'pt' }}. A releitura não treina nem ativa um modelo.</p>
+    </section>
+    <section class="control-section" aria-labelledby="automatic-title"><h2 id="automatic-title">Aprendizado automático</h2>
+      <p>{{ form.learning.message }}</p><p class="detail">Estado: {{ form.learning.state }}.</p>
+      @if (form.learning.updatedAt) { <p class="detail">Estado atualizado em (UTC): {{ form.learning.updatedAt | date:'dd/MM/yyyy HH:mm:ss':'+0000':'pt' }}.</p> }
+      @if (form.learning.version) { <p class="detail">Versão informada pelo aprendizado: {{ form.learning.version }}.</p> }
+      <p>Quando ativado, salvar, editar ou remover notas atualiza o modelo local em segundo plano. As sugestões usam o último modelo válido durante a atualização. Não há atualização automática desta tela; use “Reler dados locais”.</p>
+      @if (!form.learning.enabled) {
+        <form class="movie-form" (submit)="action($event, 'automatic')"><fieldset class="editor-fields" [disabled]="saving() || blocked()"><legend>Usar minhas notas no aprendizado local</legend>
+          <label class="editor-check"><input name="confirmed" type="checkbox" value="true" required>Confirmo o uso das minhas notas no aprendizado automático local.</label>
+          <button class="button primary" type="submit">Ativar aprendizado automático</button>
+        </fieldset></form>
+      }
+    </section>
+    <app-model-evaluation [model]="form.model"/>
+    @if (!form.learning.enabled) {
+      <section class="control-section" aria-labelledby="artifact-title"><h2 id="artifact-title">Ativar experimento privado</h2>
+        <p>Revise cobertura, notas, métricas e limitações no experimento offline. O modelo considera características conhecidas no treino; as desconhecidas são ignoradas. Artefatos fictícios não representam seu gosto pessoal e são recusados.</p>
+        <p>A ativação substitui somente a cópia privada do modelo no banco. Uma falha preserva a estratégia anterior. Não é necessário superar a baseline para um experimento de aprendizado, mas suas limitações precisam ser aceitas.</p>
+        <form class="movie-form" (submit)="action($event, 'activate')"><fieldset class="editor-fields" [disabled]="saving() || blocked()"><legend>Arquivos do mesmo experimento</legend>
+          <label for="model-artifact">Modelo privado — model.json (até 10 MB)</label><input id="model-artifact" name="artifact" type="file" accept="application/json,.json" required>
+          <label for="model-checksum">Checksum — model.json.sha256 (até 128 bytes)</label><input id="model-checksum" name="checksum" type="file" accept=".sha256" required>
+          <label class="editor-check"><input name="reviewed" type="checkbox" value="true" required>Revisei os dados pessoais, as métricas e as limitações e quero ativar este experimento.</label>
+          <button class="button primary" type="submit">Validar e ativar modelo</button>
+        </fieldset></form>
+      </section>
+    }
+    @if (form.model.state !== 'ABSENT' || form.learning.enabled) {
+      <section class="control-section" aria-labelledby="deactivate-title"><h2 id="deactivate-title">Voltar à baseline local</h2>
+        <p>Desativar remove a cópia do modelo no banco e desabilita o aprendizado automático. Os arquivos originais, suas avaliações e seu histórico são preservados.</p>
+        <form class="movie-form" (submit)="action($event, 'deactivate')"><fieldset class="editor-fields" [disabled]="saving() || blocked()"><legend>Desativação explícita</legend>
+          <label class="editor-check"><input name="confirmed" type="checkbox" value="true" required>Confirmo a desativação do modelo e do aprendizado automático.</label>
+          <button class="button secondary" type="submit">Desativar e usar baseline</button>
+        </fieldset></form>
+      </section>
+    }
+  }
+  @if (training(); as form) {
+    <p class="control-intro">Prepare uma cópia privada dos dados locais para um experimento offline. Abrir esta tela ou baixar o snapshot não treina nem ativa um modelo.</p>
+    <section class="control-section" aria-labelledby="coverage-title"><h2 id="coverage-title">Cobertura dos dados</h2>
+      <dl class="control-facts">
+        <div><dt>Filmes pessoais</dt><dd>{{ form.coverage.personalMovies }}</dd></div><div><dt>Filmes avaliados</dt><dd>{{ form.coverage.rated }}</dd></div>
+        <div><dt>Notas zero válidas</dt><dd>{{ form.coverage.zeroRatings }}</dd></div><div><dt>Vistos sem nota — fora do treino supervisionado</dt><dd>{{ form.coverage.unratedViewed }}</dd></div>
+        <div><dt>Avaliados sem identidade Wikidata</dt><dd>{{ form.coverage.ratedWithoutIdentity }}</dd></div><div><dt>Avaliados sem metadados locais</dt><dd>{{ form.coverage.ratedWithoutMetadata }}</dd></div>
+        <div><dt>Avaliados sem características utilizáveis</dt><dd>{{ form.coverage.ratedWithoutFeatures }}</dd></div><div><dt>Obras avaliadas elegíveis</dt><dd>{{ form.coverage.eligibleLabels }}</dd></div>
+        <div><dt>Metadados sem gênero / sem direção</dt><dd>{{ form.coverage.missingGenres }} / {{ form.coverage.missingDirectors }}</dd></div><div><dt>Metadados com cache vencido</dt><dd>{{ form.coverage.staleMetadata }}</dd></div>
+        <div><dt>Filmes no conjunto / candidatos após exclusões</dt><dd>{{ form.coverage.poolMovies }} / {{ form.coverage.eligibleCandidates }}</dd></div><div><dt>Itens de importação não conciliados</dt><dd><a routerLink="/imports">{{ form.unresolvedImports }}</a></dd></div>
+        <div><dt>Obras em treino / validação / teste</dt><dd>{{ form.trainCount }} / {{ form.validationCount }} / {{ form.testCount }}</dd></div>
+      </dl>
+      <details class="control-details"><summary>Distribuição das notas atuais</summary>
+        @if (form.coverage.rated) { <table><caption>Uma nota por filme; valores originais, inclusive zero</caption><thead><tr><th scope="col">Nota</th><th scope="col">Filmes</th></tr></thead><tbody>@for (entry of form.coverage.ratingDistribution | keyvalue:ratingOrder; track entry.key) { <tr><th scope="row">{{ +entry.key / 10 | number:'1.1-1':'pt' }}</th><td>{{ entry.value }}</td></tr> }</tbody></table> }
+        @else { <p>Nenhuma nota explícita disponível.</p> }
+      </details>
+    </section>
+    <section class="control-section" aria-labelledby="readiness-title"><h2 id="readiness-title">Limites do experimento</h2>
+      @if (form.blockers.length) { <p class="cache-warning">Treino pessoal bloqueado pelos dados atuais. O snapshot ainda pode ser salvo para inspeção.</p><ul>@for (reason of form.blockers; track $index) { <li>{{ reason }}</li> }</ul> }
+      @else { <p>Recortes preparados para revisão. A quantidade e a representatividade ainda precisam ser avaliadas antes do treino.</p> }
+      <p>Uma nota atual por filme; reassistidas ficam juntas. Ausência de nota e desinteresse não são nota zero. Separação determinística por obra; vocabulário ajustado somente no treino. Notas e catálogo atuais não comprovam avaliação temporal retrospectiva.</p>
+      <details class="control-details"><summary>Limitações registradas no protocolo {{ form.protocol }}</summary><ul>@for (limitation of form.limitations; track $index) { <li>{{ limitation }}</li> }</ul></details>
+    </section>
+    <section class="control-section" aria-labelledby="snapshot-title"><h2 id="snapshot-title">Snapshot privado</h2>
+      <p>Inclui identidades, notas, datas observadas, desinteresse e características estruturadas Wikidata CC0. Não inclui disponibilidade. O identificador do snapshot não anonimiza os dados.</p>
+      <p>Guarde o JSON em uma pasta privada fora do repositório. Não publique nem envie ao GitHub. O download relê os dados; alterações posteriores a esta consulta entram no novo snapshot.</p>
+      <form (submit)="action($event, 'snapshot')"><button class="button primary" type="submit" [disabled]="saving() || blocked()">Baixar snapshot privado</button></form>
+      <p class="detail">Fonte: <a href="https://www.wikidata.org/wiki/Wikidata:Licensing" rel="noreferrer">dados estruturados Wikidata</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/" rel="noreferrer">CC0 1.0</a>. Permissão registrada no protocolo em 21/12/2026.</p>
+      <p class="updated-at">Consulta (UTC): {{ form.generatedAt | date:'dd/MM/yyyy HH:mm:ss':'+0000':'pt' }}.</p>
+    </section>
+  }
+  @if (comparison(); as report) {
+    <section class="control-state" aria-labelledby="comparison-state"><h2 id="comparison-state">Estratégia em uso</h2><p class="control-state-name">{{ report.activeStrategy }}</p>
+      @if (report.model) { <p>{{ report.model.message }}</p> }
+      <p>{{ report.pool.eligible }} candidatos elegíveis de {{ report.pool.total }} filmes no conjunto local.</p>
+      <p class="detail">Comparação gerada em (UTC): {{ report.pool.generatedAt | date:'dd/MM/yyyy HH:mm:ss':'+0000':'pt' }}.</p>
+      @if (!report.pool.refresh) { <p>O conjunto não tem registro de atualização externa.</p> }
+      @if (report.pool.refresh?.succeededAt) { <p class="detail">Última atualização completa (UTC): {{ report.pool.refresh?.succeededAt | date:'dd/MM/yyyy HH:mm:ss':'+0000':'pt' }}.</p> }
+      @if (report.pool.refresh?.failed) { <p class="cache-warning">A última consulta ao catálogo falhou; o conjunto anterior foi preservado.</p> }
+      @if (report.pool.stale) { <p class="cache-warning">Conjunto desatualizado; a cobertura é parcial.</p> }
+      @if (report.pool.unresolved) { <p><a routerLink="/imports">{{ report.pool.unresolved }} itens de importação aguardam conciliação.</a></p> }
+    </section>
+    <p class="control-intro">As estratégias usam os mesmos candidatos locais, excluindo filmes avaliados, assistidos ou marcados sem interesse. A seleção geral segue a ordem textual dos identificadores, sem personalização ou popularidade. Filmes sem identidade conciliada podem ainda aparecer; títulos iguais não comprovam a mesma obra.</p>
+    <p class="control-intro">A ordenação é determinística com os mesmos dados, versão e data de referência; a recência da baseline pode mudar com a data. Esta consulta não guarda um experimento congelado. Releia para aplicar mudanças.</p>
+    @if (!report.pool.eligible) { <div class="empty-state" role="status"><h2>Não há candidatos elegíveis para comparar</h2><p>Confira os candidatos e as exclusões no catálogo local.</p><a class="button secondary" routerLink="/catalog/update">Abrir controles do catálogo</a></div> }
+    @else {
+      <section class="control-section" aria-labelledby="composition-title"><h2 id="composition-title">Até dez primeiros de cada estratégia</h2>
+        <p>Coincidência conta os filmes também presentes nos primeiros da content-v1, sem considerar a posição. Gêneros e diretores contam identidades distintas conhecidas, mesmo com nomes iguais. Mais variedade ou coincidência não comprova maior relevância.</p>
+        <p class="form-help">Para consultar todas as colunas em telas pequenas, deslize a tabela ou use as setas com ela em foco.</p>
+        <div class="control-table" role="region" aria-label="Composição das listas" tabindex="0"><table><caption>Composição das listas sobre os mesmos candidatos</caption>
+          <thead><tr><th scope="col">Estratégia</th><th scope="col">Filmes</th><th scope="col">Coincidência com content-v1</th><th scope="col">Gêneros distintos</th><th scope="col">Diretores distintos</th><th scope="col">Sem gênero</th><th scope="col">Sem direção</th></tr></thead>
+          <tbody>@for (strategy of report.strategies; track strategy.version) { <tr><th scope="row">{{ strategy.label }}</th><td>{{ strategy.items.length }}</td><td>{{ strategy.sharedWithContent }}</td><td>{{ strategy.genres }}</td><td>{{ strategy.directors }}</td><td>{{ strategy.withoutGenres }}</td><td>{{ strategy.withoutDirectors }}</td></tr> }</tbody>
+        </table></div>
+      </section>
+    }
+    <app-model-evaluation [model]="report.model"/>
+    @for (strategy of report.strategies; track strategy.version) {
+      <section class="control-section comparison-strategy" [attr.aria-labelledby]="'strategy-' + $index"><h2 [id]="'strategy-' + $index">{{ strategy.label }}</h2><p class="detail">Versão: {{ strategy.version }}.</p>
+        @if (strategy.mode === 'GENERAL') { <p>Seleção geral: sem sinais compartilhados suficientes para personalização.</p> }
+        @if (strategy.mode === 'INSUFFICIENT') { <p>Afinidade positiva insuficiente com os sinais locais disponíveis.</p> }
+        <ol class="comparison-list">@for (item of strategy.items; track item.id) {
+          <li><h3><a [routerLink]="['/catalog', item.id]">{{ item.title || item.id }}</a>@if (item.year !== null) { <span> ({{ item.year }})</span> }</h3>
+            <p class="detail">Wikidata: {{ item.id }}. Revisão: {{ item.revision }}.</p>
+            @if (strategy.version !== 'general-id-v1') { <p>Score desta estratégia: {{ item.score | number:'1.4-4':'pt' }}</p> }
+            <p class="detail">Metadados consultados em (UTC): {{ item.fetchedAt | date:'dd/MM/yyyy HH:mm:ss':'+0000':'pt' }}. Validade (UTC): {{ item.expiresAt | date:'dd/MM/yyyy HH:mm:ss':'+0000':'pt' }}.</p>
+            @if (item.stale) { <p class="cache-warning">Metadados desatualizados.</p> }
+          </li>
+        } @empty { <li>Sem candidatos elegíveis.</li> }</ol>
+      </section>
+    }
+    <p class="control-intro">Scores de estratégias diferentes têm escalas distintas: compare as ordenações, sem subtrair scores entre elas. Esta consulta usa somente dados locais e não treina, ativa ou altera o modelo.</p>
+  }
+}

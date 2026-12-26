@@ -387,7 +387,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 39px 0 18px; }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes cinema-reveal { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   .cinema-entry { animation: cinema-reveal 420ms ease-out both; }
-  .history-heading, .statistics-heading, .discovery-heading, .movie-heading, .assessment-heading, .catalog-heading, .imports-heading { animation: cinema-reveal 260ms ease-out both; }
+  .history-heading, .statistics-heading, .discovery-heading, .movie-heading, .assessment-heading, .catalog-heading, .imports-heading, .controls-heading { animation: cinema-reveal 260ms ease-out both; }
   .button, .main-nav a { transition: background-color 160ms ease-out, border-color 160ms ease-out; }
   .button:active { transform: translateY(1px); }
 }
@@ -494,4 +494,49 @@ main { max-width: 1100px; margin: 0 auto; padding: 39px 0 18px; }
 @media (max-width: 650px) {
   .catalog-search-form fieldset { grid-template-columns: minmax(0, 1fr); }
   .catalog-confirmation .button, .catalog-refresh .button { width: 100%; }
+}
+
+/* Advanced controls use the cinema's existing tokens, with consequences in reading order. */
+.controls-heading { align-items: flex-start; }
+.controls-heading > button { flex-shrink: 0; }
+.controls-heading h1:focus { outline: none; }
+.control-nav { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: -8px 0 28px; font-size: 14px; }
+.control-nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); }
+.control-section { margin: 28px 0 36px; padding-top: 26px; border-top: 1px solid var(--line); min-width: 0; }
+.control-section h2, .control-state h2 { font-size: 22px; margin-bottom: 16px; }
+.control-section > p, .control-intro, .control-state > p { max-width: 78ch; color: var(--muted); font-size: 14px; }
+.control-state { border-left: 3px solid var(--accent); padding: 8px 24px; margin: 26px 0; }
+.control-state .control-state-name { color: var(--accent); font-size: 20px; font-variant-numeric: tabular-nums; }
+.control-state-name span { display: inline-block; font-size: 12px; color: var(--ink); padding: 3px 10px; margin-left: 12px; border: 1px solid var(--line); border-radius: 20px; }
+.control-facts { margin: 20px 0; max-width: 850px; font-variant-numeric: tabular-nums; }
+.control-facts > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(80px, .3fr); gap: 16px; padding: 12px 0; border-bottom: 1px solid #ffffff0c; }
+.control-facts dt { color: var(--muted); font-size: 14px; }
+.control-facts dd { margin: 0; text-align: right; }
+.control-details { margin: 20px 0; max-width: 850px; }
+.control-details > summary { color: var(--accent); cursor: pointer; min-height: 48px; padding-block: 12px; }
+.control-details li { margin-bottom: 12px; font-size: 14px; color: var(--muted); }
+.control-table { max-width: 100%; overflow-x: auto; margin: 20px 0; }
+.control-table table, .control-details table, .restore-counts { width: 100%; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums; font-size: 14px; }
+.control-table table { min-width: 680px; overflow-wrap: normal; }
+.control-table th { min-width: 90px; }
+.control-table th:first-child { min-width: 180px; }
+.control-table caption, .control-details caption, .restore-counts caption { text-align: left; color: var(--muted); padding: 0 0 14px; font-size: 13px; }
+.control-table th, .control-table td, .control-details th, .control-details td, .restore-counts th, .restore-counts td { padding: 14px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.control-table th, .control-details th, .restore-counts th { font-weight: 550; }
+.control-table thead, .control-details thead, .restore-counts thead { color: var(--muted); }
+.control-table th:first-child, .control-details th:first-child, .restore-counts th:first-child { padding-left: 0; }
+.comparison-list { padding-left: 28px; margin: 18px 0 0; }
+.comparison-list > li { padding: 18px 0 18px 8px; border-bottom: 1px solid #ffffff0c; }
+.comparison-list > li::marker { color: var(--accent); font-variant-numeric: tabular-nums; }
+.comparison-list h3 { margin: 0 0 8px; font-size: 17px; }
+.comparison-list p { margin-bottom: 8px; }
+.control-resume { padding-block: 18px; }
+.restore-counts { max-width: 740px; }
+.restore-counts td { text-align: right; }
+@media (max-width: 600px) {
+  .controls-heading { flex-direction: column; gap: 16px; }
+  .control-nav { gap: 4px 18px; }
+  .control-state { padding-inline: 16px; }
+  .control-facts > div { grid-template-columns: minmax(0, 1fr) 65px; gap: 12px; }
+  .control-section h2, .control-state h2 { font-size: 20px; }
 }

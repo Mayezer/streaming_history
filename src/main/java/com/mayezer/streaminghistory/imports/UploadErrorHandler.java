@@ -19,9 +19,15 @@ public class UploadErrorHandler {
     @ExceptionHandler(MultipartException.class)
     Object upload(MultipartException exception, Model model, HttpServletResponse response, HttpServletRequest request) {
         boolean tooLarge = exception instanceof MaxUploadSizeExceededException;
-        if (request.getRequestURI().startsWith("/api/frontend/imports")) {
+        String path = request.getRequestURI();
+        if ((path.equals("/api/frontend/data/restore/validate") || path.equals("/data/restore/validate")) && request.getSession(false) != null)
+            com.mayezer.streaminghistory.portability.DataPreviews.invalidate(request.getSession(false));
+        if (path.startsWith("/api/frontend/")) {
+            String limit = path.startsWith("/api/frontend/imports") ? "Use CSV de até 10 MiB."
+                    : path.startsWith("/api/frontend/data") ? "Use exportação pessoal de até 50 MB."
+                    : "Use modelo de até 10 MB e checksum de até 128 bytes.";
             return ResponseEntity.status(tooLarge ? 413 : 400).body(java.util.Map.of(
-                    "message", tooLarge ? "O envio excede o limite. Use CSV de até 10 MiB."
+                    "message", tooLarge ? "O envio excede o limite. " + limit
                             : "Envio inválido. Selecione o arquivo e tente novamente.",
                     "reference", UUID.randomUUID().toString()));
         }
