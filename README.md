@@ -2,9 +2,43 @@
 
 A personal application for keeping movie viewing history and ratings in one place and recommending unwatched candidates from local preference signals. Recommendations support a personal Ridge model with local automatic learning and an optional, on-demand where-to-watch lookup for Brazil. Built by Mayezer Santana de Souza as a learning and Software Engineering portfolio project.
 
-**Current status: FE-09 / M7.8 Angular model, comparison and data controls completed and approved for publication.** FE-08 and earlier deliveries are completed and published. Each new part is published only after the author approves its tests.
+**Current status: FE-10 / M7.9 final Angular review completed and approved for publication.** FE-09 and earlier deliveries are completed and published. Each new part is published only after the author approves its tests.
 
 A new visual direction based on the supplied Google Stitch “Arquivo Óptico / Liquid Glass” exports is being planned. The initial review covers the existing Angular screens, reusable components, design tokens, floating desktop/mobile navigation and a five-second film-reel presentation. A generic local clapperboard image will temporarily represent every movie; only existing application data and behavior will be used, ignoring invented demonstration metrics or features. The author approved the visual plan and scheduled its incremental implementation after FE-10 / M7.9 is completed. Each visual stage retains its own review and approval; the existing validation does not certify the planned redesign.
+
+## Final Angular review — M7.9
+
+The Angular interface now includes **Filmes locais** at `/app/movies/search`, including registered or rated works with no viewing activity. Title and optional year filters, 25-film pages, exact local identities and ordering delegate to the same Java search as the classical screen. Homonyms remain separate, unknown years stay explicit and searching never records consumption. Applied filters and pagination live in the URL; drafts, reload, back/forward, cancellation, empty pages and recoverable errors retain their own behavior. `/api/frontend/movies/search` exposes only the screen’s explicit read-only, repeatable-read JSON contract. Existing local request protections and private response headers remain in place.
+
+All feature screens beyond the start page load on demand. The initial production bundle is **341.44 kB**, down from **483.73 kB** (29.4%), within the existing budget. This changes when code is downloaded; it does not claim that the sum of all feature code is smaller. Screen navigation focuses the new heading, while filter and pagination updates retain their screen-specific focus. The mobile navigation closes on current-page selection, Escape, backdrop click, keyboard exit and a switch to desktop; short desktop viewports can scroll the navigation. The start screen waits for its local read before presenting the import panel, and the footer keeps its place on short pages, reducing measured layout movement.
+
+The volume review also exposed a pre-existing memory failure when ranking thousands of rewatch candidates. The baseline now shares immutable profile terms and provides the complete contribution list on demand, preserving every signed value, the summation order, scores, ordering and explanations. A 5,000-candidate regression passes with the same 512 MiB heap; a deterministic comparison with the previous implementation matched score bits, order, mode and contribution/reason signatures across 100 scenarios and 1,500 suggestions.
+
+**Entry decision for this delivery:** keep `/` and all classical routes/templates as the default and as recovery without JavaScript. The complete Angular interface remains at `/app/`. The planned Stitch redesign follows this review with its own approval stages. Changing the default or deleting the recovery screens requires a separate explicit decision.
+
+Validation: `./scripts/test-local.sh --offline --console=plain` passed **839 tests** in **2m14s**: **427 Java unit/MVC, 212 real PostgreSQL/HTTP integration, 18 Python training, 12 catalog collector and 170 Playwright browser tests**, with zero failures, errors or skips. The review covers flow parity, safe errors, exact identities, unviewed works, URL state, keyboard focus, reduced motion, forced colors, scrolling and 320–1920 px layouts. Recovery was checked across all 28 concrete routes plus the unknown-route screen; successful screens retain their dedicated flow tests. This is an engineering accessibility review, not a WCAG certification or a test with real screen-reader software. The 286 compiled classes/resources and all 16 frontend assets in the JAR match the current build byte for byte, without stale assets. Existing personal data and the pre-existing `training/automatic.py` change are preserved.
+
+The isolated headless browser measurement is reproducible after a frontend build with `cd frontend && npm run --silent measure`. It serves only fictional fixtures on loopback, rejects an occupied fixture port, uses seven cold contexts at each of 390 and 1440 px, a 4× CPU slowdown, reduced motion and no network throttling. Locally computed gzip/Brotli sizes describe potential compression; the fixture server sends uncompressed assets. Readiness timings include browser automation scheduling; observed paint/layout values are lab samples, not field Core Web Vitals, INP or a statistically established P95. The final lab medians were:
+
+| Width | Overview ready | First navigation to history | Observed LCP | Observed CLS |
+|---|---:|---:|---:|---:|
+| 390 px | 346.2 ms | 168.4 ms | 256 ms | 0.1000 |
+| 1440 px | 356.4 ms | 174.1 ms | 280 ms | 0.0815 |
+
+The baseline CLS medians were 0.1599 and 0.1022. The first history navigation now includes its deferred feature download; the corresponding previous medians were 135.5 and 144.0 ms. These small runs do not establish a general speed improvement. The initial assets total 102.13 kB with local gzip or 89.87 kB with local Brotli; downloading every feature totals 538.11 kB uncompressed.
+
+A separate packaged-JAR HTTP run used 10,000 fictional movies, 50,000 sessions, 6,667 ratings, 5,100 metadata records and 100 independent candidates. Each route received 100 warmups and 1,000 complete-response measurements from one sequential loopback client, with no discarded samples or HTTP errors. Native checks of the disabled automatic-learning consent remained active. P95 uses rank `ceil(0.95*n)`:
+
+| Local JSON query | P95 |
+|---|---:|
+| History | 48.198 ms |
+| Movie detail | 7.812 ms |
+| Combined history filters | 4.786 ms |
+| Local movie search | 37.422 ms |
+
+All four satisfy the existing 200 ms local-query target in this warm synthetic scenario. The host used an i7-9700, about 32 GiB RAM, JDK 25.0.5.1, Boot 4.1.2 and a 256–512 MiB Java heap. PostgreSQL 18.3 used disposable tmpfs, 128 MB shared buffers and 4 MB work memory; Docker had eight CPUs/about 8 GB RAM. These results do not cover cold caches or guarantee another installation’s latency.
+
+An additional real Chromium run exercised the packaged Angular interface against that isolated database, including rewatch after the memory fix, local search/detail, history, statistics, model/training/comparison, feedback, imports, data controls, catalog and registration. All loaded frontend assets returned 200, with no browser errors, CSP violations, external requests or mutation requests. Recovery without JavaScript also passed. Desktop/mobile captures were reviewed and disposable resources were removed. No existing test browser tab was found, so none was opened or created. The author approved this delivery’s tests and explicitly authorized GitHub publication and local synchronization. Hosted CI will validate the published commit.
 
 ## Progressive model, comparison and data controls — M7.8
 
@@ -128,7 +162,7 @@ Open **Nova interface** from the existing navigation or visit [the new local sta
 
 The start page has loading, empty-library and recoverable error states, manual refresh, keyboard navigation, a skip link and reduced-motion support. It uses local fonts and CSS inspired by [Animate.css](https://github.com/animate-css/animate.css) and [Liquid Glass](https://github.com/bilalgursen/liquid-glass). These are design references; their libraries and React/WebGL components are not installed. No posters, example viewing history or invented preference data are added to the personal installation.
 
-The existing history, statistics, discovery, registration, rating, import, model and data-control workflows remain reachable through normal links. The initial M7.0 part migrated the start page. M7.1 adds history, M7.2 statistics and M7.3 discovery/rewatch as described above; M7.4 adds the movie/viewing forms described above; M7.5 adds assessment, M7.6 catalog/availability, M7.7 imports/reconciliation and M7.8 model/comparison/data controls as described above; default-entry review retains its independent task. The detailed local task plan is `docs/FRONTEND.md`; planning documents remain outside the public repository. Series support stays a separate future feature.
+The existing history, statistics, discovery, registration, rating, import, model and data-control workflows remain reachable through normal links. The initial M7.0 part migrated the start page. M7.1 adds history, M7.2 statistics and M7.3 discovery/rewatch as described above; M7.4 adds the movie/viewing forms described above; M7.5 adds assessment, M7.6 catalog/availability, M7.7 imports/reconciliation and M7.8 model/comparison/data controls as described above; M7.9 completes the final review and retains the classical default/recovery entry as described above. The detailed local task plan is `docs/FRONTEND.md`; planning documents remain outside the public repository. Series support stays a separate future feature.
 
 `GET /api/frontend/overview` returns an explicit, bounded read contract. Existing Java history/statistics services provide the values inside one read-only, repeatable-read PostgreSQL transaction. Opening the page performs no external provider request, training, model activation or personal-data write. The frontend stores no history in browser storage and installs no service worker or analytics. The JAR serves its AOT JavaScript/CSS under `/ui/` on the same origin as Spring; it needs no Node process at runtime. CSP remains unchanged, without `unsafe-inline` or `unsafe-eval`; existing Host/Origin, CSRF and private response headers remain enforced. JavaScript-disabled browsers retain a link to the classical interface.
 

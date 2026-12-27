@@ -11,7 +11,7 @@
       @if (failure() === 'missing') { <h3>Filme não encontrado</h3><p>Confira a identidade da obra no histórico ou nos filmes locais.</p> }
       @else if (failure() === 'invalid') { <h3>Endereço ou página inválidos</h3><p>Confira o endereço do filme e use uma página inteira a partir de zero.</p><a class="button secondary" [routerLink]="['/movies', id()]">Abrir primeira página</a> }
       @else { <h3>Não foi possível carregar o filme</h3><p>Confira o serviço local e tente novamente.</p><button class="button primary" (click)="reload()">Tentar novamente</button> }
-      <a class="text-action" href="/movies/search">Conferir filmes locais</a>
+      <a class="text-action" routerLink="/movies/search">Conferir filmes locais</a>
     </div>
   } @else if (data(); as detail) {
     <div class="movie-identity">

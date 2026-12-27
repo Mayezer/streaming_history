@@ -148,7 +148,7 @@ test('controls read failure can recover and a late read cannot replace a newer r
 
 test('all controls support 320–1440 px reduced motion keyboard and scrollable textual tables', async ({page}) => {
   await setup(page); await page.emulateMedia({reducedMotion: 'reduce'});
-  for (const width of [320, 390, 768, 1024, 1440]) {
+  for (const width of [320, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({width, height: 1000});
     for (const path of ['model', 'training', 'comparison']) {
       await page.goto('/app/recommendations/' + path); await expect(page.locator('.control-section').first()).toBeVisible();

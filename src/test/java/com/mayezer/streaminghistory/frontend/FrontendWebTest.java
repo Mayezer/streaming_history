@@ -29,6 +29,52 @@ class FrontendWebTest {
     @MockitoBean FrontendService service;
     @MockitoBean FrontendDiscoveryService discovery;
 
+    @Test void localMoviesKeepExplicitIdentitiesPaginationAndPrivateHeaders() throws Exception {
+        UUID id = UUID.randomUUID();
+        var filter = new FrontendMovies.Filter("Mesmo título", 2026, 1);
+        when(service.movies(filter)).thenReturn(new FrontendMovies(
+                List.of(new FrontendMovies.Movie(id, "Mesmo título", null)), 1, 26, false));
+        mvc.perform(get("/api/frontend/movies/search").param("title", "Mesmo título").param("year", "2026").param("page", "1"))
+                .andExpect(status().isOk()).andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(jsonPath("$.items[0].id").value(id.toString()))
+                .andExpect(jsonPath("$.items[0].title").value("Mesmo título"))
+                .andExpect(jsonPath("$.items[0].year").isEmpty())
+                .andExpect(jsonPath("$.number").value(1)).andExpect(jsonPath("$.total").value(26))
+                .andExpect(jsonPath("$.hasNext").value(false))
+                .andExpect(jsonPath("$.items[0].score").doesNotExist())
+                .andExpect(header().string("Cache-Control", containsString("no-store")))
+                .andExpect(header().string("Content-Security-Policy", not(containsString("unsafe-"))));
+        verify(service).movies(filter);
+    }
+
+    @Test void malformedLocalSearchParametersAreRejectedBeforeReading() throws Exception {
+        for (String query : List.of("year=not-a-year", "year=1.5", "year=2147483648", "page=one", "page=1.5", "page=2147483648")) {
+            mvc.perform(get("/api/frontend/movies/search?" + query)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.reference").isString())
+                    .andExpect(content().string(not(containsString("NumberFormatException"))));
+        }
+        verifyNoInteractions(service);
+    }
+
+    @Test void localSearchDomainAndDatabaseFailuresStaySafeAndRecoverable() throws Exception {
+        when(service.movies(any())).thenThrow(new HistoryProblem(400, "Ano de busca inválido."));
+        mvc.perform(get("/api/frontend/movies/search?year=0")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Ano de busca inválido."));
+        doThrow(new DataAccessResourceFailureException("PRIVATE_DB_PATH")).when(service).movies(any());
+        mvc.perform(get("/api/frontend/movies/search")).andExpect(status().isServiceUnavailable())
+                .andExpect(content().string(not(containsString("PRIVATE_DB_PATH"))));
+    }
+
+    @Test void localSearchRetainsHostOriginReadOnlyMethodsAndDeepLinkRecovery() throws Exception {
+        String path = "/api/frontend/movies/search";
+        mvc.perform(get(path).header("Origin", "https://example.com")).andExpect(status().isForbidden());
+        mvc.perform(get(path).with(request -> { request.setServerName("example.com"); return request; })).andExpect(status().isForbidden());
+        mvc.perform(post(path)).andExpect(status().isForbidden());
+        mvc.perform(post(path).with(csrf())).andExpect(status().isMethodNotAllowed());
+        mvc.perform(get("/app/movies/search?title=Mesmo&page=1")).andExpect(forwardedUrl("/ui/index.html"));
+        verifyNoInteractions(service);
+    }
+
     @Test void discoveryAndRewatchExposePrivateJsonAndPreservePageBinding() throws Exception {
         var result = new FrontendRecommendations(true, "EMPTY", "content-v1", null,
                 new FrontendRecommendations.Learning(false, "DISABLED", "Desativado", null),

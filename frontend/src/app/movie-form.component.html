@@ -20,7 +20,7 @@
   <form class="movie-form" (submit)="submit($event)" [attr.aria-busy]="saving()">
     <fieldset class="editor-fields" [disabled]="saving() || blocked()"><legend class="visually-hidden">{{ title() }}</legend>
       @if (newMovie(); as context) {
-        <p>O cadastro cria um filme local independente, mesmo que outra obra tenha o mesmo título. Deixe o ano vazio quando não souber.</p><a class="text-action" href="/movies/search">Conferir filmes já cadastrados</a>
+        <p>O cadastro cria um filme local independente, mesmo que outra obra tenha o mesmo título. Deixe o ano vazio quando não souber.</p><a class="text-action" routerLink="/movies/search">Conferir filmes já cadastrados</a>
         <input type="hidden" name="commandId" [value]="context.commandId">
         <label for="movie-title">Título</label><input id="movie-title" name="title" required maxlength="300" autocomplete="off">
         <label for="movie-year">Ano (opcional)</label><input id="movie-year" name="year" type="number" min="1" max="9999" step="1">

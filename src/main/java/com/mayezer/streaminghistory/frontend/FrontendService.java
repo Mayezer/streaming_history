@@ -33,6 +33,14 @@ public class FrontendService {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public FrontendMovies movies(FrontendMovies.Filter filter) {
+        var page = history.search(filter.title(), filter.year(), filter.pageNumber());
+        return new FrontendMovies(page.items().stream().map(movie ->
+                new FrontendMovies.Movie(movie.id(), movie.title(), movie.year())).toList(),
+                page.number(), page.total(), page.hasNext());
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public FrontendHistory history(HistoryData.Filter filter) {
         var page = history.history(filter);
         var movies = page.items().stream().map(movie -> new FrontendHistory.Movie(movie.id(), movie.title(),

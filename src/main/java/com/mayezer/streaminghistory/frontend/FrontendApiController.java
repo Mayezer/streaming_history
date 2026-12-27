@@ -29,6 +29,12 @@ public class FrontendApiController {
     @GetMapping("/api/frontend/overview")
     FrontendOverview overview() { return service.overview(); }
 
+    @GetMapping("/api/frontend/movies/search")
+    FrontendMovies movies(@ModelAttribute FrontendMovies.Filter filter, BindingResult binding) {
+        if (binding.hasErrors()) throw new HistoryProblem(400, "Filtros inválidos: confira ano e página.");
+        return service.movies(filter);
+    }
+
     @GetMapping("/api/frontend/history")
     FrontendHistory history(@ModelAttribute Filter filter, BindingResult binding) {
         if (binding.hasErrors()) throw new HistoryProblem(400, "Filtros inválidos: confira datas e números.");

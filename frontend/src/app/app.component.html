@@ -5,8 +5,8 @@
     <app-icon [name]="menuOpen() ? 'close' : 'menu'"/>
   </button>
 </header>
-@if (menuOpen()) { <button class="menu-backdrop" aria-label="Fechar navegação" (click)="closeMenu()" type="button"></button> }
-<aside class="sidebar" id="sidebar" [class.is-open]="menuOpen()">
+@if (menuOpen()) { <button class="menu-backdrop" aria-label="Fechar navegação" tabindex="-1" (click)="dismissMenu()" type="button"></button> }
+<aside #sidebar class="sidebar" id="sidebar" [class.is-open]="menuOpen()">
   <a class="wordmark desktop-brand" routerLink="/" (click)="closeMenu()"><span class="brand-mark" aria-hidden="true">sh</span><span>Streaming<br>History</span></a>
   <nav class="main-nav" aria-label="Navegação principal">
     <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" ariaCurrentWhenActive="page" (click)="closeMenu()"><app-icon name="home"/>Início</a>
@@ -14,7 +14,7 @@
     <a routerLink="/recommendations" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()"><app-icon name="discover"/>Descobrir filmes</a>
     <a routerLink="/statistics" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()"><app-icon name="chart"/>Estatísticas</a>
     <span class="nav-divider" aria-hidden="true"></span>
-    <a href="/movies/search"><app-icon name="film"/>Filmes locais</a>
+    <a routerLink="/movies/search" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()"><app-icon name="film"/>Filmes locais</a>
     <a routerLink="/catalog/search" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()"><app-icon name="search"/>Catálogo Wikidata</a>
     <a routerLink="/imports" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()"><app-icon name="upload"/>Importações</a>
     <a routerLink="/data" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()"><app-icon name="shield"/>Controle de dados</a>
@@ -23,6 +23,6 @@
 </aside>
 <div class="workspace">
   <div class="topbar"><span>Sua cinemateca pessoal</span><a routerLink="/movies/new" class="text-action"><app-icon name="plus"/>Cadastrar filme</a></div>
-  <main #content id="conteudo" tabindex="-1"><router-outlet/></main>
+  <main #content id="conteudo" tabindex="-1"><router-outlet (activate)="activateScreen()"/></main>
   <footer class="page-footer"><span>Streaming History</span><span>Feito para guardar o que você viveu no cinema.</span></footer>
 </div>

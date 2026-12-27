@@ -106,7 +106,7 @@ test('missing preview and read failure provide explicit recovery', async ({page}
 
 test('data controls fit 320–1440 px and support reduced motion and keyboard confirmation', async ({page}) => {
   await setup(page, preview); await page.emulateMedia({reducedMotion: 'reduce'});
-  for (const width of [320, 390, 768, 1024, 1440]) {
+  for (const width of [320, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({width, height: 1000});
     for (const path of ['/app/data', '/app/data/restore']) {
       await page.goto(path); await expect(page.locator('.control-section').first()).toBeVisible();

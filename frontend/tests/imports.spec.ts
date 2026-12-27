@@ -245,7 +245,7 @@ test('empty missing and invalid states provide recovery without source actions',
   await expect(page.getByRole('heading', {name: 'Endereço ou página inválidos'})).toBeVisible();
 });
 
-for (const width of [320, 768, 1440]) test(`import screens fit ${width}px with visible keyboard focus and reduced motion`, async ({page}) => {
+for (const width of [320, 390, 768, 1024, 1440, 1920]) test(`import screens fit ${width}px with visible keyboard focus and reduced motion`, async ({page}) => {
   await page.setViewportSize({width, height: 1100}); await page.emulateMedia({reducedMotion: 'reduce'}); await setup(page);
   for (const url of ['/app/imports', '/app/imports/' + batchId, path]) {
     await page.goto(url); await expect(page.getByRole('button', {name: 'Reler dados locais'})).toBeEnabled();

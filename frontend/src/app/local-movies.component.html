@@ -1,0 +1,23 @@
+<header class="page-heading history-heading local-movies-heading"><div><h1>Filmes locais</h1><p>Todos os filmes cadastrados, inclusive os que ainda não têm visualização.</p></div><a class="text-action" routerLink="/movies/new">Cadastrar filme</a></header>
+<form class="statistics-filters" (submit)="apply($event)" (input)="edit($event)" aria-label="Buscar filmes locais">
+  <label>Título<input name="title" maxlength="300" [value]="draft().title"></label>
+  <label>Ano (opcional)<input type="number" name="year" min="1" max="9999" step="1" [value]="draft().year"></label>
+  <button class="button primary" type="submit">Buscar</button><a class="text-action" routerLink="/movies/search">Limpar filtros</a>
+</form>
+<p class="history-note">A busca lê somente a biblioteca local e não registra consumo. Obras com o mesmo título continuam separadas pela identidade local.</p>
+<div class="section-heading"><h2 #resultsTitle id="local-movies-results" tabindex="-1">Resultados locais</h2><button class="text-action" type="button" (click)="reload()" [disabled]="loading()">Reler dados locais</button></div>
+<section aria-labelledby="local-movies-results" [attr.aria-busy]="loading()">
+  @if (loading()) { <div class="loading-state" role="status">Consultando filmes locais…</div> }
+  @if (failure(); as failure) {
+    <div class="error-state" role="alert"><h3>{{ failure === 'filters' ? 'Confira os filtros da busca' : 'Não foi possível ler os filmes locais' }}</h3><p>{{ failure === 'filters' ? 'Use um título de até 300 caracteres, ano entre 1 e 9999 e página inteira a partir de zero.' : 'Confira se o banco local está disponível e tente novamente.' }}</p><button class="button primary" type="button" (click)="reload()">Tentar novamente</button><a class="text-action" routerLink="/movies/search">Abrir primeira página sem filtros</a></div>
+  }
+  @if (data(); as results) {
+    <p>{{ results.total }} filme(s) encontrado(s). Página {{ results.number + 1 }}.</p>
+    <ul class="feedback-list local-movies-list" aria-label="Filmes encontrados">@for (movie of results.items; track movie.id) {
+      <li><article><h3><a [routerLink]="['/movies', movie.id]">{{ movie.title ?? 'Título desconhecido' }}</a></h3><p>Ano: {{ movie.year ?? 'desconhecido' }}.</p><p>Identidade local: {{ movie.id }}</p><a class="text-action" routerLink="/viewings/new" [queryParams]="{movieId: movie.id}">Registrar visualização de {{ movie.title ?? 'Título desconhecido' }}</a></article></li>
+    }</ul>
+    @if (results.items.length === 0) { <div class="empty-state"><h3>Nenhum filme nesta consulta</h3><p>Confira os filtros e a página antes de cadastrar uma nova obra.</p><a class="text-action" routerLink="/movies/search" [queryParams]="pageParams(0)">Voltar à primeira página</a><a class="text-action" routerLink="/movies/new">Cadastrar uma obra local</a></div> }
+    <nav class="history-pagination" aria-label="Paginação dos filmes locais">@if (results.number > 0) { <a class="button secondary" routerLink="/movies/search" [queryParams]="pageParams(results.number - 1)">Anterior</a> }<span>Página {{ results.number + 1 }}</span>@if (results.hasNext) { <a class="button secondary" routerLink="/movies/search" [queryParams]="pageParams(results.number + 1)">Próxima</a> }</nav>
+  }
+</section>
+<p class="updated-at"><a [href]="classicUrl()">Abrir busca clássica com estes filtros</a></p>

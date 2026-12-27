@@ -260,7 +260,7 @@ test('keyboard mobile navigation reduced motion and long genres work at 320–14
   await expect(page.getByRole('button', { name: 'Abrir navegação' })).toHaveAttribute('aria-expanded', 'false');
   expect(await page.locator('.statistics-heading').evaluate(element => getComputedStyle(element).animationName)).toBe('none');
   await page.screenshot({ path: 'test-results/statistics-mobile.png', fullPage: true, animations: 'disabled' });
-  for (const width of [320, 390, 768, 1024, 1440]) {
+  for (const width of [320, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 1100 });
     await expect(page.getByRole('table').first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `overflow at ${width}px`).toBe(true);

@@ -21,4 +21,4 @@ createServer(async (request, response) => {
     response.setHeader('Content-Type', ({ '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' })[extname(file)] ?? 'application/octet-stream');
     response.end(bytes);
   } catch { response.writeHead(404).end(); }
-}).listen(4173, '127.0.0.1');
+}).listen(4173, '127.0.0.1', () => { process.send?.({ ready: true }); });

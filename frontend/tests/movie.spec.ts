@@ -217,7 +217,7 @@ test('late detail responses cannot overwrite the current URL and refresh clears 
 test('keyboard mobile reduced motion and untrusted titles keep forms usable without horizontal overflow', async ({ page }) => {
   await setup(page, { ...editor, movie: { ...movie, title: '<img src=x onerror=alert(1)> Filme fictício ' + 'longo '.repeat(20) } });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  for (const width of [320, 375, 768, 1440]) {
+  for (const width of [320, 375, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 1000 }); await add(page);
     await expect(page.locator('main img')).toHaveCount(0);
     await page.keyboard.press('Tab'); await page.keyboard.press('Enter'); await expect(page.locator('main')).toBeFocused();

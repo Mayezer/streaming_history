@@ -89,7 +89,7 @@ test('mobile navigation supports keyboard and small screens without overflow', a
   await expect(toggle).toBeFocused();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await page.screenshot({ path: 'test-results/overview-mobile.png', fullPage: true, animations: 'disabled' });
-  for (const width of [320, 390, 768, 1440]) {
+  for (const width of [320, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 1000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }

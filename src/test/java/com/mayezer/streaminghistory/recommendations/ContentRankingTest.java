@@ -33,6 +33,43 @@ class ContentRankingTest {
     static Suggestion first(Evidence item) { return ContentRanking.rank(pool(science("Q900001")), List.of(item)).items().getFirst(); }
     static List<String> ids(Ranking ranking) { return ranking.items().stream().map(s -> s.candidate().snapshot().film().id()).toList(); }
 
+    @Test void fiveThousandRewatchCandidatesShareProfileWithoutExhaustingTheTestHeap() {
+        var history = new java.util.ArrayList<Evidence>();
+        var candidates = new java.util.ArrayList<Candidate>();
+        for (int i = 1; i <= 5000; i++) {
+            var source = film("Q" + (700000 + i), List.of(SCIENCE), List.of(DIRECTOR));
+            Integer score = switch (i % 6) { case 0 -> null; case 1 -> 0; case 2 -> 20;
+                case 3 -> 50; case 4 -> 80; default -> 100; };
+            history.add(new Evidence(new UUID(0, i), source, score, Collections.nCopies(5, TODAY)));
+            candidates.add(new Candidate(new Snapshot(source, NOW, NOW.plusSeconds(86400)), new UUID(0, i), 0, score));
+        }
+        var expected = ContentRanking.rank(pool(candidates.getFirst().snapshot().film()), history).items().getFirst();
+        var ranking = ContentRanking.rank(new Pool(candidates, 5000, 0, null, NOW), history);
+        assertThat(ranking.items()).hasSize(5000).allSatisfy(item -> {
+            assertThat(item.score()).isEqualTo(expected.score());
+            assertThat(item.contributions()).hasSize(expected.contributions().size());
+        });
+        assertThat(ranking.items().getFirst().reasons()).isEqualTo(expected.reasons());
+        assertThat(ranking.items().getLast().reasons()).isEqualTo(expected.reasons());
+        assertThat(ids(ranking)).isSorted();
+    }
+
+    @Test void sharedTermsStayImmutableAndPreserveFullSignedValuesAndCandidateLabels() {
+        var candidateGenre = new Named(SCIENCE.id(), "Nome no candidato");
+        var candidate = film("Q900001", List.of(candidateGenre), List.of(DIRECTOR));
+        var result = ContentRanking.rank(pool(candidate), List.of(evidence(science("Q900020"), 100),
+                evidence(science("Q900021"), 0), evidence(film("Q900022", List.of(), List.of(DIRECTOR)), 100)))
+                .items().getFirst();
+        assertThat(result.contributions()).hasSize(3);
+        assertThat(result.contributions().stream().mapToDouble(Contribution::value).sum()).isEqualTo(result.score());
+        assertThat(result.contributions()).filteredOn(c -> c.block().equals("gênero"))
+                .allSatisfy(c -> assertThat(c.feature()).isEqualTo(candidateGenre));
+        assertThat(result.contributions()).extracting(Contribution::value).containsExactlyInAnyOrder(0.6, -0.6, 0.4);
+        assertThatThrownBy(() -> result.contributions().clear()).isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> result.contributions().get(-1)).isInstanceOf(IndexOutOfBoundsException.class);
+        assertThatThrownBy(() -> result.contributions().get(3)).isInstanceOf(IndexOutOfBoundsException.class);
+    }
+
     @Test void unknownViewingDatesCountWithoutAssumingRecency() {
         var unknown = new Evidence(UUID.randomUUID(), science("Q900020"), 100, Collections.singletonList(null));
         var result = first(unknown);

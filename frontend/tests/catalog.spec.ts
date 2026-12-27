@@ -180,7 +180,7 @@ test('navigation cancels late local reads and callbacks from a pending external 
 
 test('catalog and availability support keyboard reduced motion and 320–1440 px without overflow', async ({page}) => {
   await setup(page); await page.emulateMedia({reducedMotion: 'reduce'});
-  for (const width of [320, 390, 768, 1024, 1440]) {
+  for (const width of [320, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({width, height: 1000}); await page.goto('/app/catalog/' + id);
     await expect(page.getByRole('heading', {name: metadata.title})).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

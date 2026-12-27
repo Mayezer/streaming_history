@@ -241,7 +241,7 @@ test('keyboard, reduced motion and mobile layout keep the history usable at 320â
   await expect(page.getByLabel('GÃªnero (ID Wikidata)')).toBeVisible();
   expect(await page.locator('.history-heading').evaluate(element => getComputedStyle(element).animationName)).toBe('none');
   await page.screenshot({ path: 'test-results/history-mobile.png', fullPage: true, animations: 'disabled' });
-  for (const width of [320, 390, 768, 1024, 1440]) {
+  for (const width of [320, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 1000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }

@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.mayezer.streaminghistory.frontend.FrontendService;
 import com.mayezer.streaminghistory.frontend.FrontendHistory;
 import com.mayezer.streaminghistory.frontend.FrontendStatistics;
+import com.mayezer.streaminghistory.frontend.FrontendMovies;
 import com.mayezer.streaminghistory.statistics.StatisticsData;
 import com.mayezer.streaminghistory.catalog.CatalogRepository;
 import com.mayezer.streaminghistory.catalog.CatalogData.Film;
@@ -63,6 +64,71 @@ class FrontendIntegrationTest {
     void event(UUID id, LocalDate date) {
         history.add(new ViewingForm(id, UUID.randomUUID(), 0L, date, null, null, null,
                 date == null ? Precision.UNKNOWN : Precision.DATE, null, Completion.UNKNOWN, true));
+    }
+
+    @Test void localMoviesMatchClassicSearchIncludingUnviewedHomonymsUnknownYearsAndPagination() {
+        UUID first = history.createMovie("Mesmo título fictício", null);
+        UUID second = history.createMovie("Mesmo título fictício", 2026);
+        movie("Somente avaliado", null, "0");
+        for (int i = 0; i < 27; i++) history.createMovie("Outro filme fictício " + i, 2025);
+        for (var filter : List.of(new FrontendMovies.Filter(null, null, null),
+                new FrontendMovies.Filter("Mesmo título", null, 0), new FrontendMovies.Filter("  mesmo  ", 2026, 0),
+                new FrontendMovies.Filter("", null, 1), new FrontendMovies.Filter("inexistente", null, 0),
+                new FrontendMovies.Filter(null, null, 5))) {
+            var expected = history.search(filter.title(), filter.year(), filter.pageNumber());
+            var actual = frontend.movies(filter);
+            assertThat(actual.items()).containsExactlyElementsOf(expected.items().stream().map(row ->
+                    new FrontendMovies.Movie(row.id(), row.title(), row.year())).toList());
+            assertThat(actual.total()).isEqualTo(expected.total());
+            assertThat(actual.number()).isEqualTo(expected.number());
+            assertThat(actual.hasNext()).isEqualTo(expected.hasNext());
+        }
+        assertThat(frontend.movies(new FrontendMovies.Filter("Mesmo título", null, 0)).items())
+                .extracting(FrontendMovies.Movie::id).containsExactlyInAnyOrder(first, second);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM viewing_event", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT score_tenths FROM personal_rating", Integer.class)).isZero();
+    }
+
+    @Test void localMoviesPreserveLiteralSearchAndRejectInvalidLimitsThroughJava() {
+        history.createMovie("Obra 100%_fictícia", 2026);
+        history.createMovie("Obra semelhante", 2026);
+        assertThat(frontend.movies(new FrontendMovies.Filter("%_", null, 0)).total()).isOne();
+        for (var filter : List.of(new FrontendMovies.Filter("a".repeat(301), null, 0),
+                new FrontendMovies.Filter(null, 0, 0), new FrontendMovies.Filter(null, 10000, 0),
+                new FrontendMovies.Filter(null, null, -1))) {
+            assertThatThrownBy(() -> frontend.movies(filter)).isInstanceOf(HistoryProblem.class)
+                    .satisfies(error -> assertThat(((HistoryProblem) error).status()).isEqualTo(400));
+        }
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void localSearchRunsUnderReadOnlyRepeatableReadAndRealHttpReturnsTheExplicitContract() throws Exception {
+        try {
+            UUID id = history.createMovie("Busca HTTP fictícia", null);
+            doAnswer(invocation -> {
+                assertThat(jdbc.queryForObject("SHOW transaction_isolation", String.class)).isEqualTo("repeatable read");
+                assertThat(jdbc.queryForObject("SHOW transaction_read_only", String.class)).isEqualTo("on");
+                return invocation.callRealMethod();
+            }).when(history).search(any(), any(), anyInt());
+            assertThat(frontend.movies(new FrontendMovies.Filter("Busca", null, 0)).items()).singleElement()
+                    .satisfies(movie -> assertThat(movie.id()).isEqualTo(id));
+            try (var client = HttpClient.newHttpClient()) {
+                var result = get(client, "/api/frontend/movies/search?title=Busca&page=0");
+                assertThat(result.statusCode()).isEqualTo(200);
+                assertThat(result.headers().firstValue("Cache-Control").orElseThrow()).contains("no-store");
+                var body = JsonMapper.builder().build().readTree(result.body());
+                assertThat(body.path("total").asLong()).isOne();
+                assertThat(body.path("items").get(0).path("id").asString()).isEqualTo(id.toString());
+                assertThat(body.path("items").get(0).path("year").isNull()).isTrue();
+                for (String query : List.of("year=bad", "year=0", "year=10000", "page=-1", "page=1.5")) {
+                    assertThat(get(client, "/api/frontend/movies/search?" + query).statusCode()).isEqualTo(400);
+                }
+                assertThat(get(client, "/").body()).contains("<html", "/app/").doesNotContain("<app-root>");
+                assertThat(get(client, "/movies/search").body()).contains("Filmes locais").doesNotContain("<app-root>");
+            }
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM viewing_event", Long.class)).isZero();
+        } finally { reset(history); jdbc.execute("TRUNCATE movie CASCADE"); }
     }
 
     @Test void emptyAndRatedOnlyLibrariesDoNotInventConsumptionOrAnAverage() {

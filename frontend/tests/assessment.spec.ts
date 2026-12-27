@@ -241,7 +241,7 @@ test('keyboard focus reduced motion and 320–1440 px keep choices legible witho
   await page.keyboard.press('Tab'); await expect(page.getByRole('link', {name: 'Pular para o conteúdo'})).toBeFocused();
   await page.keyboard.press('Enter'); await expect(page.locator('main')).toBeFocused();
   await expect(page.locator('.assessment-heading')).toHaveCSS('animation-name', 'none');
-  for (const width of [1440, 1024, 768, 390, 320]) {
+  for (const width of [1920, 1440, 1024, 768, 390, 320]) {
     await page.setViewportSize({width, height: 1000});
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     for (const button of await page.locator('.reaction-button').all()) { const box = await button.boundingBox(); expect(box!.width).toBeGreaterThanOrEqual(44); expect(box!.height).toBeGreaterThanOrEqual(44); }
