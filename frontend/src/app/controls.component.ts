@@ -1,7 +1,7 @@
 import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { DatePipe, DecimalPipe, KeyValue, KeyValuePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, of, startWith, Subject, switchMap, takeUntil, timeout } from 'rxjs';
 import { Comparison, ModelForm, TrainingForm, downloadPrivate } from './controls';
@@ -9,7 +9,7 @@ import { Csrf } from './movie';
 import { ModelEvaluationComponent } from './model-evaluation.component';
 
 type Mode = 'model' | 'training' | 'comparison';
-@Component({ selector: 'app-controls', imports: [DatePipe, DecimalPipe, KeyValuePipe, RouterLink, ModelEvaluationComponent], templateUrl: './controls.component.html' })
+@Component({ selector: 'app-controls', imports: [DatePipe, DecimalPipe, KeyValuePipe, RouterLink, RouterLinkActive, ModelEvaluationComponent], templateUrl: './controls.component.html' })
 export class ControlsComponent {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);

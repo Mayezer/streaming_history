@@ -1,28 +1,35 @@
 <a class="skip-link" href="#conteudo" (click)="skipToContent($event)">Pular para o conteúdo</a>
-<header class="mobile-header">
-  <a class="wordmark" routerLink="/"><span class="brand-mark" aria-hidden="true">sh</span><span>Streaming History</span></a>
-  <button #menuButton class="icon-button" type="button" aria-controls="sidebar" [attr.aria-expanded]="menuOpen()" (click)="menuOpen.set(!menuOpen())" [attr.aria-label]="menuOpen() ? 'Fechar navegação' : 'Abrir navegação'">
-    <app-icon [name]="menuOpen() ? 'close' : 'menu'"/>
-  </button>
-</header>
-@if (menuOpen()) { <button class="menu-backdrop" aria-label="Fechar navegação" tabindex="-1" (click)="dismissMenu()" type="button"></button> }
-<aside #sidebar class="sidebar" id="sidebar" [class.is-open]="menuOpen()">
-  <a class="wordmark desktop-brand" routerLink="/" (click)="closeMenu()"><span class="brand-mark" aria-hidden="true">sh</span><span>Streaming<br>History</span></a>
-  <nav class="main-nav" aria-label="Navegação principal">
-    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" ariaCurrentWhenActive="page" (click)="closeMenu()"><app-icon name="home"/>Início</a>
-    <a routerLink="/history" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()"><app-icon name="history"/>Meu histórico</a>
-    <a routerLink="/recommendations" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()"><app-icon name="discover"/>Descobrir filmes</a>
-    <a routerLink="/statistics" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()"><app-icon name="chart"/>Estatísticas</a>
-    <span class="nav-divider" aria-hidden="true"></span>
-    <a routerLink="/movies/search" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()"><app-icon name="film"/>Filmes locais</a>
-    <a routerLink="/catalog/search" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()"><app-icon name="search"/>Catálogo Wikidata</a>
-    <a routerLink="/imports" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()"><app-icon name="upload"/>Importações</a>
-    <a routerLink="/data" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()"><app-icon name="shield"/>Controle de dados</a>
+<nav class="sidebar main-nav" aria-label="Navegação principal">
+  <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="exactPage" ariaCurrentWhenActive="page" aria-label="Início" (click)="selectPage()"><app-icon name="home"/><span>Início</span></a>
+  <a routerLink="/recommendations" routerLinkActive="active" [routerLinkActiveOptions]="exactPage" ariaCurrentWhenActive="page" aria-label="Descobrir filmes" (click)="selectPage()"><app-icon name="discover"/><span>Descobrir</span></a>
+  <a routerLink="/history" routerLinkActive="active" ariaCurrentWhenActive="page" aria-label="Meu histórico" (click)="selectPage()"><app-icon name="history"/><span>Histórico</span></a>
+  <a routerLink="/recommendations/rewatch" routerLinkActive="active" [routerLinkActiveOptions]="exactPage" ariaCurrentWhenActive="page" aria-label="Rever filmes" (click)="selectPage()"><app-icon name="rewatch"/><span>Rever</span></a>
+  <a routerLink="/statistics" routerLinkActive="active" ariaCurrentWhenActive="page" aria-label="Estatísticas" (click)="selectPage()"><app-icon name="chart"/><span>Estat.</span></a>
+  <span class="nav-divider" aria-hidden="true"></span>
+  <button #menuButton class="more-toggle" type="button" aria-controls="mais-navegacao" [attr.aria-expanded]="menuOpen()" [class.active]="secondary.isActive" [attr.aria-describedby]="secondary.isActive ? 'more-current' : null" (click)="menuOpen.set(!menuOpen())"><app-icon name="more"/><span>Mais</span></button>
+</nav>
+<span id="more-current" class="visually-hidden" aria-hidden="true">A página atual está em Mais opções.</span>
+@if (menuOpen()) { <button class="menu-backdrop" aria-label="Fechar mais opções" tabindex="-1" (click)="dismissMenu()" type="button"></button> }
+<aside #morePanel class="more-panel" id="mais-navegacao" [hidden]="!menuOpen()" aria-labelledby="more-title">
+  <div class="more-content">
+  <h2 id="more-title">Mais opções</h2>
+  <nav class="secondary-nav" aria-label="Navegação complementar" routerLinkActive="has-current" #secondary="routerLinkActive">
+    <a routerLink="/movies/search" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="film"/>Filmes locais</a>
+    <a routerLink="/movies/new" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="plus"/>Cadastrar filme</a>
+    <a routerLink="/catalog/search" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="search"/>Catálogo Wikidata</a>
+    <a routerLink="/imports" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="upload"/>Importações</a>
+    <a routerLink="/recommendations/model" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="settings"/>Estado e ativação do modelo</a>
+    <a routerLink="/recommendations/comparison" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="chart"/>Comparar estratégias</a>
+    <a routerLink="/recommendations/training" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="film"/>Preparar treino</a>
+    <a routerLink="/recommendations/feedback" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="history"/>Filmes sem interesse</a>
+    <a routerLink="/data" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="shield"/>Controle de dados</a>
   </nav>
-  <div class="sidebar-footer"><span class="local-status"><span aria-hidden="true"></span>Seus dados neste computador</span><a href="/">Interface clássica</a></div>
+  <div class="more-footer"><span class="local-status"><span aria-hidden="true"></span>Seus dados neste computador</span></div>
+  <button class="close-more" type="button" (click)="dismissMenu()"><app-icon name="close"/><span>Fechar mais opções</span></button>
+  </div>
 </aside>
 <div class="workspace">
-  <div class="topbar"><span>Sua cinemateca pessoal</span><a routerLink="/movies/new" class="text-action"><app-icon name="plus"/>Cadastrar filme</a></div>
+  <header class="topbar"><a class="wordmark" routerLink="/" (click)="selectPage()"><span class="brand-mark" aria-hidden="true">sh</span><span>Streaming History</span></a><a routerLink="/movies/new" class="text-action"><app-icon name="plus"/>Cadastrar filme</a></header>
   <main #content id="conteudo" tabindex="-1"><router-outlet (activate)="activateScreen()"/></main>
   <footer class="page-footer"><span>Streaming History</span><span>Feito para guardar o que você viveu no cinema.</span></footer>
 </div>

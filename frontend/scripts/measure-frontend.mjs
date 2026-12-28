@@ -12,6 +12,7 @@ const overview = {
 };
 const history = { items: overview.recent, number: 0, total: 1, hasNext: false, reactions: [] };
 const html = await readFile('dist/index.html', 'utf8');
+const automaticFiles = new Set();
 const initialFiles = [...new Set([...html.matchAll(/(?:src|href)="\/ui\/([^"]+\.(?:js|css))"/g)].map(m => m[1]))];
 async function sizes(files) {
   const rows = await Promise.all(files.map(async name => {
@@ -50,14 +51,21 @@ try {
       await page.route('**/api/frontend/**', route => {
         const path = new URL(route.request().url()).pathname;
         if (path.endsWith('/overview')) return route.fulfill({ json: overview });
+        if (path.endsWith('/recommendations')) return route.fulfill({ json: { items: [], total: 0, mode: 'EMPTY' } });
         if (path.endsWith('/history')) return route.fulfill({ json: history });
         throw new Error('Unexpected API in isolated measurement: ' + path);
       });
       await page.addInitScript(() => {
-        window.lab = { lcp: null, cls: 0, longTaskMs: 0 };
+        window.lab = { lcp: null, cls: 0, longTaskMs: 0, layoutShifts: [] };
         new PerformanceObserver(list => { for (const e of list.getEntries()) window.lab.lcp = e.startTime; })
           .observe({ type: 'largest-contentful-paint', buffered: true });
-        new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) window.lab.cls += e.value; })
+        new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) {
+          window.lab.cls += e.value;
+          window.lab.layoutShifts.push({ time: e.startTime, value: e.value, sources: e.sources.map(source => ({
+            node: source.node?.nodeName, className: source.node?.className,
+            previous: source.previousRect.toJSON(), current: source.currentRect.toJSON(),
+          })) });
+        } })
           .observe({ type: 'layout-shift', buffered: true });
         new PerformanceObserver(list => { for (const e of list.getEntries()) window.lab.longTaskMs += e.duration; })
           .observe({ type: 'longtask', buffered: true });
@@ -69,6 +77,11 @@ try {
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const paint = await page.evaluate(() => ({ ...window.lab,
         fcp: performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null }));
+      await page.locator('.main-nav[data-liquid-navigation]').waitFor();
+      for (const name of await page.evaluate(() => performance.getEntriesByType('resource').map(entry => entry.name))) {
+        const url = new URL(name);
+        if (url.pathname.startsWith('/ui/') && /\.(js|css)$/.test(url.pathname)) automaticFiles.add(url.pathname.slice(4));
+      }
       const navigationStarted = await page.evaluate(() => performance.now());
       await page.locator('.entry-actions a').filter({ hasText: 'Meu histórico' }).click();
       await page.locator('.history-list li').first().waitFor();
@@ -88,7 +101,11 @@ try {
     protocol: 'Seven cold isolated contexts per width; production AOT; loopback fixture HTTP; CPU slowdown 4x; reduced motion; no network throttling; ready times include Playwright scheduling. LCP is the last observed candidate before navigation, not a field Core Web Vitals certification. Seven samples do not establish P95 or INP.',
     environment: { node: process.version, chromium: browser.version(), os: platform() + ' ' + release(),
       cpu: cpus()[0]?.model, logicalCpus: cpus().length, memoryBytes: totalmem() },
-    initial: await sizes(initialFiles), allAssets: await sizes((await readdir('dist')).filter(n => /\.(js|css)$/.test(n))),
+    initial: await sizes(initialFiles), automaticallyLoadedStartJsCss: await sizes([...automaticFiles]),
+    deferredStartJsCss: await sizes([...automaticFiles].filter(name => !initialFiles.includes(name))), allAssets: await sizes((await readdir('dist')).filter(n => /\.(js|css)$/.test(n))),
+    fonts: await sizes((await readdir('dist/fonts')).filter(n => n.endsWith('.woff2')).map(n => 'fonts/' + n)),
+    images: await sizes((await readdir('dist/images')).filter(n => n.endsWith('.svg')).map(n => 'images/' + n)),
+    payloadScope: 'Initial JS/CSS, automatically requested start-page JS/CSS (including the deferred interaction runtime), all route JS/CSS, the complete font inventory and local SVG inventory are separate static sizes. Their sum is not an observed first-visit transfer; font subsets depend on displayed text.',
     compression: 'gzip/brotli sizes are calculated locally; the fixture server sends uncompressed assets.', scenarios,
   }, null, 2) + '\n');
 } finally {

@@ -81,8 +81,8 @@ test('all filters survive pagination, reload and browser back and forward', asyn
   await expect(page.locator('.history-list > li')).toHaveCount(25);
   expect(seen.length).toBeGreaterThanOrEqual(5);
   for (const url of seen) for (const [key, value] of params) expect(url.searchParams.get(key)).toBe(value);
-  const classic = page.getByRole('link', { name: 'Abrir histórico clássico' });
-  expect(new URL(await classic.getAttribute('href') ?? '', page.url()).searchParams.get('genre')).toBe('Q123');
+  expect(new URL(page.url()).searchParams.get('genre')).toBe('Q123');
+  await expect(page.getByRole('link', { name: /clássic/i })).toHaveCount(0);
 });
 
 test('applying filters resets the page, uses Java reaction bounds and restores form values on back', async ({ page }) => {
@@ -253,7 +253,13 @@ test('unsafe titles remain text and a missing title does not become an invented 
   await page.goto('/app/history');
   await expect(page.locator('.history-identity h3').first()).toHaveText(title);
   await expect(page.locator('.history-identity h3').last()).toHaveText('Título desconhecido');
-  await expect(page.locator('.history-list img')).toHaveCount(0);
+  await expect(page.locator('.history-identity h3 img')).toHaveCount(0);
+  await expect(page.locator('.history-list img:not(.film-token)')).toHaveCount(0);
+  await expect(page.locator('.history-list .film-token')).toHaveCount(2);
+  for (const illustration of await page.locator('.history-list img').all()) {
+    await expect(illustration).toHaveAttribute('src', '/ui/images/clapperboard.svg');
+    await expect(illustration).toHaveAttribute('alt', '');
+  }
 });
 
 test('start page and sidebar open history through the Angular router', async ({ page }) => {

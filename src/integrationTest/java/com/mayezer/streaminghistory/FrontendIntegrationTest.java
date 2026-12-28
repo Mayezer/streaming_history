@@ -124,8 +124,10 @@ class FrontendIntegrationTest {
                 for (String query : List.of("year=bad", "year=0", "year=10000", "page=-1", "page=1.5")) {
                     assertThat(get(client, "/api/frontend/movies/search?" + query).statusCode()).isEqualTo(400);
                 }
-                assertThat(get(client, "/").body()).contains("<html", "/app/").doesNotContain("<app-root>");
-                assertThat(get(client, "/movies/search").body()).contains("Filmes locais").doesNotContain("<app-root>");
+                assertThat(get(client, "/").statusCode()).isEqualTo(302);
+                assertThat(get(client, "/").headers().firstValue("Location")).contains("/app/");
+                assertThat(get(client, "/movies/search").statusCode()).isEqualTo(302);
+                assertThat(get(client, "/movies/search").headers().firstValue("Location")).contains("/app/movies/search");
             }
             assertThat(jdbc.queryForObject("SELECT count(*) FROM viewing_event", Long.class)).isZero();
         } finally { reset(history); jdbc.execute("TRUNCATE movie CASCADE"); }
@@ -173,6 +175,33 @@ class FrontendIntegrationTest {
         history.delete(event.id(), event.version(), true);
         assertThat(frontend.overview().recent()).isEmpty();
         assertThat(ratings.rating(id).scoreTenths()).isEqualTo(100);
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void localOpticalAssetsRetainMimeTypesAndSecurityHeadersOverRealHttp() throws Exception {
+        try (var client = HttpClient.newHttpClient()) {
+            var manifest = JsonMapper.builder().build().readTree(get(client, "/ui/fonts/sources.json").body());
+            assertThat(manifest.path("fonts").size()).isEqualTo(12);
+            for (var font : manifest.path("fonts")) {
+                var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/ui/fonts/" + font.path("file").asString())).GET().build();
+                var response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+                assertThat(response.statusCode()).isEqualTo(200);
+                assertThat(response.headers().firstValue("Content-Type")).contains("font/woff2");
+                assertThat(response.headers().firstValue("X-Content-Type-Options")).contains("nosniff");
+                assertThat(response.body()).hasSize(font.path("bytes").asInt());
+                assertThat(java.util.Arrays.copyOf(response.body(), 4)).containsExactly((byte) 'w', (byte) 'O', (byte) 'F', (byte) '2');
+            }
+            var illustration = get(client, "/ui/images/clapperboard.svg");
+            assertThat(illustration.statusCode()).isEqualTo(200);
+            assertThat(illustration.headers().firstValue("Content-Type")).contains("image/svg+xml");
+            assertThat(illustration.headers().firstValue("Content-Security-Policy").orElseThrow()).contains("default-src 'self'").doesNotContain("unsafe-");
+            assertThat(illustration.body()).contains("viewBox=\"0 0 240 320\"").doesNotContain("<script", "https://");
+            for (String file : List.of("space-grotesk-OFL.txt", "space-mono-OFL.txt", "ubuntu-UFL.txt"))
+                assertThat(get(client, "/ui/fonts/" + file).statusCode()).isEqualTo(200);
+            assertThat(get(client, "/ui/images/missing.svg").statusCode()).isEqualTo(404);
+            assertThat(get(client, "/ui/fonts/missing.woff2").statusCode()).isEqualTo(404);
+        }
     }
 
     @Test

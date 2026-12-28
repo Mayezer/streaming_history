@@ -1,5 +1,5 @@
 import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -9,7 +9,7 @@ import { Csrf } from './movie';
 
 type Mode = 'pool' | 'search' | 'detail' | 'movie' | 'availability';
 type Response = CatalogSearch | CatalogDetail | CatalogAvailability | CatalogPool;
-@Component({ selector: 'app-catalog', imports: [DatePipe, RouterLink], templateUrl: './catalog.component.html' })
+@Component({ selector: 'app-catalog', imports: [DatePipe, NgTemplateOutlet, RouterLink], templateUrl: './catalog.component.html' })
 export class CatalogComponent {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);

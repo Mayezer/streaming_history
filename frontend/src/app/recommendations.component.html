@@ -1,4 +1,4 @@
-<div class="page-heading discovery-heading"><div><h1>{{ rewatch ? 'Rever filmes' : 'Descobrir filmes' }}</h1><p>{{ rewatch ? 'Suas maiores avaliações primeiro. Histórias para reencontrar.' : 'Novas histórias, a partir do que sua cinemateca já sabe.' }}</p></div><a class="text-action" [href]="classicUrl()">Abrir recomendações clássicas<app-icon name="arrow"/></a></div>
+<div class="page-heading discovery-heading"><div><h1>{{ rewatch ? 'Rever filmes' : 'Descobrir filmes' }}</h1><p>{{ rewatch ? 'Suas maiores avaliações primeiro. Histórias para reencontrar.' : 'Novas histórias, a partir do que sua cinemateca já sabe.' }}</p></div></div>
 <nav class="discovery-tabs" aria-label="Tipos de recomendação">
   <a routerLink="/recommendations" [attr.aria-current]="!rewatch ? 'page' : null"><app-icon name="discover"/>Descobrir filmes</a>
   <a routerLink="/recommendations/rewatch" [attr.aria-current]="rewatch ? 'page' : null"><app-icon name="history"/>Rever filmes</a>
@@ -10,6 +10,62 @@
     <div class="error-state" role="alert"><h3>{{ failed === 'page' ? 'Esta página não é válida.' : 'As recomendações não carregaram.' }}</h3><p>{{ failed === 'page' ? 'Escolha a primeira página para consultar os filmes para rever.' : 'Confira se o banco local está disponível e tente novamente.' }}</p><button class="button primary" type="button" (click)="reload()">Tentar novamente</button>@if (rewatch) { <a class="text-action" routerLink="/recommendations/rewatch">Voltar à primeira página</a> }</div>
   }
   @if (data(); as report) {
+    @if (spotlight(); as film) {
+      <section class="discovery-gallery" aria-label="Galeria de recomendações" aria-live="off"
+        (pointerenter)="galleryHovered.set(true)" (pointerleave)="galleryHovered.set(false)"
+        (focusin)="galleryFocused.set(true)" (focusout)="leaveGalleryFocus($event)">
+        <div class="discovery-spotlight">
+          <div class="spotlight-work">
+            <app-cinema-camera [filmId]="film.id" [paused]="galleryHovered() || galleryFocused()"/>
+            <app-film-frame [frameId]="film.id" [direction]="spotlightDirection()">
+            <img class="spotlight-art" src="/ui/images/clapperboard.svg" width="720" height="480" alt="" aria-hidden="true"/>
+            <div class="spotlight-identity">
+              <p class="spotlight-position">Filme {{ report.number * 25 + spotlightIndex() + 1 | number:'1.0-0':'pt' }} da lista <span>{{ film.id }}</span></p>
+              <h2 id="spotlight-title">{{ film.title ?? 'Título desconhecido' }}</h2>
+              <p class="spotlight-facts"><span>{{ film.metadata.year ?? 'Ano desconhecido' }}</span><span>{{ film.metadata.runtimeMinutes !== null ? film.metadata.runtimeMinutes + ' min' : 'Duração desconhecida' }}</span></p>
+              @if (rewatch) { <p class="spotlight-rating">Minha avaliação: {{ film.ratingLabel }}</p> }
+              @if (film.metadata.stale) { <p class="cache-warning">Metadados desatualizados</p> }
+            </div>
+            </app-film-frame>
+          </div>
+          <div class="spotlight-lens">
+            <h3>Sobre esta sugestão</h3>
+            <p class="spotlight-mode">
+              @switch (report.mode) {
+                @case ('PERSONALIZED') { Afinidade com suas notas e visualizações identificadas. }
+                @case ('TRAINED') { Modelo treinado: estimativa sem probabilidade calibrada ou garantia de qualidade. }
+                @case ('GENERAL') { Seleção geral, não personalizada. }
+                @case ('INSUFFICIENT') { Afinidade positiva insuficiente. }
+                @case ('EMPTY') { Conjunto sem candidatos elegíveis. }
+              }
+            </p>
+            <p class="spotlight-score">{{ report.model?.inUse ? 'Score do modelo' : 'Afinidade' }} <strong>{{ film.score | number:'1.4-4':'pt' }}</strong></p>
+            <p class="spotlight-score-help">Pontuação de preferência; não é nota pessoal nem probabilidade.</p>
+            @if (report.model?.inUse) {
+              @if (film.modelReasons[0]; as reason) { <p class="spotlight-reason">{{ reason.block }}: {{ reason.feature.label ?? reason.feature.id }}. Contribuição aprendida: {{ reason.value | number:'1.4-4':'pt' }}.</p> }
+              @else { <p class="spotlight-reason">Sem características conhecidas pelo modelo; somente o intercepto contribuiu.</p> }
+            } @else if (film.reasons[0]; as reason) {
+              <p class="spotlight-reason">Compartilha {{ reason.block }}: {{ reason.feature.label ?? reason.feature.id }} com {{ reason.title ?? 'Título desconhecido' }}.
+                @if (reason.rated) { Sua avaliação usada: {{ reason.ratingLabel }}. } @else { Consumo sem nota: sinal fraco, sem presumir que você gostou. }
+              </p>
+            } @else { <p class="spotlight-reason">Sem justificativa positiva personalizada disponível.</p> }
+            <details class="spotlight-explanation"><summary>Ver todas as razões do destaque</summary><ng-container [ngTemplateOutlet]="filmReasons" [ngTemplateOutletContext]="{$implicit: film}"/></details>
+            <div class="spotlight-availability">
+              <p>Disponibilidade no Brasil · {{ !film.availability.known ? 'Desconhecida' : film.availability.stale ? 'Cache desatualizado' : 'Em cache; a oferta pode ter mudado' }}</p>
+              <details><summary>Ofertas, fonte e datas do destaque</summary><ng-container [ngTemplateOutlet]="filmAvailability" [ngTemplateOutletContext]="{$implicit: film, page: report.number}"/></details>
+            </div>
+            <div class="spotlight-actions">
+              @if (rewatch && film.localId) { <a class="button primary" routerLink="/viewings/new" [queryParams]="{movieId: film.localId}">Registrar nova sessão</a> }
+              @else { <a class="button primary" [routerLink]="['/recommendations', film.id, 'rating']" [queryParams]="{rewatch: rewatch, page: report.number}">Avaliar este filme</a> }
+              <a class="button glass" [routerLink]="['/catalog', film.id]">Detalhes do destaque</a>
+              <a class="text-action" [routerLink]="['/recommendations', film.id, 'preferences']" [queryParams]="{rewatch: rewatch, page: report.number}">{{ film.interested ? 'Preferências do destaque · Interesse registrado' : 'Preferências do destaque' }}</a>
+            </div>
+          </div>
+        </div>
+        <app-film-reel #discoveryReel [items]="reelItems()" [label]="rewatch ? 'Histórias para reencontrar no rolo' : 'Sugestões no rolo'" reelId="recommendations-reel"
+          [suspended]="galleryHovered() || galleryFocused()" (selectionChange)="selectSpotlight($event)"/>
+      </section>
+    }
     <section class="ranking-context" aria-label="Como esta lista foi ordenada">
       <p class="ranking-mode" role="status">
         @switch (report.mode) {
@@ -46,17 +102,7 @@
         @for (film of report.items; track film.id) {
           <li><article [attr.aria-labelledby]="'film-' + film.id">
             <header class="discovery-film-heading"><div><h3 [id]="'film-' + film.id"><a [routerLink]="['/catalog', film.id]">{{ film.title ?? 'Título desconhecido' }}</a></h3><p>{{ film.metadata.year ?? 'Ano desconhecido' }}<span class="discovery-id">{{ film.id }}</span>@if (film.interested) { <span class="interest-label">Interesse registrado</span> }</p></div><div class="discovery-score"><span>{{ report.model?.inUse ? 'Score do modelo' : 'Afinidade' }}</span><strong>{{ film.score | number:'1.4-4':'pt' }}</strong>@if (rewatch) { <span>Minha avaliação: {{ film.ratingLabel }}</span> }</div></header>
-            <div class="discovery-reasons">
-              @if (report.model?.inUse) {
-                <p>Intercepto: {{ report.model?.intercept | number:'1.4-4':'pt' }}. O score pode ficar fora de 0–10.</p>
-                @if (film.modelReasons.length === 0) { <p>Sem características conhecidas pelo modelo; somente o intercepto contribuiu.</p> }
-                @else { <ul>@for (reason of film.modelReasons; track $index) { <li>{{ reason.block }}: {{ reason.feature.label ?? reason.feature.id }}@if (reason.feature.label) { ({{ reason.feature.id }}) }; contribuição aprendida: {{ reason.value | number:'1.4-4':'pt' }}.</li> }</ul> }
-              }
-              @if (film.score <= 0 && film.modelReasons.length === 0 && !report.model?.inUse) { <p>Sem afinidade positiva suficiente; esta sugestão não tem justificativa positiva personalizada.</p> }
-              @if (film.reasons.length > 0) {
-                <ul>@for (reason of film.reasons; track $index) { <li>Compartilha {{ reason.block }}: {{ reason.feature.label ?? reason.feature.id }}@if (reason.feature.label) { ({{ reason.feature.id }}) } com <a [routerLink]="['/movies', reason.movieId]">{{ reason.title ?? 'Título desconhecido' }}</a>.@if (reason.rated) { Sua avaliação usada: {{ reason.ratingLabel }}. } @else { Consumo sem nota: sinal fraco, sem presumir que você gostou. } Visualizações: {{ reason.viewings | number:'1.0-0':'pt' }}; contribuição: {{ reason.value | number:'1.4-4':'pt' }}.</li> }</ul>
-              }
-            </div>
+            <div class="discovery-reasons"><ng-container [ngTemplateOutlet]="filmReasons" [ngTemplateOutletContext]="{$implicit: film}"/></div>
             <details class="discovery-details"><summary>Metadados e disponibilidade BR<span>{{ film.metadata.stale ? 'Metadados desatualizados' : 'Metadados em cache' }}</span></summary>
               <div class="discovery-detail-grid">
                 <section [attr.aria-labelledby]="'metadata-' + film.id"><h4 [id]="'metadata-' + film.id">Sobre o filme</h4>
@@ -66,18 +112,7 @@
                   @if (film.metadata.stale) { <p class="cache-warning">Cache desatualizado. Dados anteriores preservados; os metadados podem ter mudado.</p> }
                 </section>
                 <section [attr.aria-labelledby]="'availability-' + film.id"><h4 [id]="'availability-' + film.id">Onde assistir no Brasil</h4>
-                  @if (!film.availability.enabled) { <p>Consulta externa desativada ou sem chave configurada. Informação atual desconhecida.</p> }
-                  @if (film.availability.warning) { <p class="cache-warning">{{ film.availability.warning }}</p> }
-                  @if (!film.availability.known) { <p>Disponibilidade ainda desconhecida.</p> }
-                  @else {
-                    @if (film.availability.stale) { <p class="cache-warning">Disponibilidade desatualizada. Informações anteriores, sem confirmação de oferta atual.</p> } @else { <p>Consulta recente; a oferta pode ter mudado.</p> }
-                    @if (!film.availability.identityKnown) { <p>Identidade IMDb ausente ou ambígua no Wikidata. A fonte de disponibilidade não foi consultada.</p> }
-                    @else { <ul class="availability-offers">@for (offer of film.availability.offers; track $index) { <li>{{ offer.service }} — {{ offer.modality }}@if (offer.addon) { ({{ offer.addon }}) }</li> } @empty { <li>Não há informação de oferta BR nesta fonte. Isso não significa que o filme não esteja em nenhum serviço.</li> }</ul> }
-                    <p>Consulta em {{ film.availability.fetchedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC). Validade até {{ film.availability.expiresAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC).</p>
-                  }
-                  @if (film.availability.attemptedAt) { <p>Última tentativa: {{ film.availability.attemptedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC).</p> }
-                  <p>Fonte: <a href="https://www.movieofthenight.com/about/api" rel="noreferrer">Streaming Availability API by Movie of the Night</a>. Identificação Wikidata/IMDb. Cobertura parcial; assinatura não confirma inclusão no seu plano. Confirme região, preço e condições no serviço.</p>
-                  <a class="text-action" [routerLink]="['/recommendations', film.id, 'availability']" [queryParams]="{rewatch: rewatch, page: report.number}">Abrir consulta de disponibilidade<app-icon name="arrow"/></a>
+                  <ng-container [ngTemplateOutlet]="filmAvailability" [ngTemplateOutletContext]="{$implicit: film, page: report.number}"/>
                 </section>
               </div>
             </details>
@@ -105,3 +140,30 @@
   }
 </div>
 <aside class="discovery-controls" aria-label="Ações e limites das recomendações"><p>Abrir esta tela ou atualizar a lista lê somente dados locais. Enviar uma reação em “Já assisti — dar nota” confirma a primeira visualização quando ainda não existe nenhuma; interesse e desinteresse não registram consumo. Catálogo e disponibilidade têm ações explícitas nas suas próprias telas.</p><div><a routerLink="/recommendations/feedback">Filmes sem interesse — desfazer</a><a routerLink="/recommendations/comparison">Comparar estratégias</a><a routerLink="/recommendations/training">Dados para treino</a></div></aside>
+
+<ng-template #filmReasons let-film>
+              @if (data()?.model?.inUse) {
+                <p>Intercepto: {{ data()?.model?.intercept | number:'1.4-4':'pt' }}. O score pode ficar fora de 0–10.</p>
+                @if (film.modelReasons.length === 0) { <p>Sem características conhecidas pelo modelo; somente o intercepto contribuiu.</p> }
+                @else { <ul>@for (reason of film.modelReasons; track $index) { <li>{{ reason.block }}: {{ reason.feature.label ?? reason.feature.id }}@if (reason.feature.label) { ({{ reason.feature.id }}) }; contribuição aprendida: {{ reason.value | number:'1.4-4':'pt' }}.</li> }</ul> }
+              }
+              @if (film.score <= 0 && film.modelReasons.length === 0 && !data()?.model?.inUse) { <p>Sem afinidade positiva suficiente; esta sugestão não tem justificativa positiva personalizada.</p> }
+              @if (film.reasons.length > 0) {
+                <ul>@for (reason of film.reasons; track $index) { <li>Compartilha {{ reason.block }}: {{ reason.feature.label ?? reason.feature.id }}@if (reason.feature.label) { ({{ reason.feature.id }}) } com <a [routerLink]="['/movies', reason.movieId]">{{ reason.title ?? 'Título desconhecido' }}</a>.@if (reason.rated) { Sua avaliação usada: {{ reason.ratingLabel }}. } @else { Consumo sem nota: sinal fraco, sem presumir que você gostou. } Visualizações: {{ reason.viewings | number:'1.0-0':'pt' }}; contribuição: {{ reason.value | number:'1.4-4':'pt' }}.</li> }</ul>
+              }
+</ng-template>
+
+<ng-template #filmAvailability let-film let-page="page">
+                  @if (!film.availability.enabled) { <p>Consulta externa desativada ou sem chave configurada. Informação atual desconhecida.</p> }
+                  @if (film.availability.warning) { <p class="cache-warning">{{ film.availability.warning }}</p> }
+                  @if (!film.availability.known) { <p>Disponibilidade ainda desconhecida.</p> }
+                  @else {
+                    @if (film.availability.stale) { <p class="cache-warning">Disponibilidade desatualizada. Informações anteriores, sem confirmação de oferta atual.</p> } @else { <p>Consulta recente; a oferta pode ter mudado.</p> }
+                    @if (!film.availability.identityKnown) { <p>Identidade IMDb ausente ou ambígua no Wikidata. A fonte de disponibilidade não foi consultada.</p> }
+                    @else { <ul class="availability-offers">@for (offer of film.availability.offers; track $index) { <li>{{ offer.service }} — {{ offer.modality }}@if (offer.addon) { ({{ offer.addon }}) }</li> } @empty { <li>Não há informação de oferta BR nesta fonte. Isso não significa que o filme não esteja em nenhum serviço.</li> }</ul> }
+                    <p>Consulta em {{ film.availability.fetchedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC). Validade até {{ film.availability.expiresAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC).</p>
+                  }
+                  @if (film.availability.attemptedAt) { <p>Última tentativa: {{ film.availability.attemptedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC).</p> }
+                  <p>Fonte: <a href="https://www.movieofthenight.com/about/api" rel="noreferrer">Streaming Availability API by Movie of the Night</a>. Identificação Wikidata/IMDb. Cobertura parcial; assinatura não confirma inclusão no seu plano. Confirme região, preço e condições no serviço.</p>
+                  <a class="text-action" [routerLink]="['/recommendations', film.id, 'availability']" [queryParams]="{rewatch: rewatch, page: page}">Abrir consulta de disponibilidade<app-icon name="arrow"/></a>
+</ng-template>

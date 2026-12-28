@@ -194,12 +194,12 @@ class RatingIntegrationTest {
             assertThat(row.total()).isEqualTo(2);
             assertThat(row.scoreTenths()).isEqualTo(95);
         });
-        mvc.perform(get("/history").param("title", title).param("minRating", "0").param("maxRating", "0"))
+        mvc.perform(get("/api/frontend/history").param("title", title).param("minRating", "0").param("maxRating", "0"))
                 .andExpect(status().isOk()).andExpect(content().string(containsString("Deslike")));
-        mvc.perform(get("/history").param("minRating", "9,55")).andExpect(status().isBadRequest());
-        mvc.perform(get("/history").param("minRating", "0").param("unrated", "true"))
+        mvc.perform(get("/api/frontend/history").param("minRating", "9,55")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/frontend/history").param("minRating", "0").param("unrated", "true"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(get("/history").param("unrated", "not-a-boolean")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/frontend/history").param("unrated", "not-a-boolean")).andExpect(status().isBadRequest());
     }
 
     @Test
@@ -215,28 +215,28 @@ class RatingIntegrationTest {
         assertThat(first.total()).isEqualTo(26);
         assertThat(first.items()).hasSize(25);
         assertThat(next.items()).hasSize(1).doesNotContainAnyElementsOf(first.items());
-        mvc.perform(get("/history").param("title", title).param("minRating", "9.5").param("maxRating", "9.5"))
-                .andExpect(status().isOk()).andExpect(content().string(containsString("minRating=9.5&amp;maxRating=9.5")))
-                .andExpect(content().string(containsString("page=1")));
+        mvc.perform(get("/api/frontend/history").param("title", title).param("minRating", "9.5").param("maxRating", "9.5"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.hasNext").value(true))
+                .andExpect(jsonPath("$.total").value(26));
     }
 
     @Test
-    void mvcSavesRejectsAndRemovesTheActualStoredRating() throws Exception {
+    void jsonSavesRejectsAndRemovesTheActualStoredRating() throws Exception {
         UUID id = movie("Avaliação MVC fictícia");
-        String path = "/movies/" + id;
+        String path = "/api/frontend/movies/" + id;
         mvc.perform(get(path)).andExpect(content().string(containsString("Sem avaliação")));
-        mvc.perform(post(path + "/rating").with(csrf()).param("score", "9,5").param("version", "0"))
-                .andExpect(status().isSeeOther()).andExpect(redirectedUrl(path));
+        mvc.perform(post(path + "/rating").with(csrf()).contentType("application/x-www-form-urlencoded").param("score", "9,5").param("version", "0"))
+                .andExpect(status().isOk());
         var preserved = ratings.rating(id);
         mvc.perform(get(path)).andExpect(content().string(containsString("Amei")));
         assertThat(ratings.rating(id)).isEqualTo(preserved);
-        mvc.perform(post(path + "/rating").with(csrf()).param("score", "9,55").param("version", "1"))
+        mvc.perform(post(path + "/rating").with(csrf()).contentType("application/x-www-form-urlencoded").param("score", "9,55").param("version", "1"))
                 .andExpect(status().isUnprocessableContent());
         assertThat(ratings.rating(id).scoreTenths()).isEqualTo(95);
-        mvc.perform(post(path + "/rating/delete").with(csrf()).param("version", "0"))
+        mvc.perform(post(path + "/rating/delete").with(csrf()).contentType("application/x-www-form-urlencoded").param("version", "0"))
                 .andExpect(status().isConflict());
-        mvc.perform(post(path + "/rating/delete").with(csrf()).param("version", "1"))
-                .andExpect(status().isSeeOther());
+        mvc.perform(post(path + "/rating/delete").with(csrf()).contentType("application/x-www-form-urlencoded").param("version", "1"))
+                .andExpect(status().isOk());
         mvc.perform(get(path)).andExpect(content().string(containsString("Sem avaliação")));
         assertThat(history.summary(id).total()).isZero();
     }
@@ -244,26 +244,21 @@ class RatingIntegrationTest {
     @Test
     void fourReactionButtonsSaveTheirExactScoresAndCanBeRemovedWithoutConsumption() throws Exception {
         UUID id = movie("Quatro reações fictícias");
-        String path = "/movies/" + id;
+        String path = "/api/frontend/movies/" + id;
         String[] scores = {"2,5", "5,0", "7,5", "10,0"};
         int[] tenths = {25, 50, 75, 100};
         for (int i = 0; i < scores.length; i++) {
-            mvc.perform(post(path + "/rating").with(csrf()).param("score", scores[i]).param("version", Integer.toString(i)))
-                    .andExpect(status().isSeeOther()).andExpect(redirectedUrl(path));
+            mvc.perform(post(path + "/rating").with(csrf()).contentType("application/x-www-form-urlencoded").param("score", scores[i]).param("version", Integer.toString(i)))
+                    .andExpect(status().isOk());
             assertThat(ratings.rating(id).scoreTenths()).isEqualTo(tenths[i]);
             assertThat(ratings.rating(id).version()).isEqualTo(i + 1);
-            String html = mvc.perform(get(path)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-            var buttons = java.util.regex.Pattern.compile("<button\\b[^>]*\\bname=\"score\"[^>]*>")
-                    .matcher(html).results().map(java.util.regex.MatchResult::group).toList();
-            assertThat(buttons).hasSize(4);
-            String selected = "value=\"" + scores[i] + "\"";
-            assertThat(buttons.stream().filter(tag -> tag.contains("aria-pressed=\"true\"")))
-                    .singleElement().asString().contains(selected);
-            assertThat(html).doesNotContain("name=\"score\" type=\"text\"", "Nota de 0 a 10");
+            mvc.perform(get(path + "/rating")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.choices.length()").value(4))
+                    .andExpect(jsonPath("$.ratingScore").value(scores[i]));
             assertThat(history.summary(id).total()).isZero();
         }
-        mvc.perform(post(path + "/rating/delete").with(csrf()).param("version", "4"))
-                .andExpect(status().isSeeOther());
+        mvc.perform(post(path + "/rating/delete").with(csrf()).contentType("application/x-www-form-urlencoded").param("version", "4"))
+                .andExpect(status().isOk());
         assertThat(ratings.rating(id).scoreTenths()).isNull();
         assertThat(history.summary(id).total()).isZero();
     }
@@ -271,16 +266,15 @@ class RatingIntegrationTest {
     @Test
     void opaqueOriginRatingUsesRenderedCsrfAndSession() throws Exception {
         UUID id = movie("Like HTTP fictício");
-        URI page = URI.create("http://127.0.0.1:" + port + "/movies/" + id);
-        URI target = URI.create(page + "/rating");
+        URI page = URI.create("http://127.0.0.1:" + port + "/api/frontend/movies/" + id + "/rating");
+        URI target = page;
         try (var client = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
                 var otherSession = HttpClient.newHttpClient()) {
             var rendered = client.send(HttpRequest.newBuilder(page).GET().build(), HttpResponse.BodyHandlers.ofString());
             assertThat(rendered.statusCode()).isEqualTo(200);
-            var token = java.util.regex.Pattern.compile("name=\"_csrf\"[^>]*value=\"([^\"]+)\"").matcher(rendered.body());
-            assertThat(token.find()).isTrue();
+            String token = HttpContract.csrf(rendered.body());
             String fields = "score=7%2C5&version=0";
-            String body = fields + "&_csrf=" + URLEncoder.encode(token.group(1), StandardCharsets.UTF_8);
+            String body = fields + "&_csrf=" + URLEncoder.encode(token, StandardCharsets.UTF_8);
             var request = HttpRequest.newBuilder(target).header("Content-Type", "application/x-www-form-urlencoded")
                     .header("Origin", "null");
             assertThat(client.send(request.POST(HttpRequest.BodyPublishers.ofString(fields)).build(),
@@ -294,7 +288,7 @@ class RatingIntegrationTest {
             assertThat(ratings.rating(id).scoreTenths()).isNull();
             var saved = client.send(request.setHeader("Origin", "null").POST(HttpRequest.BodyPublishers.ofString(body)).build(),
                     HttpResponse.BodyHandlers.discarding());
-            assertThat(saved.statusCode()).isEqualTo(303);
+            assertThat(saved.statusCode()).isEqualTo(200);
             assertThat(ratings.rating(id).scoreTenths()).isEqualTo(75);
             assertThat(ratings.rating(id).version()).isEqualTo(1);
             assertThat(history.summary(id).total()).isZero();
@@ -316,8 +310,8 @@ class RatingIntegrationTest {
             assertThat(rows.items()).extracting(Summary::scoreTenths).containsExactlyInAnyOrder(
                     PersonalRating.parse(choice.getMinimumScore()), PersonalRating.parse(choice.getScore()));
             assertThat(rows.items()).allSatisfy(row -> assertThat(row.ratingLabel()).isEqualTo(choice.getLabel()));
-            mvc.perform(get("/history").param("title", title).param("minRating", choice.getMinimumScore()).param("maxRating", choice.getScore()))
-                    .andExpect(status().isOk()).andExpect(content().string(containsString("2 filme(s) encontrado(s).")));
+            mvc.perform(get("/api/frontend/history").param("title", title).param("minRating", choice.getMinimumScore()).param("maxRating", choice.getScore()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2));
         }
         assertThat(history.history(filter(title, null, null, true, 0)).items()).extracting(Summary::id).containsExactly(unrated);
     }

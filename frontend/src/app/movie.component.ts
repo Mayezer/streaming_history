@@ -5,10 +5,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, combineLatest, of, startWith, Subject, switchMap, timeout } from 'rxjs';
 import { MovieDetail } from './movie';
+import { IconComponent } from './icon.component';
 
 @Component({
   selector: 'app-movie',
-  imports: [DatePipe, DecimalPipe, RouterLink],
+  imports: [DatePipe, DecimalPipe, RouterLink, IconComponent],
   templateUrl: './movie.component.html',
 })
 export class MovieComponent {
@@ -42,5 +43,4 @@ export class MovieComponent {
   }
 
   reload(): void { if (!this.loading()) this.refresh.next(); }
-  classicUrl(): string { return '/movies/' + encodeURIComponent(this.id()) + '?page=' + encodeURIComponent(this.page()); }
 }

@@ -9,9 +9,10 @@ import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.JsonNode;
 import com.mayezer.streaminghistory.history.HistoryProblem;
 
-/** One current preview per session, shared by the classic and Angular interfaces. */
+/** One current restoration preview per session across application tabs. */
 public final class DataPreviews {
-    static final String KEY = DataController.class.getName() + ".preview";
+    // Preserve the existing session key while retiring the server-rendered controller.
+    static final String KEY = "com.mayezer.streaminghistory.portability.DataController.preview";
     public record Collection(String name, int count) {}
     public record Summary(UUID token, String exportedAt, Instant expiresAt, List<Collection> collections) {}
     record Preview(byte[] bytes, String hash, Instant expiresAt, UUID token) {}

@@ -81,8 +81,4 @@ export class StatisticsComponent {
   reload(): void { if (!this.loading()) this.refresh.next(); }
   resetDraft(): void { this.draft.set(draftFrom({})); }
 
-  classicUrl(): string {
-    const search = new HttpParams({ fromObject: this.query() }).toString();
-    return '/statistics' + (search ? '?' + search : '');
-  }
 }

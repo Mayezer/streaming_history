@@ -91,10 +91,10 @@ class HistoryIntegrationTest {
                 null, null, null, null, "Q456")).items()).extracting(Summary::id).containsExactlyInAnyOrder(first, second);
         assertThat(service.history(new Filter("Metadados fictícios", null, null, null, null, null, null, 0,
                 null, null, null, " ", "")).total()).isEqualTo(3);
-        mvc.perform(get("/history").param("genre", "Q0")).andExpect(status().isBadRequest());
-        mvc.perform(get("/movies/" + first)).andExpect(status().isOk())
-                .andExpect(content().string(containsString("/history?genre=Q123")))
-                .andExpect(content().string(containsString("/history?director=Q456")));
+        mvc.perform(get("/api/frontend/history").param("genre", "Q0")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/frontend/movies/" + first + "/catalog")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.metadata.genres[0].id").value("Q123"))
+                .andExpect(jsonPath("$.metadata.directors[0].id").value("Q456"));
     }
 
     @Test
@@ -262,16 +262,16 @@ class HistoryIntegrationTest {
 
     @Test
     @Transactional
-    void mvcFormWritesAndRendersTheSameCommittedStateWithCsrf() throws Exception {
+    void jsonFormWritesAndReadsTheSameCommittedStateWithCsrf() throws Exception {
         UUID movie = service.createMovie("Fluxo MVC fictício", null);
-        mvc.perform(post("/viewings").with(csrf()).param("movieId", movie.toString())
+        mvc.perform(post("/api/frontend/viewings").with(csrf()).contentType("application/x-www-form-urlencoded").param("movieId", movie.toString())
                 .param("commandId", UUID.randomUUID().toString()).param("observedDate", "2026-12-10")
                 .param("timePrecision", "DATE").param("completion", "UNKNOWN"))
-                .andExpect(status().isSeeOther()).andExpect(redirectedUrl("/movies/" + movie));
-        mvc.perform(get("/movies/" + movie)).andExpect(status().isOk())
-                .andExpect(content().string(containsString("Total de visualizações: 1")))
-                .andExpect(content().string(containsString("10/12/2026")));
-        mvc.perform(get("/history").param("title", "Fluxo MVC fictício"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.movieId").value(movie.toString()));
+        mvc.perform(get("/api/frontend/movies/" + movie)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].observedDate").value("2026-12-10"));
+        mvc.perform(get("/api/frontend/history").param("title", "Fluxo MVC fictício"))
                 .andExpect(status().isOk()).andExpect(content().string(containsString("Fluxo MVC fictício")));
     }
 }

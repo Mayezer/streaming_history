@@ -187,7 +187,7 @@ test('detail pagination survives reload back and forward and removes old session
   await page.goBack(); await expect(page.locator('.viewing-list > li')).toHaveCount(2);
   await page.goForward(); await expect(page.locator('.viewing-list > li')).toHaveCount(1);
   expect(seen).toContain('0'); expect(seen).toContain('1');
-  await expect(page.getByRole('link', { name: 'Abrir detalhe clássico nesta página' })).toHaveAttribute('href', '/movies/' + movieId + '?page=1');
+  await expect(page.getByRole('link', { name: /clássic/i })).toHaveCount(0);
 });
 
 test('empty missing invalid and safe recoverable errors have distinct recovery actions', async ({ page }) => {
@@ -219,7 +219,11 @@ test('keyboard mobile reduced motion and untrusted titles keep forms usable with
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const width of [320, 375, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 1000 }); await add(page);
-    await expect(page.locator('main img')).toHaveCount(0);
+    await expect(page.locator('.editor-movie h2')).toHaveText('<img src=x onerror=alert(1)> Filme fictício ' + 'longo '.repeat(20));
+    await expect(page.locator('.editor-movie h2 img')).toHaveCount(0);
+    await expect(page.locator('main img')).toHaveCount(1);
+    await expect(page.locator('main img')).toHaveAttribute('src', '/ui/images/clapperboard.svg');
+    await expect(page.locator('main img')).toHaveAttribute('alt', '');
     await page.keyboard.press('Tab'); await page.keyboard.press('Enter'); await expect(page.locator('main')).toBeFocused();
     await expect(page).toHaveURL('/app/viewings/new?movieId=' + movieId);
     await expect(page.locator('.movie-heading')).toHaveCSS('animation-name', 'none');

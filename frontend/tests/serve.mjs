@@ -11,14 +11,20 @@ createServer(async (request, response) => {
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('X-Frame-Options', 'DENY');
   response.setHeader('Referrer-Policy', 'no-referrer');
-  const pathname = new URL(request.url, 'http://127.0.0.1:4173').pathname;
   let file;
-  if (pathname === '/app' || pathname.startsWith('/app/')) file = resolve(root, 'index.html');
-  else if (pathname.startsWith('/ui/')) file = resolve(root, decodeURIComponent(pathname.slice(4)));
+  try {
+    const pathname = new URL(request.url, 'http://127.0.0.1:4173').pathname;
+    if (pathname === '/app' || pathname.startsWith('/app/')) file = resolve(root, 'index.html');
+    else if (pathname.startsWith('/ui/')) file = resolve(root, decodeURIComponent(pathname.slice(4)));
+  } catch { response.writeHead(404).end(); return; }
   if (!file || !file.startsWith(root + sep)) { response.writeHead(404).end(); return; }
   try {
     const bytes = await readFile(file);
-    response.setHeader('Content-Type', ({ '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' })[extname(file)] ?? 'application/octet-stream');
+    response.setHeader('Content-Type', ({
+      '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css',
+      '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
+      '.json': 'application/json',
+    })[extname(file)] ?? 'application/octet-stream');
     response.end(bytes);
   } catch { response.writeHead(404).end(); }
 }).listen(4173, '127.0.0.1', () => { process.send?.({ ready: true }); });

@@ -132,16 +132,17 @@ class StatisticsIntegrationTest {
         assertThat(ratings.rating(id).scoreTenths()).isEqualTo(100);
     }
 
-    @Test void fullMvcFlowUsesTheDatabaseWithoutMutationsAndRejectsInvalidIntervals() throws Exception {
+    @Test void fullJsonFlowUsesTheDatabaseWithoutMutationsAndRejectsInvalidIntervals() throws Exception {
         UUID id = movie(75); viewing(id, "2026-01-01");
         var before = jdbc.queryForList("SELECT * FROM viewing_event");
-        mvc.perform(get("/statistics").param("from", "2026-01-01").param("to", "2026-01-01"))
+        mvc.perform(get("/api/frontend/statistics").param("from", "2026-01-01").param("to", "2026-01-01"))
                 .andExpect(status().isOk()).andExpect(content().string(containsString("7,50")))
-                .andExpect(content().string(containsString("Sem gênero informado")));
-        mvc.perform(get("/")).andExpect(content().string(containsString("Consultar estatísticas de consumo")));
-        mvc.perform(get("/statistics").param("from", "2026-02-01").param("to", "2026-01-01"))
+                .andExpect(jsonPath("$.genres[0].id").isEmpty())
+                .andExpect(jsonPath("$.genres[0].films").value(1));
+        mvc.perform(get("/")).andExpect(status().isFound()).andExpect(redirectedUrl("/app/"));
+        mvc.perform(get("/api/frontend/statistics").param("from", "2026-02-01").param("to", "2026-01-01"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(get("/statistics").param("to", "+10000-01-01")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/frontend/statistics").param("to", "+10000-01-01")).andExpect(status().isBadRequest());
         assertThat(jdbc.queryForList("SELECT * FROM viewing_event")).isEqualTo(before);
         assertThat(ratings.rating(id).scoreTenths()).isEqualTo(75);
     }

@@ -34,7 +34,7 @@ async function open(page: Page, data = fixture, url = '/app/recommendations'): P
   await expect(page.locator('.discovery-count')).toBeVisible();
 }
 
-test('discovery preserves server order scores reasons identities states and classical actions under CSP', async ({ page }) => {
+test('discovery preserves server order scores reasons identities states and application actions under CSP', async ({ page }) => {
   const errors: string[] = [];
   const requests: { method: string; url: string }[] = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -84,7 +84,7 @@ test('discovery preserves server order scores reasons identities states and clas
   await page.screenshot({ path: 'test-results/recommendations-desktop.png', fullPage: true, animations: 'disabled' });
 });
 
-test('rewatch URL pagination reload back forward and classical links use the backend page', async ({ page }) => {
+test('rewatch URL pagination reload back forward and application links use the backend page', async ({ page }) => {
   const queries: string[] = [];
   await page.route('**/api/frontend/recommendations**', route => {
     const url = new URL(route.request().url()); queries.push(url.pathname + url.search);
@@ -100,7 +100,7 @@ test('rewatch URL pagination reload back forward and classical links use the bac
   await expect(page.locator('#discovery-results-title')).toBeFocused();
   await expect(page).toHaveURL(/rewatch\?page=1$/);
   await expect(page.locator('.discovery-list')).toHaveAttribute('start', '26');
-  await expect(page.getByRole('link', { name: 'Abrir recomendações clássicas' })).toHaveAttribute('href', '/recommendations/rewatch?page=1');
+  await expect(page.getByRole('link', { name: /clássic/i })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Alterar minha avaliação' })).toHaveAttribute('href', '/app/recommendations/' + item.id + '/rating?rewatch=true&page=1');
   await expect(page.getByRole('link', { name: 'Interesse e desinteresse' })).toHaveAttribute('href', '/app/recommendations/' + item.id + '/preferences?rewatch=true&page=1');
   await expect(page.locator('.discovery-score')).toContainText('Minha avaliação: Sem avaliação');
@@ -241,6 +241,8 @@ test('manual refresh clears old results and reads only the currently applied loc
     await expect(page.getByRole('status').filter({ hasText: 'Consultando recomendações' })).toBeVisible();
     await expect(page.locator('.discovery-list')).toHaveCount(0);
     await expect(page.locator('.ranking-context')).toHaveCount(0);
+    await expect(page.locator('.discovery-gallery')).toHaveCount(0);
+    await expect(page.locator('app-film-reel')).toHaveCount(0);
     release!();
     await expect(page.locator('.discovery-score strong')).toHaveText('2,0000');
     expect(queries).toEqual(['?page=1', '?page=1']);
@@ -259,13 +261,13 @@ test('a late page response cannot replace the page restored by browser back', as
   });
   try {
     await page.goto('/app/recommendations/rewatch');
-    await expect(page.getByRole('heading', { level: 3 })).toHaveText('Resposta atual');
+    await expect(page.locator('.discovery-list').getByRole('heading', { level: 3 })).toHaveText('Resposta atual');
     await page.getByRole('link', { name: 'Próxima', exact: true }).click();
     await expect.poll(() => started).toBe(true);
     await page.goBack();
-    await expect(page.getByRole('heading', { level: 3 })).toHaveText('Resposta atual');
+    await expect(page.locator('.discovery-list').getByRole('heading', { level: 3 })).toHaveText('Resposta atual');
     release!();
-    await expect(page.getByRole('heading', { level: 3 })).toHaveText('Resposta atual');
+    await expect(page.locator('.discovery-list').getByRole('heading', { level: 3 })).toHaveText('Resposta atual');
     await expect(page.locator('.discovery-list')).toHaveAttribute('start', '1');
   } finally { release!(); }
 });
@@ -276,9 +278,11 @@ test('external-looking titles reasons and descriptions remain plain text', async
     reasons: [{ ...item.reasons[0]!, title: unsafe, feature: { id: 'Q123', label: unsafe } }],
     metadata: { ...item.metadata, description: unsafe } }] });
   await page.locator('.discovery-details summary').click();
-  await expect(page.getByRole('heading', { level: 3 })).toHaveText(unsafe);
+  await expect(page.locator('.discovery-list').getByRole('heading', { level: 3 })).toHaveText(unsafe);
   await expect(page.locator('.discovery-metadata')).toContainText(unsafe);
-  await expect(page.locator('main img')).toHaveCount(0);
+  await expect(page.locator('main img:not([src="/ui/images/clapperboard.svg"])')).toHaveCount(0);
+  await expect(page.locator('#spotlight-title')).toHaveText(unsafe);
+  await expect(page.locator('.film-identity img, .spotlight-identity img, .discovery-reasons img, .discovery-metadata img')).toHaveCount(0);
   await expect(page).toHaveTitle('Descobrir filmes — Streaming History');
 });
 
@@ -297,10 +301,10 @@ test('mobile keyboard details reduced motion and long identities remain accessib
   await expect(summary).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(await page.locator('.discovery-heading').evaluate(element => getComputedStyle(element).animationName)).toBe('none');
-  await page.getByRole('button', { name: 'Abrir navegação', exact: true }).click();
+  await page.getByRole('button', { name: 'Mais', exact: true }).click();
   await expect(page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Descobrir filmes' })).toHaveAttribute('aria-current', 'page');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Abrir navegação', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Mais', exact: true })).toBeFocused();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'test-results/recommendations-mobile.png', fullPage: true, animations: 'disabled' });
 });

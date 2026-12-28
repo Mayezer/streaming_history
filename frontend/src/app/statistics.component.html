@@ -1,6 +1,6 @@
 <div class="page-heading statistics-heading">
   <div><h1>Estatísticas</h1><p>Um olhar sobre os filmes e as sessões da sua história.</p></div>
-  <a class="text-action" [href]="classicUrl()">Abrir estatísticas clássicas<app-icon name="arrow"/></a>
+
 </div>
 <form class="statistics-filters" action="/app/statistics" method="get" aria-label="Período das estatísticas" (submit)="apply($event)" (input)="edit($event)" (change)="edit($event)">
   <label>De<input name="from" type="date" min="0001-01-01" max="9999-12-31" [value]="draft().from" aria-describedby="period-help"/></label>
@@ -9,7 +9,7 @@
   <a class="text-action" routerLink="/statistics" (click)="resetDraft()">Limpar período</a>
   <p id="period-help" class="filter-help">As duas datas estão incluídas. Deixe uma ou ambas vazias para ampliar o período.</p>
 </form>
-<section aria-labelledby="statistics-results-title">
+<section class="statistics-report" aria-labelledby="statistics-results-title">
   <div class="section-heading"><h2 #resultsTitle id="statistics-results-title" tabindex="-1">Seu consumo</h2><button class="text-action" type="button" (click)="reload()" [disabled]="loading()"><app-icon name="refresh"/>Atualizar estatísticas</button></div>
   <div class="data-region" [attr.aria-busy]="loading()">
     @if (loading()) { <div class="loading-state" role="status"><span class="loading-dot" aria-hidden="true"></span>Consultando suas estatísticas locais…</div> }
@@ -19,22 +19,28 @@
         <p>{{ problem === 'filters' ? 'Use datas válidas entre os anos 1 e 9999, com o início anterior ou igual ao fim. Corrija os campos ou limpe o período para consultar todo o histórico.' : 'Confira se o banco local está disponível e tente novamente.' }}</p>
         @if (problem === 'filters') { <a class="button secondary" routerLink="/statistics" (click)="resetDraft()">Limpar período</a> }
         @else { <button class="button primary" type="button" (click)="reload()">Tentar novamente</button> }
-        <a class="text-action" [href]="classicUrl()">Abrir estatísticas clássicas</a>
+
       </div>
     }
     @if (data(); as report) {
-      <p class="statistics-period" role="status">
-        @if (!bounded()) { Todo o histórico }
-        @else if (query()['from'] && query()['to']) { De {{ query()['from'] | date:'dd/MM/yyyy':'+0000':'pt' }} até {{ query()['to'] | date:'dd/MM/yyyy':'+0000':'pt' }} }
-        @else if (query()['from']) { Desde {{ query()['from'] | date:'dd/MM/yyyy':'+0000':'pt' }} }
-        @else { Até {{ query()['to'] | date:'dd/MM/yyyy':'+0000':'pt' }} }
-      </p>
-      <dl class="metrics statistics-metrics" aria-label="Resumo do consumo">
-        <div><dt>Filmes distintos</dt><dd>{{ report.summary.films | number:'1.0-0':'pt' }}</dd></div>
-        <div><dt>Sessões registradas</dt><dd>{{ report.summary.viewings | number:'1.0-0':'pt' }}</dd></div>
-        <div><dt>Filmes avaliados</dt><dd>{{ report.summary.ratedFilms | number:'1.0-0':'pt' }}</dd></div>
-        <div><dt>Média atual (0 a 10)</dt><dd class="average-value">{{ report.summary.averageLabel }}</dd></div>
-      </dl>
+      <div class="statistics-summary">
+        <div class="statistics-reading">
+          <p class="statistics-period" role="status">
+            @if (!bounded()) { Todo o histórico }
+            @else if (query()['from'] && query()['to']) { De {{ query()['from'] | date:'dd/MM/yyyy':'+0000':'pt' }} até {{ query()['to'] | date:'dd/MM/yyyy':'+0000':'pt' }} }
+            @else if (query()['from']) { Desde {{ query()['from'] | date:'dd/MM/yyyy':'+0000':'pt' }} }
+            @else { Até {{ query()['to'] | date:'dd/MM/yyyy':'+0000':'pt' }} }
+          </p>
+          <h3>Seu arquivo em números.</h3>
+          <p>Filmes vistos, sessões registradas e avaliações atuais no período consultado.</p>
+        </div>
+        <dl class="metrics statistics-metrics" aria-label="Resumo do consumo">
+          <div><dt>Filmes distintos</dt><dd>{{ report.summary.films | number:'1.0-0':'pt' }}</dd></div>
+          <div><dt>Sessões registradas</dt><dd>{{ report.summary.viewings | number:'1.0-0':'pt' }}</dd></div>
+          <div><dt>Filmes avaliados</dt><dd>{{ report.summary.ratedFilms | number:'1.0-0':'pt' }}</dd></div>
+          <div><dt>Média atual (0 a 10)</dt><dd class="average-value">{{ report.summary.averageLabel }}</dd></div>
+        </dl>
+      </div>
       <p class="metrics-note">Cada atividade conta como sessão, inclusive incompleta ou de conclusão desconhecida. A média usa a avaliação atual de cada filme visto uma única vez, incluindo zero; filmes sem avaliação ficam de fora. Ela não reconstrói opiniões do passado.</p>
       <p class="undated-note">{{ report.summary.undatedViewings | number:'1.0-0':'pt' }} sessão(ões) sem data em todo o histórico:
         {{ bounded() ? 'fora dos totais deste período.' : 'incluída(s) no resumo, fora da distribuição anual.' }}</p>
@@ -49,7 +55,8 @@
           </div>
         </div>
       } @else {
-        <section class="distribution" aria-labelledby="years-title">
+        <div class="statistics-distributions">
+        <section class="distribution distribution-years" aria-labelledby="years-title">
           <h3 id="years-title">Por ano</h3>
           <p class="section-description" id="years-help">Anos com sessões de data conhecida, do mais recente ao mais antigo. Um filme pode contar em vários anos; a soma de filmes por ano pode superar o total de filmes distintos.</p>
           @if (report.periods.length === 0) { <p class="distribution-empty">Nenhuma sessão com data conhecida para distribuir por ano.</p> }
@@ -83,6 +90,7 @@
             </table>
           }
         </section>
+        </div>
       }
       <p class="updated-at">Estatísticas consultadas em {{ report.generatedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC). <a routerLink="/history" [queryParams]="query()">Consultar histórico deste período</a></p>
     }

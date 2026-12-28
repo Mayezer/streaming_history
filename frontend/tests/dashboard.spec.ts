@@ -52,7 +52,7 @@ test('loading announces progress without placeholder counts', async ({ page }) =
   const wait = new Promise<void>(resolve => { release = resolve; });
   await page.route('**/api/frontend/overview', async route => { await wait; await route.fulfill({ json: fixture }); });
   await page.goto('/app/');
-  await expect(page.getByRole('status')).toContainText('Consultando seu histórico local');
+  await expect(page.locator('.data-region').getByRole('status')).toContainText('Consultando seu histórico local');
   await expect(page.locator('.data-region')).toHaveAttribute('aria-busy', 'true');
   await expect(page.locator('.metrics')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Atualizar resumo' })).toBeDisabled();
@@ -69,7 +69,9 @@ test('error keeps navigation usable and retry recovers without polling', async (
   await page.goto('/app/');
   await expect(page.getByRole('alert')).toContainText('O resumo não carregou.');
   await expect(page.locator('body')).not.toContainText('FICTIONAL_PRIVATE_FAILURE');
-  await expect(page.getByRole('link', { name: 'Controle de dados' })).toHaveAttribute('href', '/app/data');
+  await page.getByRole('button', { name: 'Mais', exact: true }).click();
+  await expect(page.getByRole('navigation', { name: 'Navegação complementar' }).getByRole('link', { name: 'Controle de dados' })).toHaveAttribute('href', '/app/data');
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Tentar novamente' }).click();
   await expect(page.locator('.metrics')).toBeVisible();
   expect(requests).toBe(2);
@@ -79,11 +81,11 @@ test('mobile navigation supports keyboard and small screens without overflow', a
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route('**/api/frontend/overview', route => route.fulfill({ json: fixture }));
   await page.goto('/app/');
-  const toggle = page.getByRole('button', { name: 'Abrir navegação', exact: true });
-  await expect(page.getByRole('navigation', { name: 'Navegação principal' })).not.toBeVisible();
+  const toggle = page.getByRole('button', { name: 'Mais', exact: true });
+  await expect(page.getByRole('navigation', { name: 'Navegação principal' })).toBeVisible();
   await toggle.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: 'Fechar navegação', exact: true }).first()).toHaveAttribute('aria-expanded', 'true');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('link', { name: 'Controle de dados' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(toggle).toBeFocused();
@@ -123,12 +125,13 @@ test('deep links render a recovery screen and missing scripts stay 404', async (
   expect((await request.get('/ui/missing-script.js')).status()).toBe(404);
 });
 
-test('without JavaScript the classical interface is reachable', async ({ browser }) => {
+test('without JavaScript the application explains how to enable it', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto('/app/');
   await expect(page.locator('noscript p')).toBeVisible();
-  await expect(page.locator('noscript p')).toContainText('Ative o JavaScript para abrir a nova interface');
-  await expect(page.getByRole('link', { name: 'continue na interface clássica' })).toHaveAttribute('href', '/');
+  await expect(page.locator('noscript p')).toContainText('Ative o JavaScript e recarregue a página');
+  await expect(page.locator('noscript a')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /clássic/i })).toHaveCount(0);
   await context.close();
 });

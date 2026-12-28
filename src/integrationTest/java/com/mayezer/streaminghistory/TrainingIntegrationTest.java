@@ -155,12 +155,11 @@ class TrainingIntegrationTest {
     @Test void realHttpFormDownloadsVersionedPrivateJsonWithRenderedCsrf() throws Exception {
         metadata(960001, 1, "Q10"); movie(960001, "0");
         var client = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
-        URI page = URI.create("http://127.0.0.1:" + port + "/recommendations/training");
+        URI page = URI.create("http://127.0.0.1:" + port + "/api/frontend/recommendations/training");
         var response = client.send(HttpRequest.newBuilder(page).GET().build(), HttpResponse.BodyHandlers.ofString());
         assertThat(response.statusCode()).isEqualTo(200);
-        var token = Pattern.compile("name=\"_csrf\"[^>]*value=\"([^\"]+)\"").matcher(response.body());
-        assertThat(token.find()).isTrue();
-        String body = "_csrf=" + URLEncoder.encode(token.group(1), StandardCharsets.UTF_8);
+        String token = HttpContract.csrf(response.body());
+        String body = "_csrf=" + URLEncoder.encode(token, StandardCharsets.UTF_8);
         var download = client.send(HttpRequest.newBuilder(URI.create(page + "/snapshot"))
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());

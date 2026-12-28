@@ -1,7 +1,7 @@
-<div class="page-heading history-heading">
+<header class="page-heading history-heading">
   <div><h1>Meu histórico</h1><p>As sessões que fazem parte da sua história, reunidas por filme.</p></div>
-  <a class="text-action" [href]="classicUrl()">Abrir histórico clássico<app-icon name="arrow"/></a>
-</div>
+
+</header>
 <form class="history-filters" action="/app/history" method="get" aria-label="Filtros do histórico" (submit)="apply($event)" (input)="edit($event)" (change)="edit($event)">
   <div class="filter-grid">
     <label class="filter-title">Título<input name="title" type="search" maxlength="300" [value]="draft().title" placeholder="Buscar na sua história"/></label>
@@ -40,7 +40,7 @@
   </div>
 </form>
 <p class="history-note">Contagens e última data consideram as sessões que atendem aos filtros, inclusive incompletas e de conclusão desconhecida. Filtros de período incluem somente datas conhecidas; sem período, sessões sem data também contam.</p>
-<section aria-labelledby="history-results-title">
+<section class="history-results" aria-labelledby="history-results-title">
   <div class="section-heading"><h2 #resultsTitle id="history-results-title" tabindex="-1">Filmes encontrados</h2><button class="text-action" type="button" (click)="reload()" [disabled]="loading()"><app-icon name="refresh"/>Atualizar histórico</button></div>
   <div class="data-region" [attr.aria-busy]="loading()">
     @if (loading()) { <div class="loading-state" role="status"><span class="loading-dot" aria-hidden="true"></span>Consultando seu histórico local…</div> }
@@ -50,7 +50,7 @@
         <p>{{ problem === 'filters' ? 'Confira as datas, os números e a ordenação. O início deve vir antes do fim, os mínimos não podem superar os máximos e a opção sem avaliação exige uma faixa de avaliações vazia.' : 'Confira se o banco local está disponível e tente novamente.' }}</p>
         @if (problem === 'filters') { <a class="button secondary" routerLink="/history" (click)="resetDraft()">Limpar filtros</a> }
         @else { <button class="button primary" type="button" (click)="reload()">Tentar novamente</button> }
-        <a class="text-action" [href]="classicUrl()">Abrir histórico clássico</a>
+
       </div>
     }
     @if (data(); as page) {
@@ -71,7 +71,7 @@
         <ul class="history-list" aria-label="Filmes no histórico">
           @for (film of page.items; track film.id) {
             <li>
-              <div class="history-identity"><span class="film-token" aria-hidden="true"><app-icon name="film"/></span><div><h3><a [routerLink]="['/movies', film.id]">{{ film.title ?? 'Título desconhecido' }}</a></h3><p>{{ film.year ?? 'Ano desconhecido' }}</p></div></div>
+              <div class="history-identity"><img class="film-token" src="/ui/images/clapperboard.svg" width="240" height="320" alt="" aria-hidden="true"/><div><h3><a [routerLink]="['/movies', film.id]">{{ film.title ?? 'Título desconhecido' }}</a></h3><p>{{ film.year ?? 'Ano desconhecido' }}</p></div></div>
               <dl class="history-facts">
                 <div><dt>Sessões</dt><dd>{{ film.viewings | number:'1.0-0':'pt' }}</dd></div>
                 <div><dt>Última data</dt><dd>@if (film.lastDate) { <time [attr.datetime]="film.lastDate">{{ film.lastDate | date:'dd/MM/yyyy':'+0000':'pt' }}</time> } @else { Data desconhecida }</dd></div>

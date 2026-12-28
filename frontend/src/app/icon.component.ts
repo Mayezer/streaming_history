@@ -16,6 +16,13 @@ import { Component, input } from '@angular/core';
       @case ('refresh') { <path d="M20 4v6h-6M4 20v-6h6M5 8a8 8 0 0 1 13-3l2 5M4 14l2 5a8 8 0 0 0 13-3"/> }
       @case ('menu') { <path d="M4 6h16M4 12h16M4 18h16"/> }
       @case ('close') { <path d="m5 5 14 14M5 19 19 5"/> }
+      @case ('rewatch') { <path d="M4 4v6h6M4 10a8 8 0 1 1 1 8"/><path d="m11 9 5 3-5 3z"/> }
+      @case ('more') { <circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/> }
+      @case ('pause') { <path d="M8 5v14M16 5v14"/> }
+      @case ('play') { <path d="m8 4 12 8-12 8z"/> }
+      @case ('previous') { <path d="m15 5-7 7 7 7"/> }
+      @case ('next') { <path d="m9 5 7 7-7 7"/> }
+      @case ('settings') { <path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/> }
       @case ('search') { <circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/> }
       @case ('star') { <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/> }
     }

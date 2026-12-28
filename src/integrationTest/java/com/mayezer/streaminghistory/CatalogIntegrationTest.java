@@ -190,12 +190,11 @@ class CatalogIntegrationTest {
         client.failed = true;
         assertThat(catalog.detail(ID, true).warning()).isNotBlank();
         assertThat(repository.snapshot(ID)).contains(before);
-        mvc.perform(get("/movies/" + id)).andExpect(status().isOk())
-                .andExpect(content().string(containsString("Meu título fictício")))
-                .andExpect(content().string(containsString("Descrição fictícia")));
-        mvc.perform(get("/history")).andExpect(status().isOk());
-        mvc.perform(post("/movies/" + id + "/rating").with(csrf()).param("score", "9,5").param("version", "0"))
-                .andExpect(status().isSeeOther());
+        mvc.perform(get("/api/frontend/movies/" + id)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Meu título fictício")));
+        mvc.perform(get("/api/frontend/history")).andExpect(status().isOk());
+        mvc.perform(post("/api/frontend/movies/" + id + "/rating").with(csrf()).contentType("application/x-www-form-urlencoded").param("score", "9,5").param("version", "0"))
+                .andExpect(status().isOk());
         assertThat(ratings.rating(id).scoreTenths()).isEqualTo(95);
     }
     @Test void databaseRejectsDuplicateExternalIdentityAndBrokenReferences() {

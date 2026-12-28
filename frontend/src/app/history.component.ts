@@ -84,7 +84,7 @@ export class HistoryComponent {
     for (const [key, value] of new FormData(event.target as HTMLFormElement)) {
       if (typeof value === 'string' && value !== '') params[key] = value;
     }
-    // Submitting identical filters still refreshes data after edits in the classical interface.
+    // Submitting identical filters still refreshes data after edits elsewhere in the application.
     const current = this.query();
     if (Object.keys(params).length === Object.keys(current).length
         && Object.entries(params).every(([key, value]) => current[key] === value)) {
@@ -100,10 +100,6 @@ export class HistoryComponent {
 
   pageParams(page: number): Params { return { ...this.query(), page }; }
 
-  classicUrl(): string {
-    const search = new HttpParams({ fromObject: this.query() }).toString();
-    return '/history' + (search ? '?' + search : '');
-  }
 
   hasFilters(): boolean {
     return fields.some(key => key !== 'sort' && (key === 'unrated'

@@ -1,5 +1,6 @@
-import { afterNextRender, Component, ElementRef, HostListener, inject, Injector, signal, viewChild } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { afterNextRender, Component, DestroyRef, ElementRef, HostListener, inject, Injector, signal, viewChild } from '@angular/core';
+import { NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { IconComponent } from './icon.component';
 
 @Component({
@@ -13,18 +14,37 @@ export class AppComponent {
   readonly menuOpen = signal(false);
   readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
   readonly content = viewChild<ElementRef<HTMLElement>>('content');
-  readonly sidebar = viewChild<ElementRef<HTMLElement>>('sidebar');
+  readonly morePanel = viewChild<ElementRef<HTMLElement>>('morePanel');
+  readonly exactPage = { paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' } as const;
+  private desktop = window.matchMedia('(min-width: 901px)').matches;
+
+  constructor() {
+    const host = inject(ElementRef<HTMLElement>);
+    let destroyed = false, dispose: (() => void) | undefined;
+    inject(DestroyRef).onDestroy(() => { destroyed = true; dispose?.(); });
+    afterNextRender(() => {
+      import('./liquid-glass/runtime').then(module => {
+        if (!destroyed) dispose = module.mountLiquidGlass(host.nativeElement);
+      }).catch(() => { /* Native controls retain their complete CSS fallback. */ });
+    });
+    inject(Router).events.pipe(takeUntilDestroyed()).subscribe(event => {
+      if (event instanceof NavigationStart) this.closeMenu();
+    });
+  }
 
   skipToContent(event: Event): void {
     event.preventDefault();
+    this.menuOpen.set(false);
     this.content()?.nativeElement.focus();
   }
 
   closeMenu(): void {
-    if (this.menuOpen()) {
-      this.menuOpen.set(false);
-      this.content()?.nativeElement.focus({ preventScroll: true });
-    }
+    if (this.menuOpen()) this.selectPage();
+  }
+
+  selectPage(): void {
+    this.menuOpen.set(false);
+    this.content()?.nativeElement.focus({ preventScroll: true });
   }
 
   dismissMenu(): void {
@@ -46,12 +66,14 @@ export class AppComponent {
   leaveMenu(event: FocusEvent): void {
     const target = event.target;
     if (this.menuOpen() && target instanceof Node && target !== this.menuButton()?.nativeElement
-        && !this.sidebar()?.nativeElement.contains(target)) this.menuOpen.set(false);
+        && !this.morePanel()?.nativeElement.contains(target)) this.menuOpen.set(false);
   }
 
   @HostListener('window:resize')
   resize(): void {
-    if (window.matchMedia('(min-width: 901px)').matches) this.menuOpen.set(false);
+    const desktop = window.matchMedia('(min-width: 901px)').matches;
+    if (desktop !== this.desktop && this.menuOpen()) this.dismissMenu();
+    this.desktop = desktop;
   }
 
   @HostListener('document:keydown.escape')

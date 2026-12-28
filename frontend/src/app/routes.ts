@@ -5,7 +5,7 @@ import { DashboardComponent } from './dashboard.component';
 @Component({
   selector: 'app-not-found',
   imports: [RouterLink],
-  template: `<div class="empty-state"><h1>Página não encontrada</h1><p>Confira o endereço ou volte ao início para escolher uma tela.</p><a class="button primary" routerLink="/">Voltar ao início</a><a href="/">Abrir interface clássica</a></div>`,
+  template: `<div class="empty-state"><h1>Página não encontrada</h1><p>Confira o endereço ou volte ao início para escolher uma tela.</p><a class="button primary" routerLink="/">Voltar ao início</a></div>`,
 })
 class NotFoundComponent {}
 

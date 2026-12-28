@@ -62,7 +62,7 @@ test('search uses explicit POST with session CSRF and exact filters while URL re
   await page.reload(); await expect(page.locator('.catalog-results > li')).toHaveCount(2); expect(posts).toHaveLength(2);
   await page.goBack(); await expect(page).not.toHaveURL(/page=1/); await expect(page.locator('.catalog-results > li')).toHaveCount(2);
   await page.goForward(); await expect(page).toHaveURL(/page=1/); expect(posts).toHaveLength(2);
-  await expect(page.locator('.main-nav a.active')).toContainText('Catálogo Wikidata');
+  await expect(page.locator('.secondary-nav a.active')).toContainText('Catálogo Wikidata');
 });
 
 test('same applied search is an explicit repeat and keyboard Enter submits once', async ({page}) => {
@@ -197,7 +197,8 @@ test('a late local detail read cannot replace a newer catalog route', async ({pa
   await setup(page); let release!: () => void; const hold = new Promise<void>(r => release = r);
   await page.route('**/api/frontend/catalog/' + id, async route => { await hold; await route.fulfill({json: detail}).catch(() => {}); });
   await page.goto('/app/catalog/' + id); await expect(page.getByText('Lendo dados locais…', {exact: true})).toBeVisible();
-  await page.getByRole('link', {name: 'Catálogo Wikidata', exact: true}).click(); release();
+  await page.getByRole('button', {name: 'Mais', exact: true}).click();
+  await page.getByRole('navigation', {name: 'Navegação complementar'}).getByRole('link', {name: 'Catálogo Wikidata', exact: true}).click(); release();
   await expect(page.getByRole('heading', {name: 'Encontre uma obra no catálogo'})).toBeVisible();
   await expect(page.getByRole('heading', {name: metadata.title})).toHaveCount(0);
 });

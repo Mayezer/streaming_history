@@ -1,5 +1,7 @@
-import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { DatePipe, DecimalPipe, registerLocaleData } from '@angular/common';
+import { FilmFrameComponent } from './film-frame.component';
+import { CinemaCameraComponent } from './cinema-camera.component';
+import { Component, computed, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { DatePipe, DecimalPipe, NgTemplateOutlet, registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -7,12 +9,13 @@ import { ActivatedRoute, Params, RouterLink } from '@angular/router';
 import { catchError, combineLatest, of, startWith, Subject, switchMap, timeout } from 'rxjs';
 import { IconComponent } from './icon.component';
 import { Recommendations } from './recommendations';
+import { FilmReelComponent, ReelItem } from './film-reel.component';
 
 registerLocaleData(localePt);
 
 @Component({
   selector: 'app-recommendations',
-  imports: [DatePipe, DecimalPipe, RouterLink, IconComponent],
+  imports: [DatePipe, DecimalPipe, NgTemplateOutlet, RouterLink, IconComponent, FilmReelComponent, CinemaCameraComponent, FilmFrameComponent],
   templateUrl: './recommendations.component.html',
 })
 export class RecommendationsComponent {
@@ -27,6 +30,15 @@ export class RecommendationsComponent {
   readonly data = signal<Recommendations | null>(null);
   readonly loading = signal(true);
   readonly failure = signal<'page' | 'unavailable' | null>(null);
+  readonly spotlightIndex = signal(0);
+  readonly spotlightDirection = signal(1);
+  readonly galleryHovered = signal(false);
+  readonly galleryFocused = signal(false);
+  readonly spotlight = computed(() => this.data()?.items[this.spotlightIndex()] ?? null);
+  readonly reelItems = computed<ReelItem[]>(() => (this.data()?.items ?? []).map(film => ({
+    id: film.id, title: film.title, year: film.metadata.year, route: ['/catalog', film.id],
+    detail: film.id, ...(this.rewatch ? { ratingLabel: film.ratingLabel } : {}),
+  })));
 
   constructor() {
     combineLatest([this.route.queryParams, this.refresh.pipe(startWith(undefined))]).pipe(
@@ -35,6 +47,9 @@ export class RecommendationsComponent {
         this.loading.set(true);
         this.failure.set(null);
         this.data.set(null);
+        this.spotlightIndex.set(0);
+        this.galleryHovered.set(false);
+        this.galleryFocused.set(false);
         if (this.seenQuery) this.resultsTitle()?.nativeElement.focus({ preventScroll: true });
         this.seenQuery = true;
         return this.http.get<Recommendations>('/api/frontend/recommendations' + (this.rewatch ? '/rewatch' : ''), {
@@ -51,10 +66,16 @@ export class RecommendationsComponent {
     ).subscribe(data => { this.data.set(data); this.loading.set(false); });
   }
 
+  selectSpotlight(index: number): void {
+    const previous = this.spotlightIndex(), count = this.data()?.items.length ?? 1;
+    this.spotlightDirection.set(index === (previous + 1) % count || index > previous ? 1 : -1);
+    this.spotlightIndex.set(index);
+  }
+
   reload(): void { if (!this.loading()) this.refresh.next(); }
 
-  classicUrl(): string {
-    const search = this.rewatch ? new HttpParams({ fromObject: this.query() }).toString() : '';
-    return '/recommendations' + (this.rewatch ? '/rewatch' : '') + (search ? '?' + search : '');
+  leaveGalleryFocus(event: FocusEvent): void {
+    if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) this.galleryFocused.set(false);
   }
+
 }

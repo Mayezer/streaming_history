@@ -103,7 +103,7 @@ class ReconciliationIntegrationTest {
         assertThat(row(batch, 3).state()).isEqualTo(State.REJECTED);
         assertThat(imports.report(batch, 0).batch().state()).isEqualTo("AWAITING_REVIEW");
         assertThat(events(first) + events(second)).isZero();
-        mvc.perform(get("/imports/" + batch + "/items/" + row(batch, 0).id()))
+        mvc.perform(get("/api/frontend/imports/" + batch + "/items/" + row(batch, 0).id()))
                 .andExpect(status().isOk()).andExpect(content().string(containsString("1927")))
                 .andExpect(content().string(containsString("2026")));
         added(batch, 0, first); added(batch, 1, second);
@@ -326,7 +326,7 @@ class ReconciliationIntegrationTest {
 
     @Test void processPostRunsAsyncWithoutCreatingConsumption() throws Exception {
         UUID batch = upload("A,1/2/26\nB,1/3/26");
-        mvc.perform(post("/imports/" + batch + "/process").with(csrf())).andExpect(status().isSeeOther());
+        mvc.perform(post("/api/frontend/imports/" + batch + "/process").with(csrf()).contentType("application/x-www-form-urlencoded")).andExpect(status().isAccepted());
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (imports.report(batch, 0).batch().pending() != 2 && System.nanoTime() < deadline) Thread.sleep(10);
         assertThat(imports.report(batch, 0).batch().pending()).isEqualTo(2);

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="320" viewBox="0 0 240 320" fill="none">
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="240" y2="320" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#262B2D"/><stop offset="1" stop-color="#0B0F11"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="39" y1="99" x2="204" y2="240" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C6EBFF" stop-opacity=".65"/><stop offset="1" stop-color="#889298" stop-opacity=".2"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#background)" d="M0 0h240v320H0z"/>
+  <path stroke="#3F484E" stroke-opacity=".5" d="M20 20h200v280H20z"/>
+  <g transform="rotate(-9 120 163)">
+    <rect x="44" y="135" width="152" height="93" rx="7" fill="#181C1F" stroke="url(#edge)"/>
+    <path d="M44 139h152v20H44z" fill="#BEC8CE"/>
+    <path d="m57 139 16 20h22l-16-20Zm44 0 16 20h22l-16-20Zm44 0 16 20h22l-16-20Z" fill="#1C2023"/>
+    <g transform="rotate(-13 44 137)">
+      <rect x="44" y="112" width="152" height="22" rx="3" fill="#C6EBFF"/>
+      <path d="m55 112 16 22h22l-16-22Zm44 0 16 22h22l-16-22Zm44 0 16 22h22l-16-22Z" fill="#262B2D"/>
+    </g>
+    <circle cx="51" cy="144" r="3" fill="#889298"/>
+    <path d="M61 179h118M61 194h118M61 209h68" stroke="#3F484E" stroke-width="2"/>
+    <path d="M144 203h35" stroke="#FFE1BC" stroke-opacity=".55" stroke-width="2"/>
+  </g>
+</svg>

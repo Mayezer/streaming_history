@@ -1,0 +1,29 @@
+{
+  "license": "MIT",
+  "upstream": "bilalgursen/liquid-glass",
+  "files": [
+    {
+      "file": "engine.ts",
+      "source": "https://github.com/bilalgursen/liquid-glass/blob/main/src/components/liquid-glass/engine.ts",
+      "upstreamSha256": "ae9654fe90a934a04585d55bc163e12a79a29ff71e3d38babd2f16fef228c1a2",
+      "compilerBoundary": "Only the ts-nocheck prefix is added; upstream runtime code is unchanged."
+    },
+    {
+      "file": "glass-tab-bar-motion.ts",
+      "source": "https://github.com/bilalgursen/liquid-glass/blob/main/src/components/liquid-glass/glass-tab-bar-motion.ts",
+      "upstreamSha256": "bee25ebbcf567b4dc642a88bb39466cb083cd46033c631ee297789a91465acb6",
+      "compilerBoundary": "Only the ts-nocheck prefix is added; upstream runtime code is unchanged."
+    },
+    {
+      "file": "dom-snapshot.ts",
+      "source": "https://github.com/bilalgursen/liquid-glass/blob/main/src/components/liquid-glass/dom-snapshot.ts",
+      "upstreamSha256": "06d3fde2cf1e9450a0f80a1a8953b4a59b6e09b92e3d244d2d5ac90748d15292",
+      "compilerBoundary": "Only the ts-nocheck prefix is added; upstream runtime code is unchanged."
+    }
+  ],
+  "dateReelReference": {
+    "source": "https://github.com/bilalgursen/liquid-glass/blob/main/src/components/liquid-glass/glass-date-reel.tsx",
+    "upstreamSha256": "3a6d7195f2b666b8172f74f67c678a83cc856d18cbd9f157f5596d45fdd0c48b",
+    "scope": "MIT drum geometry and motion constants; native DOM/form adapter; no React/UI SDK dependency"
+  }
+}

@@ -55,7 +55,7 @@ test('statistics deep link renders exact server data and distinct identities wit
   await page.screenshot({ path: 'test-results/statistics-desktop.png', fullPage: true, animations: 'disabled' });
 });
 
-test('period filters preserve URL reload back forward and classical/history links', async ({ page }) => {
+test('period filters preserve URL reload back forward and history links', async ({ page }) => {
   const queries: string[] = [];
   await page.route('**/api/frontend/statistics**', route => {
     queries.push(new URL(route.request().url()).search);
@@ -64,7 +64,7 @@ test('period filters preserve URL reload back forward and classical/history link
   await page.goto('/app/statistics?from=2026-01-01&to=2026-01-02');
   await expect(page.locator('.statistics-period')).toHaveText('De 01/01/2026 até 02/01/2026');
   await expect(page.getByLabel('De', { exact: true })).toHaveValue('2026-01-01');
-  await expect(page.getByRole('link', { name: 'Abrir estatísticas clássicas' })).toHaveAttribute('href', '/statistics?from=2026-01-01&to=2026-01-02');
+  await expect(page.getByRole('link', { name: /clássic/i })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Consultar histórico deste período' })).toHaveAttribute('href', '/app/history?from=2026-01-01&to=2026-01-02');
   await expect(page.locator('.undated-note')).toContainText('fora dos totais deste período');
   await page.getByLabel('Até', { exact: true }).fill('');
@@ -233,7 +233,8 @@ test('tables expose exact text and headers while decorative bars have no accessi
   const genreBars = page.locator('.distribution-table').last().locator('meter');
   await expect(genreBars.first()).toHaveAttribute('max', '3');
   await expect(genreBars.nth(1)).toHaveAttribute('value', '2');
-  expect(await page.locator('meter[tabindex], [style], style').count()).toBe(0);
+  // Optical controls use transforms; distribution bars still need no inline sizing or focus targets.
+  expect(await page.locator('meter[tabindex], .distribution-table [style], app-statistics style').count()).toBe(0);
 });
 
 test('keyboard mobile navigation reduced motion and long genres work at 320–1440px', async ({ page }) => {
@@ -254,10 +255,10 @@ test('keyboard mobile navigation reduced motion and long genres work at 320–14
   await page.getByRole('button', { name: 'Aplicar período' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('#statistics-results-title')).toBeFocused();
-  await page.getByRole('button', { name: 'Abrir navegação' }).click();
+  await page.getByRole('button', { name: 'Mais', exact: true }).click();
   const navigation = page.getByRole('navigation', { name: 'Navegação principal' });
   await navigation.getByRole('link', { name: 'Estatísticas', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Abrir navegação' })).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('button', { name: 'Mais', exact: true })).toHaveAttribute('aria-expanded', 'false');
   expect(await page.locator('.statistics-heading').evaluate(element => getComputedStyle(element).animationName)).toBe('none');
   await page.screenshot({ path: 'test-results/statistics-mobile.png', fullPage: true, animations: 'disabled' });
   for (const width of [320, 390, 768, 1024, 1440, 1920]) {

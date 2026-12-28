@@ -72,18 +72,21 @@ class FoundationIntegrationTest {
                     .timeout(Duration.ofSeconds(5)).build();
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
-            assertThat(response.statusCode()).isEqualTo(200);
-            assertThat(response.body()).contains("Streaming History", "pt-BR", "Seu histórico e suas próximas escolhas");
+            assertThat(response.statusCode()).isEqualTo(302);
+            assertThat(response.headers().firstValue("Location")).contains("/app/");
+            var shell = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/app/")).GET().build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(shell.statusCode()).isEqualTo(200);
+            assertThat(shell.body()).contains("Streaming History", "pt-BR", "<app-root>").doesNotContain("clássica");
         }
     }
 
     @Test
-    void unknownRoutesRenderASafePortugueseErrorWithoutPathsOrStackTraces() throws Exception {
+    void unknownRoutesReturnSafePortugueseJsonWithCurrentInterfaceRecovery() throws Exception {
         try (HttpClient client = HttpClient.newHttpClient()) {
             var response = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/missing-page"))
                     .header("Accept", "text/html").timeout(Duration.ofSeconds(5)).build(), HttpResponse.BodyHandlers.ofString());
             assertThat(response.statusCode()).isEqualTo(404);
-            assertThat(response.body()).contains("Não foi possível abrir esta página", "Voltar ao início", "#conteudo")
+            assertThat(response.body()).contains("Página não encontrada", "\"url\":\"/app/\"", "\"reference\"")
                     .doesNotContain("Whitelabel", "Exception", "missing-page", "java.lang", "DB_PASSWORD");
             assertThat(response.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
         }

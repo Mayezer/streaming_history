@@ -1,6 +1,7 @@
 package com.mayezer.streaminghistory.home;
 
 import com.mayezer.streaminghistory.config.SecurityConfiguration;
+import com.mayezer.streaminghistory.frontend.LegacyRouteController;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -19,24 +20,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(HomeController.class)
+@WebMvcTest(LegacyRouteController.class)
 @Import({SecurityConfiguration.class, HomeSecurityTest.ProbeConfiguration.class})
 class HomeSecurityTest {
 
     @Autowired MockMvc mvc;
 
     @Test
-    void rendersPortuguesePageWithSecurityHeadersWithoutLogin() throws Exception {
+    void redirectsToTheOnlyInterfaceWithSecurityHeadersWithoutLogin() throws Exception {
         mvc.perform(get("/"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("lang=\"pt-BR\"")))
-                .andExpect(content().string(containsString("Seu histórico e suas próximas escolhas")))
+                .andExpect(status().isFound())
+                .andExpect(header().string("Location", "/app/"))
                 .andExpect(header().string("X-Frame-Options", "DENY"))
                 .andExpect(header().string("Content-Security-Policy", containsString("form-action 'self'")))
                 .andExpect(header().string("Cache-Control", containsString("no-store")))
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(header().string("Referrer-Policy", "no-referrer"));
-        mvc.perform(get("/css/app.css")).andExpect(status().isOk());
+        mvc.perform(get("/css/app.css")).andExpect(status().isNotFound());
         mvc.perform(get("/login")).andExpect(status().isNotFound());
     }
 
@@ -69,7 +69,7 @@ class HomeSecurityTest {
                 .andExpect(status().isForbidden());
     }
 
-    // Este endpoint é registrado somente no contexto de teste.
+    // This endpoint is registered only in the test context.
     @TestConfiguration(proxyBeanMethods = false)
     static class ProbeConfiguration {
         @Bean ProbeController probeController() { return new ProbeController(); }

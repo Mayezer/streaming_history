@@ -6,7 +6,7 @@ import { ControlModel } from './controls';
 @Component({
   selector: 'app-model-evaluation', imports: [DatePipe, DecimalPipe, RouterLink],
   template: `
-    <section class="control-section" aria-labelledby="evaluation-title">
+    <section class="control-section model-evaluation" aria-labelledby="evaluation-title">
       <h2 id="evaluation-title">Avaliação independente disponível</h2>
       @if (model(); as status) {
         @if (status.version) {

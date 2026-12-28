@@ -1,0 +1,37 @@
+/* Optical halos may extend beyond the viewport without widening the document. */
+html { overflow-x: clip; }
+/* Native semantic controls under the reference's optional optical renderer. */
+button[data-glass-host], a[data-glass-host] { position: relative; isolation: isolate; }
+.liquid-canvas { position: absolute; z-index: -1; pointer-events: none; max-width: none; }
+[data-glass-host][data-glass-ready]:not(:disabled):not([aria-disabled="true"]) { background: transparent; border-color: transparent; box-shadow: none; backdrop-filter: none; }
+button[data-glass-host]:active, a[data-glass-host]:active { transform: none; }
+button[data-glass-host], a[data-glass-host] { transition: color 150ms; }
+button[data-glass-host]:hover:enabled, a[data-glass-host]:hover { text-decoration: none; }
+.text-action[data-glass-host] { border-radius: var(--radius-pill); }
+.reaction-button[data-glass-ready][aria-pressed="true"] { border: 3px double var(--accent); color: var(--accent); }
+.sidebar.main-nav { overflow: visible; }
+.main-nav[data-liquid-navigation] { isolation: isolate; touch-action: none; user-select: none; }
+.nav-lens { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; border-radius: var(--radius-pill); background: rgb(255 255 255 / .065); border: 1px solid rgb(255 255 255 / .08); box-shadow: inset 0 1px 1px rgb(255 255 255 / .12); }
+.main-nav[data-liquid-navigation] > a, .main-nav[data-liquid-navigation] > button { position: relative; z-index: 1; }
+.main-nav[data-liquid-navigation] > a.active, .main-nav[data-liquid-navigation] > .more-toggle.active, .main-nav[data-liquid-navigation] > .more-toggle[aria-expanded="true"] { background: transparent; border-color: transparent; color: var(--accent); box-shadow: none; text-decoration: none; }
+.main-nav[data-liquid-navigation] > a:hover, .main-nav[data-liquid-navigation] > .more-toggle:hover { background: transparent; color: var(--ink); }
+.main-nav[data-liquid-navigation] > a.active:hover { color: var(--accent); }
+.main-nav[data-liquid-navigation] > a > :is(app-icon, span), .main-nav[data-liquid-navigation] > button > :is(app-icon, span) { scale: var(--tab-zoom, 1); }
+.more-panel { z-index: 56; border-radius: 24px; }
+.more-panel.more-panel:not([hidden]) { animation: none; }
+.more-content { position: relative; }
+.more-panel.more-panel[data-morphing] { background: transparent; border-color: transparent; backdrop-filter: none; box-shadow: none; overflow: visible; }
+.more-toggle[data-menu-morphing] > :not(canvas) { opacity: 0; }
+.menu-glass-bridge { position: fixed; z-index: 55; isolation: isolate; pointer-events: none; border: 1px solid var(--glass-border); background: var(--glass-solid); box-shadow: var(--shadow-scene); }
+.menu-glass-bridge[hidden] { display: none; }
+@media (min-width: 901px) and (max-height: 560px) { .sidebar.main-nav { overflow-y: auto; } }
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) { .liquid-canvas, .nav-lens, .menu-glass-bridge { display: none; } }
+
+.main-nav[data-liquid-navigation] .more-toggle { padding-inline: 0; }
+
+button[data-glass-motion], a[data-glass-motion] { position: relative; isolation: isolate; border-radius: var(--radius-pill); }
+[data-glass-motion]::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; background: radial-gradient(circle at var(--glass-light-x, 50%) var(--glass-light-y, 50%), rgb(255 255 255 / var(--glass-press, 0)), transparent 75%); box-shadow: inset 0 1px 1px rgb(255 255 255 / .1), inset 0 -1px 1px rgb(255 255 255 / .04); }
+button[data-glass-motion]:active, a[data-glass-motion]:active { transform: none; }
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) { [data-glass-motion]::after { display: none; } }
+
+@media (min-width: 901px) and (max-height: 560px) { .main-nav[data-liquid-navigation] { touch-action: pan-y; } }

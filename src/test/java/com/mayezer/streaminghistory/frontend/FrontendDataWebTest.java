@@ -20,7 +20,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest({FrontendDataController.class, DataController.class})
+@WebMvcTest({FrontendDataController.class, LegacyRouteController.class})
 @Import(SecurityConfiguration.class)
 class FrontendDataWebTest {
     static final String BASE = "/api/frontend/data", TYPE = "application/x-www-form-urlencoded";
@@ -79,14 +79,16 @@ class FrontendDataWebTest {
         mvc.perform(post(BASE + "/restore/confirm").contentType(TYPE).session(session).with(csrf()).param("previewToken", token).param("confirmed", "true"))
                 .andExpect(status().isConflict()); verifyNoInteractions(data);
     }
-    @Test void classicAndAngularValidationShareOneCurrentPreview() throws Exception {
+    @Test void retiredFormsCannotConsumeOrReplaceTheCurrentPreview() throws Exception {
         var session = new MockHttpSession(); String token = validate(session, empty());
-        mvc.perform(multipart("/data/restore/validate").file(file(empty())).session(session).with(csrf())).andExpect(status().isOk());
+        mvc.perform(post("/data/restore/confirm").session(session).with(csrf()).param("confirmed", "true"))
+                .andExpect(status().isGone());
+        mvc.perform(multipart("/data/restore/validate").file(file(empty())).session(session).with(csrf()))
+                .andExpect(status().isGone());
+        verifyNoInteractions(data);
         mvc.perform(post(BASE + "/restore/confirm").contentType(TYPE).session(session).with(csrf()).param("previewToken", token).param("confirmed", "true"))
-                .andExpect(status().isConflict());
-        validate(session, empty());
-        mvc.perform(post("/data/restore/confirm").session(session).with(csrf()).param("hash", PortableData.sha256(empty())).param("confirmed", "true"))
-                .andExpect(status().isOk()); verify(data).restore(empty());
+                .andExpect(status().isOk());
+        verify(data).restore(empty());
         mvc.perform(get(BASE).session(session)).andExpect(jsonPath("$.preview").isEmpty());
     }
     @Test void occupiedDestinationAndUnexpectedFailuresPreserveSafeErrors() throws Exception {

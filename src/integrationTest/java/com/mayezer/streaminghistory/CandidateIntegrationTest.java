@@ -259,10 +259,10 @@ class CandidateIntegrationTest {
         assertThat(second.items()).hasSize(1).doesNotContainAnyElementsOf(first.items());
         assertThat(second.hasNext()).isFalse();
         assertThat(service.feedback(2).items()).isEmpty();
-        mvc.perform(get("/recommendations/feedback?page=1")).andExpect(status().isOk())
-                .andExpect(content().string(containsString("Anterior")))
-                .andExpect(content().string(containsString("Desfazer desinteresse")));
-        mvc.perform(get("/recommendations/feedback?page=-1")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/frontend/recommendations/feedback?page=1")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.number").value(1))
+                .andExpect(jsonPath("$.items.length()").value(1));
+        mvc.perform(get("/api/frontend/recommendations/feedback?page=-1")).andExpect(status().isBadRequest());
         var entry = second.items().getFirst();
         service.undoFeedback(entry.movieId(), entry.version());
         assertThat(service.feedback(0).total()).isEqualTo(25);
@@ -274,27 +274,25 @@ class CandidateIntegrationTest {
         service.refresh();
         try (var http = HttpClient.newBuilder().cookieHandler(new CookieManager()).connectTimeout(Duration.ofSeconds(5)).build()) {
             String base = "http://127.0.0.1:" + port;
-            var page = http.send(HttpRequest.newBuilder(URI.create(base + "/recommendations")).build(), HttpResponse.BodyHandlers.ofString());
-            var token = Pattern.compile("name=\"_csrf\" value=\"([^\"]+)\"").matcher(page.body());
-            assertThat(token.find()).isTrue();
-            var mark = HttpRequest.newBuilder(URI.create(base + "/recommendations/Q980001/feedback"))
+            var page = http.send(HttpRequest.newBuilder(URI.create(base + "/api/frontend/recommendations/feedback")).build(), HttpResponse.BodyHandlers.ofString());
+            String token = HttpContract.csrf(page.body());
+            var mark = HttpRequest.newBuilder(URI.create(base + "/api/frontend/recommendations/Q980001/feedback"))
                     .header("Content-Type", "application/x-www-form-urlencoded");
             assertThat(http.send(mark.POST(HttpRequest.BodyPublishers.ofString("version=0")).build(), HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(403);
-            assertThat(http.send(mark.POST(HttpRequest.BodyPublishers.ofString("version=0&_csrf=" + token.group(1))).build(), HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(303);
+            assertThat(http.send(mark.POST(HttpRequest.BodyPublishers.ofString("version=0&_csrf=" + token)).build(), HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(200);
             UUID id = catalog.localId("Q980001").orElseThrow();
             movies.add(id);
             assertThat(ids()).doesNotContain("Q980001");
-            var blocked = http.send(HttpRequest.newBuilder(URI.create(base + "/recommendations/feedback")).build(), HttpResponse.BodyHandlers.ofString());
+            var blocked = http.send(HttpRequest.newBuilder(URI.create(base + "/api/frontend/recommendations/feedback")).build(), HttpResponse.BodyHandlers.ofString());
             assertThat(blocked.statusCode()).isEqualTo(200);
-            var undoToken = Pattern.compile("name=\"_csrf\" value=\"([^\"]+)\"").matcher(blocked.body());
-            assertThat(undoToken.find()).isTrue();
-            assertThat(blocked.body()).contains("name=\"version\" value=\"1\"");
-            var undo = HttpRequest.newBuilder(URI.create(base + "/movies/" + id + "/feedback/delete"))
+            String undoToken = HttpContract.csrf(blocked.body());
+            assertThat(blocked.body()).contains("\"version\":\"1\"");
+            var undo = HttpRequest.newBuilder(URI.create(base + "/api/frontend/movies/" + id + "/feedback/delete"))
                     .header("Content-Type", "application/x-www-form-urlencoded");
             assertThat(http.send(undo.POST(HttpRequest.BodyPublishers.ofString("version=1")).build(), HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(403);
-            var result = http.send(undo.POST(HttpRequest.BodyPublishers.ofString("version=1&_csrf=" + undoToken.group(1))).build(), HttpResponse.BodyHandlers.ofString());
-            assertThat(result.statusCode()).isEqualTo(303);
-            assertThat(result.headers().firstValue("Location")).contains("/recommendations/feedback");
+            var result = http.send(undo.POST(HttpRequest.BodyPublishers.ofString("version=1&_csrf=" + undoToken)).build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(result.statusCode()).isEqualTo(200);
+            assertThat(result.body()).contains("\"saved\":true");
             assertThat(ids()).contains("Q980001");
             assertThat(history.summary(id).total()).isZero();
             assertThat(ratings.rating(id).scoreTenths()).isNull();
@@ -322,8 +320,8 @@ class CandidateIntegrationTest {
         });
         assertThat(ranking.items()).extracting(s -> s.candidate()).containsExactlyInAnyOrderElementsOf(service.pool().items());
         assertThat(jdbc.queryForMap("SELECT (SELECT count(*) FROM movie) AS movies, (SELECT count(*) FROM viewing_event) AS viewings, (SELECT count(*) FROM personal_rating) AS ratings")).isEqualTo(before);
-        mvc.perform(get("/recommendations")).andExpect(status().isOk())
-                .andExpect(content().string(containsString("Compartilha gênero: Ficção científica")));
+        mvc.perform(get("/api/frontend/recommendations")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Ficção científica")));
         ratings.save(source, "0", ratings.rating(source).version());
         assertThat(service.recommendations().items().getLast().score()).isNegative();
         ratings.delete(source, ratings.rating(source).version());
@@ -431,9 +429,9 @@ class CandidateIntegrationTest {
         assertThat(service.pool().items()).allSatisfy(item -> assertThat(item.localId()).isNull());
         assertThat(jdbc.queryForMap("SELECT (SELECT count(*) FROM movie) AS movies, (SELECT count(*) FROM viewing_event) AS viewings, (SELECT count(*) FROM personal_rating) AS ratings")).isEqualTo(before);
         int requests = client.requests;
-        mvc.perform(get("/recommendations")).andExpect(status().isOk())
+        mvc.perform(get("/api/frontend/recommendations")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Homônimo fictício")))
-                .andExpect(content().string(containsString("5 candidatos após exclusões")));
+                .andExpect(content().string(containsString("\"eligible\":5")));
         assertThat(client.requests).isEqualTo(requests);
     }
 
@@ -484,8 +482,8 @@ class CandidateIntegrationTest {
                 new MockMultipartFile("file", "fictional.csv", "text/csv", "Title,Date\nHomônimo fictício,12/1/26\n".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         assertThat(service.pool().unresolved()).isOne();
         assertThat(ids()).hasSize(5);
-        mvc.perform(get("/recommendations")).andExpect(status().isOk())
-                .andExpect(content().string(containsString("1 itens de importação")));
+        mvc.perform(get("/api/frontend/recommendations")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("\"unresolved\":1")));
     }
 
     @Test void failedSecondPagePreservesCacheAndPoolAndSuccessfulEmptyRefreshIsDistinct() throws Exception {
@@ -500,8 +498,8 @@ class CandidateIntegrationTest {
         assertThat(catalog.snapshot("Q980001")).isEqualTo(cache);
         assertThat(catalog.snapshot("Q980006")).isEmpty();
         assertThat(service.pool().refresh().errorCode()).isEqualTo("SOURCE_UNAVAILABLE");
-        mvc.perform(get("/recommendations")).andExpect(status().isOk())
-                .andExpect(content().string(containsString("Fonte indisponível")))
+        mvc.perform(get("/api/frontend/recommendations")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("\"failed\":true")))
                 .andExpect(content().string(org.hamcrest.Matchers.not(containsString("SECRET"))));
         allowRefresh();
         client.failurePage = -1;
@@ -534,19 +532,18 @@ class CandidateIntegrationTest {
         assertThat(service.pool().refresh().errorCode()).isEqualTo("SOURCE_UNAVAILABLE");
     }
 
-    @Test void realHttpFormRequiresCsrfAndRedirectsToThePersistedLocalResult() throws Exception {
+    @Test void realHttpCommandRequiresCsrfAndReturnsThePersistedLocalResult() throws Exception {
         try (var http = HttpClient.newBuilder().cookieHandler(new CookieManager()).connectTimeout(Duration.ofSeconds(5)).build()) {
             String base = "http://127.0.0.1:" + port;
-            var page = http.send(HttpRequest.newBuilder(URI.create(base + "/recommendations")).build(), HttpResponse.BodyHandlers.ofString());
+            var page = http.send(HttpRequest.newBuilder(URI.create(base + "/api/frontend/catalog/update")).build(), HttpResponse.BodyHandlers.ofString());
             assertThat(page.statusCode()).isEqualTo(200);
-            var token = Pattern.compile("name=\"_csrf\" value=\"([^\"]+)\"").matcher(page.body());
-            assertThat(token.find()).isTrue();
-            var form = HttpRequest.newBuilder(URI.create(base + "/recommendations/refresh"))
+            String token = HttpContract.csrf(page.body());
+            var form = HttpRequest.newBuilder(URI.create(base + "/api/frontend/catalog/update"))
                     .header("Content-Type", "application/x-www-form-urlencoded");
             assertThat(http.send(form.POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(403);
-            var response = http.send(form.POST(HttpRequest.BodyPublishers.ofString("_csrf=" + token.group(1))).build(), HttpResponse.BodyHandlers.ofString());
-            assertThat(response.statusCode()).isEqualTo(303);
-            assertThat(response.headers().firstValue("Location")).contains("/recommendations");
+            var response = http.send(form.POST(HttpRequest.BodyPublishers.ofString("_csrf=" + token)).build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(response.statusCode()).isEqualTo(200);
+            assertThat(response.body()).contains("\"total\":5");
             assertThat(ids()).hasSize(5);
         }
     }

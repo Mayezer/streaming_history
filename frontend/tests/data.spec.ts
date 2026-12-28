@@ -11,7 +11,7 @@ async function setup(page: Page, current: DataForm['preview'] = null): Promise<v
 test('data opening reload and preview only read local session without mutations and respect CSP', async ({page}) => {
   const posts: string[] = [], errors: string[] = []; page.on('request', r => {if (r.method() === 'POST') posts.push(r.url());}); page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(() => { (window as unknown as {violations: string[]}).violations = []; document.addEventListener('securitypolicyviolation', e => (window as unknown as {violations: string[]}).violations.push(e.violatedDirective)); });
-  await setup(page, preview); await page.goto('/app/data'); await expect(page.locator('.main-nav a.active')).toContainText('Controle de dados');
+  await setup(page, preview); await page.goto('/app/data'); await expect(page.locator('.secondary-nav a.active')).toContainText('Controle de dados');
   await page.getByRole('link', {name: 'Reabrir prévia atual da sessão'}).click(); await expect(page).toHaveURL('/app/data/restore');
   await expect(page.getByRole('heading', {name: 'Nenhum registro foi gravado'})).toBeVisible(); await page.reload();
   await page.getByRole('button', {name: 'Reler dados locais', exact: true}).click();

@@ -227,26 +227,24 @@ class DataIntegrationTest {
         }
     }
 
-    @Test void realHttpDownloadValidateAndConfirmUseRenderedCsrfAndRemainOffline() throws Exception {
+    @Test void realHttpDownloadValidateAndConfirmUseSessionCsrfAndRemainOffline() throws Exception {
         seed();
         try (var client = HttpClient.newBuilder().cookieHandler(new CookieManager()).build()) {
-            String base = "http://127.0.0.1:" + port;
-            var download = client.send(HttpRequest.newBuilder(URI.create(base + "/data/export")).GET().build(), HttpResponse.BodyHandlers.ofString());
-            assertThat(download.statusCode()).isEqualTo(200); assertThat(download.headers().firstValue("Cache-Control")).hasValue("no-store");
+            var download = angularGet(client, "/export");
+            assertThat(download.statusCode()).isEqualTo(200);
+            assertThat(download.headers().firstValue("Cache-Control")).hasValue("no-store");
             clean();
-            var page = client.send(HttpRequest.newBuilder(URI.create(base + "/data")).GET().build(), HttpResponse.BodyHandlers.ofString());
-            var action = Pattern.compile("action=\"([^\"]+)\"").matcher(page.body()); assertThat(action.find()).isTrue();
-            String multipart = "--fixture\r\nContent-Disposition: form-data; name=\"file\"; filename=\"private.json\"\r\nContent-Type: application/json\r\n\r\n" + download.body() + "\r\n--fixture--\r\n";
-            var preview = client.send(HttpRequest.newBuilder(URI.create(base + action.group(1).replace("&amp;", "&")))
-                    .header("Content-Type", "multipart/form-data; boundary=fixture").POST(HttpRequest.BodyPublishers.ofString(multipart)).build(), HttpResponse.BodyHandlers.ofString());
-            assertThat(preview.statusCode()).isEqualTo(200); assertThat(jdbc.queryForObject("SELECT count(*) FROM movie", Integer.class)).isZero();
-            var csrf = Pattern.compile("name=\"_csrf\"[^>]*value=\"([^\"]+)\"").matcher(preview.body()); assertThat(csrf.find()).isTrue();
-            String body = "confirmed=true&hash=" + sha256(download.body().getBytes(StandardCharsets.UTF_8)) + "&_csrf=" + URLEncoder.encode(csrf.group(1), StandardCharsets.UTF_8);
-            var confirmed = client.send(HttpRequest.newBuilder(URI.create(base + "/data/restore/confirm"))
-                    .header("Content-Type", "application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
-            assertThat(confirmed.statusCode()).isEqualTo(200); assertThat(confirmed.body()).contains("Restauração concluída");
-            var history = client.send(HttpRequest.newBuilder(URI.create(base + "/history")).GET().build(), HttpResponse.BodyHandlers.ofString());
-            assertThat(history.statusCode()).isEqualTo(200); assertThat(history.body()).contains("Título pessoal fictício");
+            var page = angularGet(client, "");
+            String csrf = JSON.readTree(page.body()).path("csrf").path("token").asText();
+            assertThat(csrf).isNotBlank();
+            String preview = angularPreview(client, csrf, download.body().getBytes(StandardCharsets.UTF_8));
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM movie", Integer.class)).isZero();
+            var confirmed = angularPost(client, "/restore/confirm", csrf, "confirmed=true&previewToken=" + preview, false);
+            assertThat(confirmed.statusCode()).isEqualTo(200);
+            assertThat(JSON.readTree(confirmed.body()).path("saved").asBoolean()).isTrue();
+            var history = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/frontend/history")).GET().build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(history.statusCode()).isEqualTo(200);
+            assertThat(history.body()).contains("Título pessoal fictício");
         }
     }
     HttpResponse<String> angularGet(HttpClient client, String path) throws Exception {

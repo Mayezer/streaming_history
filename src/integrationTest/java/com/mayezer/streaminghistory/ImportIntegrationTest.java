@@ -81,9 +81,9 @@ class ImportIntegrationTest {
         assertThat(report.items().get(9).observedDate()).isEqualTo(LocalDate.of(2069, 1, 1));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM import_item WHERE batch_id = ? AND time_precision = 'DATE' AND completion = 'UNKNOWN'", Long.class, id)).isEqualTo(10);
         assertThat(jdbc.queryForMap("SELECT (SELECT count(*) FROM movie) AS movies, (SELECT count(*) FROM viewing_event) AS events, (SELECT count(*) FROM personal_rating) AS ratings")).isEqualTo(before);
-        mvc.perform(get("/imports/" + id)).andExpect(status().isOk())
+        mvc.perform(get("/api/frontend/imports/" + id)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Título vazio")))
-                .andExpect(content().string(containsString("conclusão desconhecida")));
+                .andExpect(jsonPath("$.batch.total").value(10));
         assertThat(repository.batches(0).items()).extracting(Batch::id).contains(id);
     }
 
@@ -155,11 +155,11 @@ class ImportIntegrationTest {
         assertThat(second.batch().total()).isEqualTo(27);
         assertThat(second.batch().rejected()).isOne();
         assertThat(second.hasNext()).isFalse();
-        mvc.perform(get("/imports/" + id).param("page", "1")).andExpect(status().isOk())
+        mvc.perform(get("/api/frontend/imports/" + id).param("page", "1")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Data inválida")));
-        mvc.perform(multipart("/imports").file(file("Title,Date\nA,1/1/26")).with(csrf())
+        mvc.perform(multipart("/api/frontend/imports").file(file("Title,Date\nA,1/1/26")).with(csrf())
                 .param("source", "NETFLIX").param("format", NetflixCsvParser.FORMAT).param("scope", scope))
-                .andExpect(status().isSeeOther());
+                .andExpect(status().isOk());
     }
 
     @Test void upgradesV4PreservingPersonalDataAndExternalIdentityThenRerunsWithoutChanges() {
@@ -184,19 +184,17 @@ class ImportIntegrationTest {
         } finally { jdbc.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE"); }
     }
 
-    @Test void realHttpMultipartUsesRenderedCsrfActionAndEnforcesContainerSizeLimit() throws Exception {
+    @Test void realHttpMultipartUsesJsonCsrfAndEnforcesContainerSizeLimit() throws Exception {
         try (var client = HttpClient.newBuilder().cookieHandler(new CookieManager()).connectTimeout(Duration.ofSeconds(5)).build()) {
             String base = "http://127.0.0.1:" + port;
-            var page = client.send(HttpRequest.newBuilder(URI.create(base + "/imports")).timeout(Duration.ofSeconds(10)).build(), HttpResponse.BodyHandlers.ofString());
-            var action = Pattern.compile("action=\"([^\"]+)\"").matcher(page.body());
-            assertThat(action.find()).isTrue();
-            URI target = URI.create(base + action.group(1).replace("&amp;", "&"));
+            var page = client.send(HttpRequest.newBuilder(URI.create(base + "/api/frontend/imports")).timeout(Duration.ofSeconds(10)).build(), HttpResponse.BodyHandlers.ofString());
+            String token = HttpContract.csrf(page.body());
+            URI target = URI.create(base + "/api/frontend/imports?_csrf=" + java.net.URLEncoder.encode(token, StandardCharsets.UTF_8));
             String small = multipartBody("Title,Date\nA,1/2/26");
-            assertThat(send(client, URI.create(base + "/imports"), small).statusCode()).isEqualTo(403);
+            assertThat(send(client, URI.create(base + "/api/frontend/imports"), small).statusCode()).isEqualTo(403);
             var response = send(client, target, small);
-            assertThat(response.statusCode()).isEqualTo(303);
-            var location = response.headers().firstValue("Location").orElseThrow();
-            UUID id = UUID.fromString(location.substring(location.lastIndexOf('/') + 1));
+            assertThat(response.statusCode()).isEqualTo(200);
+            UUID id = UUID.fromString(tools.jackson.databind.json.JsonMapper.builder().build().readTree(response.body()).path("batchId").asText());
             assertThat(service.report(id, 0).items().getFirst().observedDate()).isEqualTo(LocalDate.of(2026, 1, 2));
             var large = send(client, target, multipartBody("x".repeat(NetflixCsvParser.MAX_BYTES + 1)));
             assertThat(large.statusCode()).isEqualTo(413);
@@ -215,7 +213,7 @@ class ImportIntegrationTest {
     }
     private static HttpResponse<String> send(HttpClient client, URI target, String body) throws Exception {
         return client.send(HttpRequest.newBuilder(target).timeout(Duration.ofSeconds(30))
-                .header("Accept", "text/html")
+                .header("Accept", "application/json")
                 .header("Content-Type", "multipart/form-data; boundary=fictional-boundary")
                 .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
     }

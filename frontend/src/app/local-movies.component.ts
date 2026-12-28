@@ -64,8 +64,4 @@ export class LocalMoviesComponent {
 
   reload(): void { if (!this.loading()) this.refresh.next(); }
   pageParams(page: number): Params { return { ...this.query(), page }; }
-  classicUrl(): string {
-    const query = new HttpParams({ fromObject: this.query() }).toString();
-    return '/movies/search' + (query ? '?' + query : '');
-  }
 }

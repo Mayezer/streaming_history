@@ -1,0 +1,6 @@
+Locally hosted, unmodified Google Fonts WOFF2 subsets.
+Space Grotesk and Space Mono: SIL Open Font License 1.1; see their OFL files.
+Ubuntu: Ubuntu Font Licence 1.0; see ubuntu-UFL.txt.
+Latin and Latin Extended cover Portuguese UI text. Other scripts use system fallback.
+Source URLs, sizes and SHA-256 checksums are recorded in sources.json.
+No Google Fonts connection is made at application runtime.

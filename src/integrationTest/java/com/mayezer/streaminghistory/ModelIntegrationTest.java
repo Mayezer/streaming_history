@@ -150,13 +150,16 @@ class ModelIntegrationTest {
         assertThat(result.strategies().getLast().items()).extracting(s -> s.candidate().snapshot().film().id())
                 .containsExactly("Q11", "Q12", "Q13");
         try (var client = HttpClient.newHttpClient()) {
-            var page = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/recommendations/comparison"))
+            var page = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/frontend/recommendations/comparison"))
                     .GET().build(), HttpResponse.BodyHandlers.ofString());
             assertThat(page.statusCode()).isEqualTo(200);
             assertThat(page.headers().firstValue("Cache-Control").orElseThrow()).contains("no-store");
-            assertThat(page.body()).contains("Comparação de recomendações", "MAE Ridge", "MAE média do treino",
-                    "general-id-v1", "&lt;Filme fictício&gt;", "não há Precision@K, Recall@K ou ganho")
-                    .doesNotContain("<Filme fictício>", "<form");
+            var contract = JsonMapper.builder().build().readTree(page.body());
+            assertThat(contract.path("model").path("test").path("mae").asDouble()).isEqualTo(models.status().test().mae());
+            assertThat(contract.path("model").path("test").path("meanMae").asDouble()).isEqualTo(models.status().test().meanMae());
+            assertThat(contract.path("strategies").size()).isEqualTo(3);
+            assertThat(page.body()).contains("general-id-v1", "<Filme fictício>").doesNotContain("<form");
+
         }
         assertThat(personalRows()).isEqualTo(before);
         assertThat(training.snapshot().inputs()).isEqualTo(inputs);
@@ -303,9 +306,11 @@ class ModelIntegrationTest {
         assertThat(candidates.recommendations().items()).contains(item);
         assertThat(personalRows()).isEqualTo(before);
         try (var client = HttpClient.newHttpClient()) {
-            var page = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/recommendations")).GET().build(), HttpResponse.BodyHandlers.ofString());
+            var page = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/frontend/recommendations")).GET().build(), HttpResponse.BodyHandlers.ofString());
             assertThat(page.statusCode()).isEqualTo(200);
-            assertThat(page.body()).contains("Interesse registrado em 1 recomendações nesta versão.", "Desfazer interesse", "Já assisti — dar nota");
+            var contract = JsonMapper.builder().build().readTree(page.body());
+            assertThat(contract.path("interestCount").asInt()).isEqualTo(1);
+            assertThat(contract.path("items").toString()).contains("\"interested\":true");
         }
         candidates.undoInterest(id, strategy, saved.id());
         assertThat(candidates.interests(strategy)).isEmpty();
@@ -373,10 +378,11 @@ class ModelIntegrationTest {
         assertThat(history.summary(movie).total()).isOne();
         assertThat(history.viewings(movie, 0).items().getFirst().id()).isEqualTo(event.id());
         try (var client = HttpClient.newHttpClient()) {
-            for (String path : List.of("/movies/" + movie, "/history", "/viewings/" + event.id() + "/edit", "/viewings/" + event.id() + "/delete")) {
+            for (String path : List.of("/api/frontend/movies/" + movie, "/api/frontend/history", "/api/frontend/viewings/" + event.id() + "/edit", "/api/frontend/viewings/" + event.id() + "/delete")) {
                 var page = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path)).GET().build(), HttpResponse.BodyHandlers.ofString());
                 assertThat(page.statusCode()).as(path).isEqualTo(200);
-                assertThat(page.body()).containsAnyOf("Data desconhecida", "Não lembro a data");
+                if (path.endsWith("/history")) assertThat(page.body()).contains("\"lastDate\":null");
+                else assertThat(page.body()).contains("\"observedDate\":null");
             }
         }
     }
@@ -530,13 +536,12 @@ class ModelIntegrationTest {
 
     @Test void realHttpMultipartActivationAndRecommendationsKeepSessionCsrfAndEscapedContributions() throws Exception {
         var client = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
-        URI page = URI.create("http://127.0.0.1:" + port + "/recommendations/model");
+        URI page = URI.create("http://127.0.0.1:" + port + "/api/frontend/recommendations/model");
         var response = client.send(HttpRequest.newBuilder(page).GET().build(), HttpResponse.BodyHandlers.ofString());
         assertThat(response.statusCode()).isEqualTo(200);
-        var token = Pattern.compile("name=\"_csrf\"[^>]*value=\"([^\"]+)\"").matcher(response.body());
-        assertThat(token.find()).isTrue();
+        String token = HttpContract.csrf(response.body());
         String boundary = "fictional-model-boundary";
-        String body = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"_csrf\"\r\n\r\n" + token.group(1)
+        String body = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"_csrf\"\r\n\r\n" + token
                 + "\r\n--" + boundary + "\r\nContent-Disposition: form-data; name=\"reviewed\"\r\n\r\ntrue"
                 + "\r\n--" + boundary + "\r\nContent-Disposition: form-data; name=\"artifact\"; filename=\"model.json\"\r\nContent-Type: application/json\r\n\r\n" + new String(artifact, StandardCharsets.UTF_8)
                 + "\r\n--" + boundary + "\r\nContent-Disposition: form-data; name=\"checksum\"; filename=\"model.json.sha256\"\r\n\r\n" + hash(artifact) + "  model.json\n"
@@ -544,11 +549,14 @@ class ModelIntegrationTest {
         var activated = client.send(HttpRequest.newBuilder(URI.create(page + "/activate"))
                 .header("Content-Type", "multipart/form-data; boundary=" + boundary)
                 .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
-        assertThat(activated.statusCode()).isEqualTo(303);
-        var recommendations = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/recommendations")).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(activated.statusCode()).isEqualTo(200);
+        var recommendations = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/frontend/recommendations")).GET().build(), HttpResponse.BodyHandlers.ofString());
         assertThat(recommendations.statusCode()).isEqualTo(200);
-        assertThat(recommendations.body()).contains("Modelo treinado ativo", "contribuição aprendida", "&lt;Gênero fictício&gt;", "Intercepto:")
-                .doesNotContain("Compartilha gênero", "Sua avaliação usada:", "<Gênero fictício>");
+        var contract = JsonMapper.builder().build().readTree(recommendations.body());
+        assertThat(contract.path("model").path("inUse").asBoolean()).isTrue();
+        assertThat(contract.path("model").path("intercept").isNumber()).isTrue();
+        assertThat(recommendations.body()).contains("<Gênero fictício>", "modelReasons").doesNotContain("<form");
+
     }
 
     @Test void upgradeV8PreservesExistingDataAndStartsWithoutAnActivatedModel() {

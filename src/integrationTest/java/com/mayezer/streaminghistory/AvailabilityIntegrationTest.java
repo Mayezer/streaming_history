@@ -129,15 +129,15 @@ class AvailabilityIntegrationTest {
         assertThatThrownBy(() -> jdbc.update("UPDATE watch_availability SET expires_at = fetched_at WHERE external_id = ?", ID)).isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(() -> jdbc.update("UPDATE watch_availability SET document = NULL WHERE external_id = ?", ID)).isInstanceOf(DataIntegrityViolationException.class);
     }
-    @Test void realMvcFormsHaveCsrfAndSupportHtmlAndFragmentWithoutFetchingDuringGet() throws Exception {
-        String path = "/recommendations/" + ID + "/availability";
-        mvc.perform(get(path)).andExpect(status().isOk()).andExpect(content().string(containsString("Disponibilidade ainda desconhecida")));
+    @Test void jsonFormsHaveCsrfAndDoNotFetchDuringGet() throws Exception {
+        String path = "/api/frontend/recommendations/" + ID + "/availability";
+        mvc.perform(get(path)).andExpect(status().isOk()).andExpect(content().string(containsString("\"known\":false")));
         assertThat(source.requests).isZero();
         mvc.perform(post(path)).andExpect(status().isForbidden());
-        mvc.perform(post(path).with(csrf()).header("X-Availability-Fragment", "true"))
-                .andExpect(status().isOk()).andExpect(content().string(containsString("Serviço fictício — Aluguel")))
-                .andExpect(content().string(containsString("Streaming Availability API by Movie of the Night")));
-        mvc.perform(post(path).with(csrf())).andExpect(status().isOk()).andExpect(content().string(containsString("Voltar às recomendações")));
+        mvc.perform(post(path).with(csrf()).contentType("application/x-www-form-urlencoded").header("X-Availability-Fragment", "true"))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Serviço fictício")))
+                ;
+        mvc.perform(post(path).with(csrf()).contentType("application/x-www-form-urlencoded")).andExpect(status().isOk()).andExpect(content().string(containsString("\"known\":true")));
         assertThat(source.requests).isOne();
     }
     @Test void v7UpgradePreservesEarlierTablesAndCreatesAnEmptyCache() {
@@ -162,17 +162,16 @@ class AvailabilityIntegrationTest {
 
     @Test void realHttpPostUsesSessionCsrfAndPreservesTheLocalRecommendationPage() throws Exception {
         var http = java.net.http.HttpClient.newBuilder().cookieHandler(new java.net.CookieManager()).build();
-        var uri = java.net.URI.create("http://127.0.0.1:" + port + "/recommendations/" + ID + "/availability");
+        var uri = java.net.URI.create("http://127.0.0.1:" + port + "/api/frontend/recommendations/" + ID + "/availability");
         var get = http.send(java.net.http.HttpRequest.newBuilder(uri).GET().build(), java.net.http.HttpResponse.BodyHandlers.ofString());
         assertThat(get.statusCode()).isEqualTo(200);
-        var token = java.util.regex.Pattern.compile("name=\"_csrf\"[^>]*value=\"([^\"]+)\"").matcher(get.body());
-        assertThat(token.find()).isTrue();
+        String token = HttpContract.csrf(get.body());
         var post = http.send(java.net.http.HttpRequest.newBuilder(uri).header("Content-Type", "application/x-www-form-urlencoded")
                 .header("X-Availability-Fragment", "true")
-                .POST(java.net.http.HttpRequest.BodyPublishers.ofString("_csrf=" + java.net.URLEncoder.encode(token.group(1), java.nio.charset.StandardCharsets.UTF_8))).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofString("_csrf=" + java.net.URLEncoder.encode(token, java.nio.charset.StandardCharsets.UTF_8))).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
         assertThat(post.statusCode()).isEqualTo(200);
-        assertThat(post.body()).contains("Serviço fictício — Aluguel", "Onde assistir no Brasil").doesNotContain("<main>");
-        var recommendations = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create("http://127.0.0.1:" + port + "/recommendations")).GET().build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+        assertThat(post.body()).contains("Serviço fictício", "Aluguel").doesNotContain("<main>");
+        var recommendations = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create("http://127.0.0.1:" + port + "/api/frontend/recommendations")).GET().build(), java.net.http.HttpResponse.BodyHandlers.ofString());
         assertThat(recommendations.statusCode()).isEqualTo(200);
         assertThat(source.requests).isOne();
     }

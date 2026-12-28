@@ -21,7 +21,9 @@ test('local search preserves homonyms identity unknown year links and read-only 
     await expect(row.getByRole('link', { name: /Registrar visualização/ })).toHaveAttribute('href', '/app/viewings/new?movieId=' + movie.id);
   }
   await expect(page.locator('.local-movies-list li').last()).toContainText('Ano: desconhecido');
-  await expect(page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Filmes locais', exact: true })).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('button', { name: 'Mais', exact: true }).click();
+  await expect(page.getByRole('navigation', { name: 'Navegação complementar' }).getByRole('link', { name: 'Filmes locais', exact: true })).toHaveAttribute('aria-current', 'page');
+  await page.keyboard.press('Escape');
   expect(requests).toEqual(['/api/frontend/movies/search']);
 });
 
@@ -36,7 +38,7 @@ test('applied filters pagination reload and back forward follow the URL while dr
   await page.getByRole('link', { name: 'Próxima', exact: true }).click();
   await expect(page).toHaveURL(/title=Mesmo&year=2026&page=1$/);
   await page.getByLabel('Título', { exact: true }).fill('Rascunho');
-  await expect(page.getByRole('link', { name: 'Abrir busca clássica' })).toHaveAttribute('href', '/movies/search?title=Mesmo&year=2026&page=1');
+  await expect(page.getByRole('link', { name: /clássic/i })).toHaveCount(0);
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
   await expect(page).toHaveURL(/title=Rascunho&year=2026$/);
   await expect(page.getByRole('heading', { name: 'Resultados locais' })).toBeFocused();
