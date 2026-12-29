@@ -109,3 +109,45 @@ for (const width of [390, 1440]) test(`slow independent reads keep the scene anc
     expect(regionAfter.y).toBeCloseTo(regionBefore.y, 0);
   } finally { releaseOverview(); releaseSuggestions(); }
 });
+
+test('history controls reflow at 200% CSS zoom without clipping the platform field', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1040 });
+  await page.goto('/app/history');
+  await expect(page.locator('.date-reel-trigger')).toHaveCount(2);
+  await page.evaluate(() => document.documentElement.style.zoom = '2');
+  const bounds = (await page.locator('.history-filters').boundingBox())!;
+  const fields = page.locator('.filter-grid input, .filter-grid button');
+  await expect(page.locator('input[name=platform]')).toBeVisible();
+  for (const field of await fields.all()) {
+    const rect = (await field.boundingBox())!;
+    expect(rect.x).toBeGreaterThanOrEqual(bounds.x);
+    expect(rect.x + rect.width).toBeLessThanOrEqual(Math.min(1280, bounds.x + bounds.width));
+  }
+});
+
+test('a missing main bundle has a working retry preserving the path and filters under CSP', async ({ page }) => {
+  const path = '/app/history?from=2026-08-16&page=2';
+  await page.route('**/ui/main-*.js', route => route.abort(), { times: 1 });
+  await page.goto(path);
+  await page.getByRole('button', { name: 'Recarregar página' }).click();
+  await expect(page.locator('main h1')).toBeVisible();
+  await expect(page).toHaveURL(path);
+  await expect(page.locator('.boot-message')).toHaveCount(0);
+});
+
+test('the navigation lens marks an owned route and disappears on unowned detail pages', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/app/catalog/Q9997761');
+  const lens = page.locator('.nav-lens');
+  await expect(lens).toHaveCount(1);
+  await expect(lens).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('link', { name: 'Meu histórico' }).click();
+  await expect(lens).toBeVisible();
+  await expect(lens).toHaveCSS('border-top-width', '2px');
+  await expect(lens).toHaveCSS('border-top-color', 'rgb(124, 212, 253)');
+  await page.goBack();
+  await expect(lens).toBeHidden();
+  await page.goForward();
+  await expect(lens).toBeVisible();
+});

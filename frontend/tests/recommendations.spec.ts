@@ -218,11 +218,14 @@ test('safe failures allow retry and malformed pages allow first-page recovery', 
   await expect(page.locator('main')).not.toContainText('PRIVATE');
   fail = false; await page.getByRole('button', { name: 'Tentar novamente' }).click();
   await expect(page.locator('.discovery-list > li')).toHaveCount(2);
-  await page.goto('/app/recommendations/rewatch?page=bad');
-  await expect(page.getByRole('alert')).toContainText('Esta página não é válida');
-  await expect(page.locator('.discovery-list > li')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Voltar à primeira página' }).click();
-  await expect(page.locator('.discovery-list > li')).toHaveCount(2);
+  for (const path of ['/app/recommendations', '/app/recommendations/rewatch']) {
+    await page.goto(path + '?page=bad');
+    await expect(page.getByRole('alert')).toContainText('Esta página não é válida');
+    await expect(page.locator('.discovery-list > li')).toHaveCount(0);
+    await page.getByRole('link', { name: 'Voltar à primeira página' }).click();
+    await expect(page).toHaveURL(path);
+    await expect(page.locator('.discovery-list > li')).toHaveCount(2);
+  }
 });
 
 test('manual refresh clears old results and reads only the currently applied local page', async ({ page }) => {
@@ -249,18 +252,18 @@ test('manual refresh clears old results and reads only the currently applied loc
   } finally { release!(); }
 });
 
-test('a late page response cannot replace the page restored by browser back', async ({ page }) => {
+for (const rewatch of [false, true]) test(`a late ${rewatch ? 'rewatch' : 'discovery'} response cannot replace the page restored by browser back`, async ({ page }) => {
   let release: (() => void) | undefined;
   const held = new Promise<void>(resolve => { release = resolve; });
   let started = false;
   await page.route('**/api/frontend/recommendations**', async route => {
     const number = Number(new URL(route.request().url()).searchParams.get('page') ?? 0);
     if (number === 1) { started = true; await held; }
-    await route.fulfill({ json: { ...fixture, rewatch: true, number, total: 26, hasNext: number === 0,
+    await route.fulfill({ json: { ...fixture, rewatch, number, total: 26, hasNext: number === 0,
       items: [{ ...item, title: number ? 'Resposta antiga' : 'Resposta atual' }] } });
   });
   try {
-    await page.goto('/app/recommendations/rewatch');
+    await page.goto(rewatch ? '/app/recommendations/rewatch' : '/app/recommendations');
     await expect(page.locator('.discovery-list').getByRole('heading', { level: 3 })).toHaveText('Resposta atual');
     await page.getByRole('link', { name: 'Próxima', exact: true }).click();
     await expect.poll(() => started).toBe(true);

@@ -5,8 +5,8 @@
 <form class="history-filters" action="/app/history" method="get" aria-label="Filtros do histórico" (submit)="apply($event)" (input)="edit($event)" (change)="edit($event)">
   <div class="filter-grid">
     <label class="filter-title">Título<input name="title" type="search" maxlength="300" [value]="draft().title" placeholder="Buscar na sua história"/></label>
-    <label>De<input name="from" type="date" [value]="draft().from"/></label>
-    <label>Até<input name="to" type="date" [value]="draft().to"/></label>
+    <div class="period-field"><label for="history-from">De</label><span class="date-control"><input id="history-from" name="from" type="date" [value]="draft().from"/></span></div>
+    <div class="period-field"><label for="history-to">Até</label><span class="date-control"><input id="history-to" name="to" type="date" [value]="draft().to"/></span></div>
     <label>Plataforma (nome completo)<input name="platform" maxlength="100" [value]="draft().platform"/></label>
   </div>
   <details class="advanced-filters" [open]="advancedOpen()" (toggle)="setAdvanced($event)">

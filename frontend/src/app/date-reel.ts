@@ -17,26 +17,44 @@ const parts = (value: string): Parts => {
 
 function mountDateReel(input: HTMLInputElement): () => void {
   const id = `date-reel-${++serial}`;
-  const original = new Map(['aria-haspopup', 'aria-controls', 'aria-expanded', 'aria-description'].map(name => [name, input.getAttribute(name)]));
+  const description = input.getAttribute('aria-description');
+  const pickerName = `Escolher data — ${input.labels?.[0]?.textContent?.trim() || input.getAttribute('aria-label') || 'Data'}`;
+  const trigger = document.createElement('button');
+  trigger.type = 'button'; trigger.className = 'date-reel-trigger';
+  trigger.setAttribute('aria-label', pickerName);
+  trigger.setAttribute('aria-haspopup', 'dialog'); trigger.setAttribute('aria-expanded', 'false');
+  input.after(trigger);
   input.classList.add('date-reel-input'); input.setAttribute('data-date-reel', '');
-  input.setAttribute('aria-haspopup', 'dialog'); input.setAttribute('aria-expanded', 'false');
   if (!input.hasAttribute('aria-description')) input.setAttribute('aria-description', 'Alt + seta para baixo abre as rodas de data. Você também pode digitar no campo.');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let popup: HTMLDivElement | null = null, draft = parts(input.value), returnFocus = true, dead = false, opened = false;
+  let opener: HTMLElement = input;
   let cleanupColumns: (() => void)[] = [], refreshColumns: (() => void)[] = [], stopColumns: (() => void)[] = [], flushColumns: (() => void)[] = [];
   const invalidSegments = new Set<Unit>();
   let error: HTMLElement, apply: HTMLButtonElement;
   const units: Unit[] = ['day', 'month', 'year'];
-  const months = Array.from({ length: 12 }, (_, index) => new Intl.DateTimeFormat('pt-BR', { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, index, 1))).replace('.', ''));
+  const monthFormat = new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' });
+  const months = Array.from({ length: 12 }, (_, index) => monthFormat.format(new Date(Date.UTC(2024, index, 1))));
   const limits = (unit: Unit): [number, number] => unit === 'day' ? [1, days(draft.year, draft.month)] : unit === 'month' ? [1, 12] : [+(input.min.slice(0, 4) || 1), +(input.max.slice(0, 4) || 9999)];
-  const label = (unit: Unit, value: number) => unit === 'month' ? months[value - 1]! : unit === 'year' ? String(value).padStart(4, '0') : String(value).padStart(2, '0');
+  const label = (unit: Unit, value: number) => unit === 'month' ? months[value - 1]!.slice(0, 3) : unit === 'year' ? String(value).padStart(4, '0') : String(value).padStart(2, '0');
+  const parseSegment = (unit: Unit, text: string): number | null => {
+    const token = text.trim().toLocaleLowerCase('pt-BR');
+    if (/^\d+$/.test(token)) {
+      const value = Number(token), [min, max] = limits(unit);
+      return value >= min && value <= max ? value : null;
+    }
+    if (unit !== 'month' || !token) return null;
+    const matches = months.filter(month => month.startsWith(token));
+    return matches.length === 1 ? months.indexOf(matches[0]!) + 1 : null;
+  };
   const bounded = (unit: Unit, value: number) => {
     const [min, max] = limits(unit);
     return unit === 'year' ? clamp(value, min, max) : min + ((value - min) % (max - min + 1) + max - min + 1) % (max - min + 1);
   };
   const validate = () => {
     const value = iso(draft), invalid = invalidSegments.size > 0 || (input.min && value < input.min) || (input.max && value > input.max);
-    error.textContent = invalidSegments.size ? 'Informe um dia, mês e ano válidos.' : invalid ? `Escolha uma data entre ${input.min || '0001-01-01'} e ${input.max || '9999-12-31'}.` : '';
+    error.textContent = invalidSegments.has('month') ? 'Informe o mês de 1 a 12 ou digite o nome completo.'
+      : invalidSegments.size ? 'Informe um dia, mês e ano válidos.' : invalid ? `Escolha uma data entre ${input.min || '0001-01-01'} e ${input.max || '9999-12-31'}.` : '';
     apply.disabled = !!invalid;
   };
   const update = (unit: Unit, value: number) => {
@@ -54,7 +72,7 @@ function mountDateReel(input: HTMLInputElement): () => void {
     returnFocus = focus;
     opened = false; document.removeEventListener('scroll', position, true);
     if (typeof popup.showPopover === 'function' && popup.matches(':popover-open')) popup.hidePopover();
-    else { popup.hidden = true; input.setAttribute('aria-expanded', 'false'); if (focus && input.isConnected) input.focus({ preventScroll: true }); }
+    else { popup.hidden = true; trigger.setAttribute('aria-expanded', 'false'); if (focus && opener.isConnected) opener.focus({ preventScroll: true }); }
     stopColumns.forEach(stop => stop());
   };
   const commit = (value: string) => {
@@ -84,8 +102,10 @@ function mountDateReel(input: HTMLInputElement): () => void {
       const [min, max] = limits(unit);
       field.setAttribute('aria-valuemin', String(min)); field.setAttribute('aria-valuemax', String(max));
       field.setAttribute('aria-valuenow', String(draft[unit])); field.setAttribute('aria-valuetext', label(unit, draft[unit]));
-      field.value = label(unit, draft[unit]);
-      if (!invalidSegments.has(unit)) field.removeAttribute('aria-invalid');
+      if (!invalidSegments.has(unit)) {
+        field.value = label(unit, draft[unit]);
+        field.removeAttribute('aria-invalid');
+      }
       field.style.color = Math.abs(spring.x) > .01 ? 'transparent' : '';
       for (let index = 0; index < rows.length; index++) {
         const delta = Math.round(spring.x) + index - 4, theta = (delta - spring.x) * DRUM.angle, cos = Math.cos(theta);
@@ -93,7 +113,9 @@ function mountDateReel(input: HTMLInputElement): () => void {
         const row = rows[index]!;
         row.textContent = unit === 'year' && (raw < min || raw > max) ? '' : label(unit, bounded(unit, raw));
         row.style.transform = `translate3d(0,${DRUM.radius * DRUM.row * Math.sin(theta)}px,0) scale(${perspective},${perspective * cos})`;
-        row.style.opacity = Math.abs(theta) < Math.PI / 2 ? `${Math.pow(Math.max(0, cos), DRUM.fade)}` : '0';
+        // At rest the editable field alone renders the selected row, including an empty draft.
+        const covered = delta === 0 && Math.abs(spring.x) <= .01;
+        row.style.opacity = !covered && Math.abs(theta) < Math.PI / 2 ? `${Math.pow(Math.max(0, cos), DRUM.fade)}` : '0';
       }
     };
     const stop = () => { cancelAnimationFrame(frame); frame = previous = 0; goal = spring.x = spring.v = 0; pointer = null; };
@@ -124,12 +146,16 @@ function mountDateReel(input: HTMLInputElement): () => void {
     const typed = () => {
       if (!editing) return;
       editing = false; stop();
-      const number = Number(field.value), month = months.findIndex(text => text.startsWith(field.value.toLowerCase()));
-      if (Number.isInteger(number) && number >= limits(unit)[0] && number <= limits(unit)[1]) update(unit, number);
-      else if (unit === 'month' && month >= 0) update(unit, month + 1);
+      const value = parseSegment(unit, field.value);
+      if (value !== null) update(unit, value);
       else { invalidSegments.add(unit); field.setAttribute('aria-invalid', 'true'); validate(); }
     };
-    const edit = () => { editing = true; stop(); field.style.color = ''; };
+    const edit = () => {
+      editing = true; stop(); field.style.color = '';
+      if (invalidSegments.has(unit) && parseSegment(unit, field.value) !== null) {
+        invalidSegments.delete(unit); field.removeAttribute('aria-invalid'); validate();
+      }
+    };
     const focus = () => field.select();
     const down = (event: PointerEvent) => {
       if (event.button) return; event.preventDefault(); pointer = event.pointerId;
@@ -167,12 +193,13 @@ function mountDateReel(input: HTMLInputElement): () => void {
     refresh();
     cleanupColumns.push(() => { stop(); column.removeEventListener('wheel', wheel); column.removeEventListener('pointerdown', down); column.removeEventListener('pointermove', move); column.removeEventListener('pointerup', up); column.removeEventListener('pointercancel', up); field.removeEventListener('keydown', key); field.removeEventListener('input', edit); field.removeEventListener('change', typed); field.removeEventListener('focus', focus); });
   };
-  const open = () => {
+  const open = (source: HTMLElement = input) => {
     if (dead || input.matches(':disabled') || input.readOnly) return;
+    opener = source;
     if (!popup) {
       popup = document.createElement('div'); popup.id = id; popup.className = 'date-reel-popup'; popup.popover = 'auto';
       popup.setAttribute('role', 'dialog'); popup.setAttribute('aria-modal', 'false'); popup.setAttribute('data-motion-local', '');
-      const title = document.createElement('h3'); title.id = id + '-title'; title.textContent = `Escolher data — ${input.labels?.[0]?.textContent?.trim() || input.getAttribute('aria-label') || 'Data'}`;
+      const title = document.createElement('h3'); title.id = id + '-title'; title.textContent = pickerName;
       popup.setAttribute('aria-labelledby', title.id); popup.append(title);
       const wheels = document.createElement('div'); wheels.className = 'date-reel-wheels'; popup.append(wheels);
       draft = parts(input.value); units.forEach(unit => makeColumn(unit, wheels));
@@ -188,22 +215,25 @@ function mountDateReel(input: HTMLInputElement): () => void {
         }
         if (event.key === 'Escape') { event.stopPropagation(); event.preventDefault(); close(); } });
       popup.addEventListener('toggle', () => {
-        const shown = typeof popup!.showPopover === 'function' ? popup!.matches(':popover-open') : !popup!.hidden; opened = shown; input.setAttribute('aria-expanded', String(shown));
+        const shown = typeof popup!.showPopover === 'function' ? popup!.matches(':popover-open') : !popup!.hidden; opened = shown; trigger.setAttribute('aria-expanded', String(shown));
         if (!shown) document.removeEventListener('scroll', position, true);
-        if (!shown) { stopColumns.forEach(stop => stop()); if (returnFocus && input.isConnected) input.focus({ preventScroll: true }); }
+        if (!shown) { stopColumns.forEach(stop => stop()); if (returnFocus && opener.isConnected) opener.focus({ preventScroll: true }); }
       });
-      document.body.append(popup); input.setAttribute('aria-controls', id);
+      document.body.append(popup); trigger.setAttribute('aria-controls', id);
     }
     returnFocus = true; invalidSegments.clear(); draft = parts(input.value); refreshColumns.forEach(refresh => refresh()); validate();
-    popup.hidden = false; opened = true; position(); if (typeof popup.showPopover === 'function') popup.showPopover(); position();
-    document.addEventListener('scroll', position, true); input.setAttribute('aria-expanded', 'true');
+    popup.hidden = false; opened = true; position();
+    if (typeof popup.showPopover === 'function' && !popup.matches(':popover-open')) popup.showPopover({ source: opener });
+    position();
+    document.addEventListener('scroll', position, true); trigger.setAttribute('aria-expanded', 'true');
     popup.querySelector<HTMLInputElement>('.date-reel-segment')?.focus({ preventScroll: true });
   };
-  const click = (event: MouseEvent) => { event.preventDefault(); open(); };
+  const click = (event: MouseEvent) => { event.preventDefault(); open(event.currentTarget === trigger ? trigger : input); };
   const key = (event: KeyboardEvent) => { if ((event.altKey && event.key === 'ArrowDown') || event.key === 'F4') { event.preventDefault(); open(); } };
   const preference = () => { if (reduced.matches) refreshColumns.forEach(refresh => refresh()); };
   const visibility = () => { if (document.hidden) close(false); };
   const outside = (event: PointerEvent) => { if (popup && !popup.contains(event.target as Node) && event.target !== input) returnFocus = false; };
+  trigger.addEventListener('click', click);
   input.addEventListener('click', click); input.addEventListener('keydown', key);
   window.addEventListener('resize', position); document.addEventListener('visibilitychange', visibility); document.addEventListener('pointerdown', outside, true);
   reduced.addEventListener('change', preference);
@@ -212,7 +242,8 @@ function mountDateReel(input: HTMLInputElement): () => void {
     popup?.remove(); document.removeEventListener('scroll', position, true); input.removeEventListener('click', click); input.removeEventListener('keydown', key);
     window.removeEventListener('resize', position); document.removeEventListener('visibilitychange', visibility); document.removeEventListener('pointerdown', outside, true); reduced.removeEventListener('change', preference);
     input.classList.remove('date-reel-input'); input.removeAttribute('data-date-reel');
-    for (const [name, value] of original) { if (value === null) input.removeAttribute(name); else input.setAttribute(name, value); }
+    trigger.removeEventListener('click', click); trigger.remove();
+    if (description === null) input.removeAttribute('aria-description');
   };
 }
 

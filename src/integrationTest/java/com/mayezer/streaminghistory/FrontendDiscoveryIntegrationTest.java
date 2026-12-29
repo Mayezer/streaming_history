@@ -80,7 +80,7 @@ class FrontendDiscoveryIntegrationTest {
     }
     void parity(boolean rewatch, int page) {
         var expected = rewatch ? candidates.rewatchRecommendations() : candidates.recommendations();
-        var selected = rewatch ? expected.items().stream().skip((long) page * 25).limit(25).toList() : expected.items();
+        var selected = expected.items().stream().skip((long) page * 25).limit(25).toList();
         var result = frontend.recommendations(rewatch, page);
         assertThat(result.items()).extracting(FrontendRecommendations.Item::id)
                 .containsExactlyElementsOf(selected.stream().map(s -> s.candidate().snapshot().film().id()).toList());
@@ -137,6 +137,34 @@ class FrontendDiscoveryIntegrationTest {
         candidates.dismiss(films.get(2).id(), 0L);
         assertThat(frontend.recommendations(false, 0).mode()).isEqualTo("EMPTY");
         parity(false, 0);
+    }
+
+    @Test void discoveryPagesPreserveTheFullRankingAfterExclusionsAndHandleChanges() {
+        var films = IntStream.rangeClosed(1, 54).mapToObj(i -> film(i, i % 2 == 0)).toList();
+        repository.replace(films, Instant.now());
+        local(films.get(1), "10", false);
+        local(films.get(2), null, true);
+        candidates.dismiss(films.get(3).id(), 0L);
+        var before = rows();
+        var seen = new java.util.ArrayList<String>();
+        for (int page = 0; page < 4; page++) {
+            parity(false, page);
+            var result = frontend.recommendations(false, page);
+            assertThat(result.number()).isEqualTo(page);
+            assertThat(result.total()).isEqualTo(51);
+            assertThat(result.hasNext()).isEqualTo(page < 2);
+            assertThat(result.items()).hasSize(page < 2 ? 25 : page == 2 ? 1 : 0);
+            result.items().forEach(item -> seen.add(item.id()));
+        }
+        assertThat(seen).doesNotHaveDuplicates().doesNotContain(films.get(1).id(), films.get(2).id(), films.get(3).id());
+        for (int page : List.of(-1, 1_000_001)) assertThatThrownBy(() -> frontend.recommendations(false, page))
+                .isInstanceOfSatisfying(HistoryProblem.class, problem -> assertThat(problem.status()).isEqualTo(400));
+        assertThat(rows()).isEqualTo(before);
+        candidates.dismiss(seen.getFirst(), 0L);
+        assertThat(frontend.recommendations(false, 1).hasNext()).isFalse();
+        assertThat(frontend.recommendations(false, 2).items()).isEmpty();
+        verifyNoInteractions(wikidata);
+        verify(source, never()).lookup(any());
     }
 
     @Test void rewatchPaginationUsesExactJavaOrderIncludingTiesZeroMissingAndPastTheEnd() {

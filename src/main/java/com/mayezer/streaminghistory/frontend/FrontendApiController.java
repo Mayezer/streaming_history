@@ -18,7 +18,10 @@ public class FrontendApiController {
     }
 
     @GetMapping("/api/frontend/recommendations")
-    FrontendRecommendations recommendations() { return discovery.recommendations(false, 0); }
+    FrontendRecommendations recommendations(@ModelAttribute FrontendRecommendations.Filter filter, BindingResult binding) {
+        if (binding.hasErrors()) throw new HistoryProblem(400, "Página inválida.");
+        return discovery.recommendations(false, filter.pageNumber());
+    }
 
     @GetMapping("/api/frontend/recommendations/rewatch")
     FrontendRecommendations rewatch(@ModelAttribute FrontendRecommendations.Filter filter, BindingResult binding) {

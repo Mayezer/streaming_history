@@ -5,7 +5,7 @@
 a.text-action.text-action:hover, a.button.button:hover, button:hover, .reel-select[aria-pressed="true"], .main-nav a.active, .secondary-nav a.active, .control-nav a.active { text-decoration: none; }
 .reel-select { border: 1px solid var(--control-line); }
 .reel-select[aria-pressed="true"] { border-color: var(--accent); }
-.button.primary, .button.glass, .button.secondary, .reel-control, .reel-select, .close-more { box-shadow: inset 0 1px 1px rgb(255 255 255 / .12), inset 0 -1px 1px rgb(255 255 255 / .035); }
+.button.primary, .button.glass, .button.secondary, .reel-control, .reel-select, .close-more { box-shadow: var(--glass-control-shadow); }
 .more-panel.more-panel[data-morphing] { background: var(--glass-solid); border-color: var(--glass-border); box-shadow: var(--shadow-scene); overflow: hidden; }
 .more-panel.more-panel[data-menu-closing][hidden] { display: block; pointer-events: none; }
 .more-panel.more-panel { will-change: auto; }
@@ -25,17 +25,26 @@ a.text-action.text-action:hover, a.button.button:hover, button:hover, .reel-sele
 .reel-card .film-identity h3 { font-size: clamp(20px, 1.5cqw, 28px); }
 @container (max-width: 959px) { .recent-list.reel-list { --reel-capacity: 2; } }
 @container (max-width: 559px) { .recent-list.reel-list { --reel-capacity: 1; } }
-.spotlight-work app-cinema-camera { z-index: 3; }
-app-film-frame { position: absolute; inset: 0; display: block; overflow: hidden; }
-.film-frame-content { position: absolute; isolation: isolate; inset: 0; display: flex; flex-direction: column; justify-content: end; padding: 32px 32px 32px clamp(160px, 15vw, 250px); }
-.film-frame-ghost { pointer-events: none; }
+.spotlight-work { --camera-width: clamp(135px, 14vw, 220px); }
+.spotlight-work app-cinema-camera { z-index: 3; left: 8px; bottom: 18px; width: var(--camera-width); }
+app-film-frame { position: relative; display: grid; min-width: 0; overflow: hidden; }
+.film-frame-content { position: relative; isolation: isolate; min-width: 0; display: flex; flex-direction: column; justify-content: end; padding: 32px 32px 32px calc(var(--camera-width) + 28px); }
+.film-frame-ghost { position: absolute; inset: 0; pointer-events: none; }
 app-film-frame::after { content: ''; position: absolute; inset: 0 8px; border-inline: 5px solid transparent; border-image: repeating-linear-gradient(0deg, var(--accent-edge) 0 4px, transparent 4px 14px) 5; pointer-events: none; opacity: .35; }
-@media (max-width: 1100px) { .film-frame-content { padding-left: 205px; } }
-@media (max-width: 600px) { .film-frame-content { padding: 175px 16px 16px; } }
+@container spotlight (max-width: 540px) {
+  .spotlight-work app-cinema-camera { top: 5px; bottom: auto; left: 20px; width: 125px; }
+  .film-frame-content { padding: 175px 16px 16px; }
+  .spotlight-identity { padding-top: 16px; }
+  .spotlight-work h2 { font-size: clamp(1.75rem, 8cqi, var(--text-display)); }
+}
 @media (prefers-reduced-transparency: reduce) { .reel-film { background-color: var(--surface-low); } }
 @media (forced-colors: active) { .reel-film, app-film-frame::after { display: none; } }
 /* Date Reel: the original drum geometry in the project's own palette. */
-input.date-reel-input { padding-right: 44px; background-image: url('/ui/images/date-reel.svg'); background-position: right 12px center; background-size: 20px; background-repeat: no-repeat; cursor: pointer; }
+.date-control { display: block; position: relative; min-width: 0; }
+.assessment-fields .date-control { max-width: 300px; }
+.date-control input.date-reel-input[type=date] { padding-inline-end: 44px; cursor: pointer; }
+.date-reel-trigger { position: absolute; inset-inline-end: 0; top: 0; width: 44px; height: 100%; padding: 0; border: 0; border-radius: var(--input-radius); background: transparent url('/ui/images/date-reel.svg') center / 20px no-repeat; }
+.date-reel-input:is(:disabled, [readonly]) + .date-reel-trigger { display: none; }
 input.date-reel-input::-webkit-calendar-picker-indicator { display: none; }
 .date-reel-popup { position: fixed; inset: auto; margin: 0; padding: 18px; border: 1px solid var(--glass-border); border-radius: 24px; background: var(--glass-solid); color: var(--ink); box-shadow: var(--shadow-scene); overflow: auto; z-index: 100; }
 .date-reel-popup::backdrop { background: transparent; }

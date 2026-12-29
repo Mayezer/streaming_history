@@ -2,6 +2,7 @@ import { afterNextRender, Component, DestroyRef, ElementRef, HostListener, injec
 import { NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { IconComponent } from './icon.component';
+import { FilmAutoplay } from './film-autoplay';
 
 @Component({
   selector: 'app-root',
@@ -12,6 +13,7 @@ export class AppComponent {
   private readonly injector = inject(Injector);
   private activated = false;
   readonly menuOpen = signal(false);
+  readonly autoplay = inject(FilmAutoplay);
   readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
   readonly content = viewChild<ElementRef<HTMLElement>>('content');
   readonly morePanel = viewChild<ElementRef<HTMLElement>>('morePanel');

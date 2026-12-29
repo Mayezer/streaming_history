@@ -81,7 +81,7 @@ for (const mode of Object.keys(paths) as (keyof typeof paths)[]) test(`optical $
         await expect(page.locator('.assessment-current')).toContainText(mode === 'local' ? 'Deslike' : 'Sem avaliação');
         await expect(page.locator('#assessment-effect')).toContainText(mode === 'local' ? 'não registra consumo' : 'Será registrada a primeira visualização');
         if (mode === 'local') await expect(page.locator('.reaction-button[aria-pressed=true] small')).toHaveText('Atual');
-        else await expect(page.getByLabel('Data em que assisti (opcional)')).toHaveValue('');
+        else await expect(page.getByLabel('Data em que assisti (opcional)', { exact: true })).toHaveValue('');
       }
     } else if (mode === 'feedback') {
       await expect(page.locator('.feedback-work h3')).toHaveText([rating.title!, rating.title!, 'Título desconhecido']);

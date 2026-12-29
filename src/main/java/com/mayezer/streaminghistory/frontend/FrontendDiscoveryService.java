@@ -15,6 +15,7 @@ import static com.mayezer.streaminghistory.frontend.FrontendRecommendations.*;
 
 @Service
 public class FrontendDiscoveryService {
+    private static final int PAGE_SIZE = 25;
     private final CandidateService candidates;
     private final AvailabilityService availability;
 
@@ -28,7 +29,11 @@ public class FrontendDiscoveryService {
         if (page < 0 || page > 1_000_000) throw new HistoryProblem(400, "Página inválida.");
         var ranking = rewatch ? candidates.rewatchRecommendations() : candidates.recommendations();
         var pool = ranking.pool();
-        var selected = rewatch ? ranking.items().stream().skip((long) page * 25).limit(25).toList() : ranking.items();
+        // Preserve the global ranking and exclusions. Expand reasons and cache entries only for this page.
+        int total = ranking.items().size();
+        int start = Math.min(page * PAGE_SIZE, total);
+        int end = Math.min(start + PAGE_SIZE, total);
+        var selected = ranking.items().subList(start, end);
         var interests = candidates.interests(ranking.strategy());
         var cached = availability.cached(selected.stream().map(item -> item.candidate().snapshot().film().id()).toList());
         var items = selected.stream().map(item -> {
@@ -58,7 +63,7 @@ public class FrontendDiscoveryService {
                 && !refresh.succeededAt().plusSeconds(86400).isAfter(pool.generatedAt());
         return new FrontendRecommendations(rewatch, ranking.mode().name(), ranking.strategy(), model, learning,
                 new Pool(pool.total(), pool.items().size(), pool.unresolved(), state, stale, pool.generatedAt()), items,
-                rewatch ? page : 0, ranking.items().size(), rewatch && (long) (page + 1) * 25 < ranking.items().size(),
+                page, total, end < total,
                 interests.size(), candidates.enabled(), candidates.running());
     }
 

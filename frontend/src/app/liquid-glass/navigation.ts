@@ -21,6 +21,7 @@ export function mountNavigation(nav: HTMLElement): () => void {
     slots: controls.map(el => ({ x: vertical ? el.offsetTop + el.offsetHeight / 2 : el.offsetLeft + el.offsetWidth / 2,
       w: (vertical ? el.offsetHeight : el.offsetWidth) + 8 })),
   });
+  pill.hidden = selected() < 0;
   const motion = createTabBarMotion(measure(), Math.max(0, selected()));
   const surface = mountSurface(nav, { floating: true, flash: .45 });
   const tab = { up: 0, size: 0 };
@@ -33,6 +34,7 @@ export function mountNavigation(nav: HTMLElement): () => void {
   const draw = (stamp: number) => {
     frame = 0;
     if (dead || document.hidden) return;
+    pill.hidden = pointer === null && selected() < 0;
     const dt = Math.min(.032, previous ? (stamp - previous) / 1000 : 1 / 60); previous = stamp;
     if (reduced.matches) { motion.release(false); motion.rest(Math.max(0, selected())); }
     const state = motion.step(dt), across = measure().h;

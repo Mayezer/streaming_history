@@ -10,7 +10,8 @@
   --slate-400: #889298;
   --slate-200: #bec8ce;
   --slate-100: #e0e3e6;
-  --cyan-100: #c6ebff;
+  --cyan-100-rgb: 198 235 255;
+  --cyan-100: rgb(var(--cyan-100-rgb));
   --cyan-300: #7cd4fd;
   --cyan-800: #003547;
   --blue-200: #abcbdd;
@@ -56,6 +57,7 @@
   --ink: var(--slate-100);
   --muted: var(--slate-200);
   --accent: var(--cyan-100);
+  --navigation-indicator: var(--cyan-300);
   --accent-hover: var(--cyan-300);
   --on-accent: var(--cyan-800);
   --secondary: var(--blue-200);
@@ -91,6 +93,48 @@
   --input-border: var(--control-line);
   --input-radius: var(--radius-control);
   --poster-background: var(--surface-high);
+
+  /* Shared illumination. Motion supplies the live press intensity on each control. */
+  --glass-light-rgb: 255 255 255;
+  --glass-rim: inset 0 1px 1px rgb(var(--glass-light-rgb) / .12);
+  --glass-control-shadow: var(--glass-rim), inset 0 -1px 1px rgb(var(--glass-light-rgb) / .035);
+  --glass-motion-shadow: inset 0 1px 1px rgb(var(--glass-light-rgb) / .1), inset 0 -1px 1px rgb(var(--glass-light-rgb) / .04);
+  --projector-beam: linear-gradient(90deg, rgb(var(--cyan-100-rgb) / .26), rgb(var(--cyan-100-rgb) / .065) 65%, transparent);
+
+  /* Local SVG artwork shared by the dashboard and discovery projector. */
+  --camera-metal-light: #5b6c73;
+  --camera-metal-mid: #25343c;
+  --camera-metal-dark: #10191e;
+  --camera-leg-light: #96abb5;
+  --camera-leg-dark: #32444e;
+  --camera-lens-core: #e9f8ff;
+  --camera-lens-light: #a7dff8;
+  --camera-lens-edge: #314f60;
+  --camera-shadow: #02070a;
+  --camera-leg-outline: #091014;
+  --camera-leg-brace: #667d89;
+  --camera-head: #263b46;
+  --camera-head-edge: #718b98;
+  --camera-finder: #22343f;
+  --camera-housing-edge: #8ca3ad;
+  --camera-panel: #17252d;
+  --camera-panel-edge: #485e69;
+  --camera-vent: #718792;
+  --camera-indicator: #b6cfdb;
+  --camera-barrel: #253f4f;
+  --camera-barrel-edge: #91afbe;
+  --camera-lens-housing: #102b3a;
+  --camera-top: #20313a;
+  --camera-top-edge: #647d89;
+  --camera-reel: #20323d;
+  --camera-reel-edge: #a1bac7;
+  --camera-spool-edge: #516c7b;
+  --camera-perforation: #0b151c;
+  --camera-perforation-edge: #536f7e;
+  --camera-hub: #aac5d3;
+  --camera-rear-reel: #263d49;
+  --camera-bridge: #526d7c;
+  --camera-badge: #afc7d3;
 
   --rail-width: 80px;
   --rail-gap: 24px;

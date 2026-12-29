@@ -128,6 +128,7 @@ for (const count of [0, 1, 2]) test(`${count} recent films stay honest without d
   await open(page, recent.slice(0, count)); await freeze(page);
   await expect(page.locator('.reel-card')).toHaveCount(count);
   await expect(page.locator('.reel-controls')).toHaveCount(count > 1 ? 1 : 0);
+  await expect(page.getByRole('group', { name: 'Controles do rolo' })).toHaveCount(count > 1 ? 1 : 0);
   if (count === 0) await expect(page.getByRole('heading', { name: 'Sua primeira sessão começa aqui.' })).toBeVisible();
   if (count === 1) {
     await page.clock.runFor(30_000); await expect(selected(page)).toContainText(recent[0].title);
@@ -241,4 +242,34 @@ test('leaving the start page cancels both pending reads without a late screen up
   await expect(page.getByRole('heading', { name: 'Estatísticas', exact: true })).toBeVisible();
   release(); await expect(page.locator('app-dashboard')).toHaveCount(0);
   await expect(page.locator('main')).not.toContainText(suggestions.items[0].title); expect(failures).toEqual([]);
+});
+
+test('Mais remembers disabled autoplay across reloads while manual changes remain available', async ({ page }) => {
+  await open(page);
+  const menu = page.getByRole('button', { name: 'Mais', exact: true });
+  const preference = page.getByRole('checkbox', { name: 'Avançar filmes automaticamente' });
+  await menu.click();
+  await expect(preference).toBeChecked();
+  await preference.uncheck();
+  await page.reload();
+  await menu.click();
+  await expect(preference).not.toBeChecked();
+  await page.keyboard.press('Escape');
+  await region(page).scrollIntoViewIfNeeded();
+  await page.mouse.move(0, 0);
+  await freeze(page);
+  await page.clock.runFor(11_000);
+  await expect(selected(page)).toContainText('Memória fictícia 1');
+  await expect(page.locator('.is-projecting, .is-running')).toHaveCount(0);
+  await region(page).getByRole('button', { name: 'Próximo filme' }).press('Enter');
+  await page.clock.runFor(32);
+  await expect(selected(page)).toContainText('Memória fictícia 2');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await menu.press('Enter');
+  await page.clock.runFor(32);
+  await preference.press('Space');
+  await page.keyboard.press('Escape');
+  await page.clock.runFor(11_000);
+  await expect(selected(page)).toContainText('Memória fictícia 2');
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
 });

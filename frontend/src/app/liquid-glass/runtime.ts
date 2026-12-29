@@ -9,7 +9,7 @@ export function mountLiquidGlass(root: HTMLElement): () => void {
   const colors = matchMedia('(forced-colors: active)');
   const surfaces = new Map<HTMLElement, GlassSurface>();
   let dead = false, navCleanup: (() => void) | undefined, menuCleanup: (() => void) | undefined;
-  const selector = 'button:not(.menu-backdrop):not(.more-toggle), a.button, a.text-action, .discovery-tabs a, .control-nav a';
+  const selector = 'button:not(.menu-backdrop, .more-toggle, .date-reel-trigger, .skip-link), a.button, a.text-action, .discovery-tabs a, .control-nav a';
   const enabled = () => !transparency.matches && !colors.matches;
   const scan = () => {
     if (dead) return;

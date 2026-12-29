@@ -7,7 +7,7 @@
 <div class="data-region" [attr.aria-busy]="loading()">
   @if (loading()) { <div class="loading-state" role="status"><span class="loading-dot" aria-hidden="true"></span>Consultando recomendações e disponibilidade em cache…</div> }
   @if (failure(); as failed) {
-    <div class="error-state" role="alert"><h3>{{ failed === 'page' ? 'Esta página não é válida.' : 'As recomendações não carregaram.' }}</h3><p>{{ failed === 'page' ? 'Escolha a primeira página para consultar os filmes para rever.' : 'Confira se o banco local está disponível e tente novamente.' }}</p><button class="button primary" type="button" (click)="reload()">Tentar novamente</button>@if (rewatch) { <a class="text-action" routerLink="/recommendations/rewatch">Voltar à primeira página</a> }</div>
+    <div class="error-state" role="alert"><h3>{{ failed === 'page' ? 'Esta página não é válida.' : 'As recomendações não carregaram.' }}</h3><p>{{ failed === 'page' ? 'Escolha a primeira página para consultar a lista.' : 'Confira se o banco local está disponível e tente novamente.' }}</p><button class="button primary" type="button" (click)="reload()">Tentar novamente</button>@if (rewatch || failed === 'page') { <a class="text-action" [routerLink]="destination">Voltar à primeira página</a> }</div>
   }
   @if (data(); as report) {
     @if (spotlight(); as film) {
@@ -20,7 +20,7 @@
             <app-film-frame [frameId]="film.id" [direction]="spotlightDirection()">
             <img class="spotlight-art" src="/ui/images/clapperboard.svg" width="720" height="480" alt="" aria-hidden="true"/>
             <div class="spotlight-identity">
-              <p class="spotlight-position">Filme {{ report.number * 25 + spotlightIndex() + 1 | number:'1.0-0':'pt' }} da lista <span>{{ film.id }}</span></p>
+              <p class="spotlight-position">Filme {{ offset() + spotlightIndex() + 1 | number:'1.0-0':'pt' }} da lista <span>{{ film.id }}</span></p>
               <h2 id="spotlight-title">{{ film.title ?? 'Título desconhecido' }}</h2>
               <p class="spotlight-facts"><span>{{ film.metadata.year ?? 'Ano desconhecido' }}</span><span>{{ film.metadata.runtimeMinutes !== null ? film.metadata.runtimeMinutes + ' min' : 'Duração desconhecida' }}</span></p>
               @if (rewatch) { <p class="spotlight-rating">Minha avaliação: {{ film.ratingLabel }}</p> }
@@ -62,7 +62,9 @@
             </div>
           </div>
         </div>
-        <app-film-reel #discoveryReel [items]="reelItems()" [label]="rewatch ? 'Histórias para reencontrar no rolo' : 'Sugestões no rolo'" reelId="recommendations-reel"
+        <button class="skip-link" type="button" (click)="focusFilm(0)">Ir para a lista de filmes</button>
+        <app-film-reel [items]="reelItems()" [label]="rewatch ? 'Histórias para reencontrar no rolo' : 'Sugestões no rolo'" reelId="recommendations-reel"
+          [offset]="offset()" [total]="report.total" [activeIndex]="spotlightIndex()" (pageStep)="movePage($event)"
           [suspended]="galleryHovered() || galleryFocused()" (selectionChange)="selectSpotlight($event)"/>
       </section>
     }
@@ -90,38 +92,46 @@
         @if (report.learning.enabled && report.learning.updatedAt) { <p>Aprendizado atualizado em {{ report.learning.updatedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC).</p> }
       </details>
     </section>
-    <p class="discovery-count" role="status">{{ report.total | number:'1.0-0':'pt' }} filme(s) nesta lista.@if (rewatch) { Página {{ report.number + 1 | number:'1.0-0':'pt' }}. }</p>
+    <p class="discovery-count" role="status">{{ report.total | number:'1.0-0':'pt' }} filme(s) nesta lista.@if (rewatch || pageCount() > 1) { Página {{ report.number + 1 | number:'1.0-0':'pt' }}. }</p>
     @if (report.items.length === 0) {
       <div class="empty-state"><app-icon name="film"/>
-        @if (report.total > 0 && report.number > 0) { <h3>Esta página ficou sem filmes.</h3><p>A lista pode ter mudado. Volte à primeira página para consultar as recomendações atuais.</p><a class="button primary" routerLink="/recommendations/rewatch">Voltar à primeira página</a> }
+        @if (report.number > 0) { <h3>Esta página ficou sem filmes.</h3><p>A lista pode ter mudado. Volte à primeira página para consultar as recomendações atuais.</p><a class="button primary" [routerLink]="destination">Voltar à primeira página</a> }
         @else if (rewatch) { <h3>Ainda não há filmes para rever.</h3><p>A lista reúne filmes avaliados ou com atividade e identidade Wikidata nos metadados locais. Confira os vínculos e os filmes sem interesse.</p><a class="button secondary" routerLink="/history">Consultar histórico</a> }
         @else { <h3>Nenhum candidato elegível agora.</h3><p>Isso não significa que você já viu todos os filmes. Confira o estado do catálogo, as identidades e as exclusões. A atualização externa exige uma ação explícita nos controles de descoberta.</p><a class="button secondary" routerLink="/catalog/update">Abrir controles de descoberta</a> }
       </div>
     } @else {
-      <ol class="discovery-list" [start]="report.number * 25 + 1" aria-label="Filmes em ordem de recomendação">
+      <ol class="discovery-list" [start]="offset() + 1" [style.--rank-digits]="(offset() + report.items.length).toString().length" aria-label="Filmes em ordem de recomendação">
         @for (film of report.items; track film.id) {
-          <li><article [attr.aria-labelledby]="'film-' + film.id">
-            <header class="discovery-film-heading"><div><h3 [id]="'film-' + film.id"><a [routerLink]="['/catalog', film.id]">{{ film.title ?? 'Título desconhecido' }}</a></h3><p>{{ film.metadata.year ?? 'Ano desconhecido' }}<span class="discovery-id">{{ film.id }}</span>@if (film.interested) { <span class="interest-label">Interesse registrado</span> }</p></div><div class="discovery-score"><span>{{ report.model?.inUse ? 'Score do modelo' : 'Afinidade' }}</span><strong>{{ film.score | number:'1.4-4':'pt' }}</strong>@if (rewatch) { <span>Minha avaliação: {{ film.ratingLabel }}</span> }</div></header>
+          <li [attr.aria-posinset]="offset() + $index + 1" [attr.aria-setsize]="report.total"><article [attr.aria-labelledby]="'film-' + film.id">
+            <header class="discovery-film-heading"><div><h3 [id]="'film-' + film.id"><a #filmLink [routerLink]="['/catalog', film.id]">{{ film.title ?? 'Título desconhecido' }}</a></h3><p>{{ film.metadata.year ?? 'Ano desconhecido' }}<span class="discovery-id">{{ film.id }}</span>@if (film.interested) { <span class="interest-label">Interesse registrado</span> }</p></div><div class="discovery-score"><span>{{ report.model?.inUse ? 'Score do modelo' : 'Afinidade' }}</span><strong>{{ film.score | number:'1.4-4':'pt' }}</strong>@if (rewatch) { <span>Minha avaliação: {{ film.ratingLabel }}</span> }</div></header>
             <div class="discovery-reasons"><ng-container [ngTemplateOutlet]="filmReasons" [ngTemplateOutletContext]="{$implicit: film}"/></div>
-            <details class="discovery-details"><summary>Metadados e disponibilidade BR<span>{{ film.metadata.stale ? 'Metadados desatualizados' : 'Metadados em cache' }}</span></summary>
-              <div class="discovery-detail-grid">
-                <section [attr.aria-labelledby]="'metadata-' + film.id"><h4 [id]="'metadata-' + film.id">Sobre o filme</h4>
-                  <dl class="discovery-metadata"><div><dt>Título declarado na fonte</dt><dd>{{ film.metadata.sourceTitle ?? 'Desconhecido' }}</dd></div><div><dt>Duração</dt><dd>{{ film.metadata.runtimeMinutes !== null ? film.metadata.runtimeMinutes + ' min' : 'Desconhecida' }}</dd></div><div><dt>Descrição da fonte</dt><dd>{{ film.metadata.description ?? 'Desconhecida' }}</dd></div><div><dt>Gêneros</dt><dd>@for (genre of film.metadata.genres; track $index) { <span class="metadata-feature">{{ genre.label ?? genre.id }}@if (genre.label) { ({{ genre.id }}) }</span> } @empty { Desconhecidos }</dd></div><div><dt>Direção</dt><dd>@for (director of film.metadata.directors; track $index) { <span class="metadata-feature">{{ director.label ?? director.id }}@if (director.label) { ({{ director.id }}) }</span> } @empty { Desconhecida }</dd></div></dl>
-                  <p>Fonte: Wikidata, dados estruturados CC0. Revisão: {{ film.metadata.revision }}. Sinopse, palavras-chave e classificação indicativa BR não são fornecidas por esta integração.</p>
-                  <p>Metadados consultados em {{ film.metadata.fetchedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC). Validade até {{ film.metadata.expiresAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC).</p>
-                  @if (film.metadata.stale) { <p class="cache-warning">Cache desatualizado. Dados anteriores preservados; os metadados podem ter mudado.</p> }
-                </section>
-                <section [attr.aria-labelledby]="'availability-' + film.id"><h4 [id]="'availability-' + film.id">Onde assistir no Brasil</h4>
-                  <ng-container [ngTemplateOutlet]="filmAvailability" [ngTemplateOutletContext]="{$implicit: film, page: report.number}"/>
-                </section>
-              </div>
+            <details #details class="discovery-details" (toggle)="toggleDetails(film.id, details.open)"><summary>Metadados e disponibilidade BR<span>{{ film.metadata.stale ? 'Metadados desatualizados' : 'Metadados em cache' }}</span></summary>
+              @if (expanded().has(film.id)) {
+                <div class="discovery-detail-grid">
+                  <section><h4>Sobre o filme</h4>
+                    <dl class="discovery-metadata"><div><dt>Título declarado na fonte</dt><dd>{{ film.metadata.sourceTitle ?? 'Desconhecido' }}</dd></div><div><dt>Duração</dt><dd>{{ film.metadata.runtimeMinutes !== null ? film.metadata.runtimeMinutes + ' min' : 'Desconhecida' }}</dd></div><div><dt>Descrição da fonte</dt><dd>{{ film.metadata.description ?? 'Desconhecida' }}</dd></div><div><dt>Gêneros</dt><dd>@for (genre of film.metadata.genres; track $index) { <span class="metadata-feature">{{ genre.label ?? genre.id }}@if (genre.label) { ({{ genre.id }}) }</span> } @empty { Desconhecidos }</dd></div><div><dt>Direção</dt><dd>@for (director of film.metadata.directors; track $index) { <span class="metadata-feature">{{ director.label ?? director.id }}@if (director.label) { ({{ director.id }}) }</span> } @empty { Desconhecida }</dd></div></dl>
+                    <p>Fonte: Wikidata, dados estruturados CC0. Revisão: {{ film.metadata.revision }}. Sinopse, palavras-chave e classificação indicativa BR não são fornecidas por esta integração.</p>
+                    <p>Metadados consultados em {{ film.metadata.fetchedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC). Validade até {{ film.metadata.expiresAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC).</p>
+                    @if (film.metadata.stale) { <p class="cache-warning">Cache desatualizado. Dados anteriores preservados; os metadados podem ter mudado.</p> }
+                  </section>
+                  <section><h4>Onde assistir no Brasil</h4>
+                    <ng-container [ngTemplateOutlet]="filmAvailability" [ngTemplateOutletContext]="{$implicit: film, page: report.number}"/>
+                  </section>
+                </div>
+              }
             </details>
             <div class="discovery-actions">@if (film.localId) { <a class="text-action" [routerLink]="['/movies', film.localId]">Abrir filme local</a> }<a class="button secondary" [routerLink]="['/recommendations', film.id, 'rating']" [queryParams]="{rewatch: rewatch, page: report.number}">{{ rewatch ? 'Alterar minha avaliação' : 'Já assisti — dar nota' }}</a><a class="text-action" [routerLink]="['/recommendations', film.id, 'preferences']" [queryParams]="{rewatch: rewatch, page: report.number}">Interesse e desinteresse<app-icon name="arrow"/></a></div>
           </article></li>
         }
       </ol>
+      @if (report.number > 0 || report.hasNext) {
+        <nav class="history-pagination" [attr.aria-label]="rewatch ? 'Paginação dos filmes para rever' : 'Paginação da descoberta'">
+          @if (report.number > 0) { <a class="button secondary" [routerLink]="destination" [queryParams]="{page: report.number - 1}">Anterior</a> }
+          <span>Página {{ report.number + 1 | number:'1.0-0':'pt' }} de {{ pageCount() | number:'1.0-0':'pt' }}</span>
+          @if (report.hasNext) { <a class="button secondary" [routerLink]="destination" [queryParams]="{page: report.number + 1}">Próxima</a> }
+        </nav>
+      }
     }
-    @if (rewatch && (report.number > 0 || report.hasNext)) { <nav class="history-pagination" aria-label="Paginação dos filmes para rever">@if (report.number > 0) { <a class="button secondary" routerLink="/recommendations/rewatch" [queryParams]="{page: report.number - 1}">Anterior</a> }<span>Página {{ report.number + 1 | number:'1.0-0':'pt' }}</span>@if (report.hasNext) { <a class="button secondary" routerLink="/recommendations/rewatch" [queryParams]="{page: report.number + 1}">Próxima</a> }</nav> }
     <section class="discovery-catalog" aria-labelledby="catalog-status-title"><h2 id="catalog-status-title">{{ rewatch ? 'Cobertura da lista' : 'Estado do catálogo' }}</h2>
       @if (!rewatch) {
         <p>{{ report.pool.total | number:'1.0-0':'pt' }} filme(s) no conjunto; {{ report.pool.eligible | number:'1.0-0':'pt' }} candidato(s) após exclusões.</p>

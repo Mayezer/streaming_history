@@ -4,9 +4,11 @@ import { provideRouter, withInMemoryScrolling } from '@angular/router';
 import { AppComponent } from './app/app.component';
 import { routes } from './app/routes';
 
+const recovery = document.querySelector('form.boot-message');
 bootstrapApplication(AppComponent, {
   providers: [provideHttpClient(), provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }))],
 }).catch(() => {
-  // Keep the static recovery link if initialization fails; never expose exception details.
+  // Bootstrap may already have cleared the host. Keep recovery independent of Angular.
+  if (recovery) document.querySelector('app-root')?.replaceChildren(recovery);
   document.title = 'Interface indisponível — Streaming History';
 });

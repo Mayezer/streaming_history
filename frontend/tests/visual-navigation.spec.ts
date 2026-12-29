@@ -108,6 +108,25 @@ for (const width of [390, 1440]) test(`keyboard order disclosure and skip link r
   await expect(page.locator('main')).toBeFocused(); await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 });
 
+test('Statistics uses its full visible name for keyboard and voice navigation', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/app/');
+  const statistics = page.getByRole('navigation', { name: 'Navegação principal' })
+    .getByRole('link', { name: 'Estatísticas', exact: true });
+  await expect(statistics).toHaveText('Estatísticas', { useInnerText: true });
+  await page.evaluate(() => document.fonts.ready);
+  await statistics.press('Enter');
+  await expect(statistics).toHaveAttribute('aria-current', 'page');
+  for (const width of [320, 360, 375, 376, 390, 768, 901, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(statistics).toBeInViewport();
+    const wrapped = await page.locator('.main-nav a > span, .more-toggle > span').evaluateAll(labels =>
+      labels.filter(el => el.clientHeight > parseFloat(getComputedStyle(el).lineHeight) + 1 ||
+        el.scrollWidth > el.clientWidth).map(el => el.textContent));
+    expect(wrapped, `Wrapped or clipped label at ${width}px`).toEqual([]);
+  }
+});
+
 test('rail dock and Mais fit all six widths and short viewports with reachable 44px controls', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/app/'); await page.evaluate(() => document.fonts.ready);

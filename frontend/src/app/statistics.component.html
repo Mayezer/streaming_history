@@ -3,8 +3,8 @@
 
 </div>
 <form class="statistics-filters" action="/app/statistics" method="get" aria-label="Período das estatísticas" (submit)="apply($event)" (input)="edit($event)" (change)="edit($event)">
-  <label>De<input name="from" type="date" min="0001-01-01" max="9999-12-31" [value]="draft().from" aria-describedby="period-help"/></label>
-  <label>Até<input name="to" type="date" min="0001-01-01" max="9999-12-31" [value]="draft().to" aria-describedby="period-help"/></label>
+  <div class="period-field"><label for="statistics-from">De</label><span class="date-control"><input id="statistics-from" name="from" type="date" min="0001-01-01" max="9999-12-31" [value]="draft().from" aria-describedby="period-help"/></span></div>
+  <div class="period-field"><label for="statistics-to">Até</label><span class="date-control"><input id="statistics-to" name="to" type="date" min="0001-01-01" max="9999-12-31" [value]="draft().to" aria-describedby="period-help"/></span></div>
   <button class="button primary" type="submit">Aplicar período</button>
   <a class="text-action" routerLink="/statistics" (click)="resetDraft()">Limpar período</a>
   <p id="period-help" class="filter-help">As duas datas estão incluídas. Deixe uma ou ambas vazias para ampliar o período.</p>

@@ -37,7 +37,7 @@ test('local reactions preserve zero versus absence and Java choices without writ
   await expect(page.getByRole('button', { name: 'Deslike', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.reaction-button')).toHaveCount(4);
   await expect(page.locator('#assessment-effect')).toContainText('não registra consumo');
-  await expect(page.getByLabel('Data em que assisti (opcional)')).toHaveCount(0);
+  await expect(page.getByLabel('Data em que assisti (opcional)', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Remover avaliação', exact: true })).toBeVisible();
   expect(posts).toEqual([]); expect(errors).toEqual([]);
   expect(await page.evaluate(() => (window as unknown as { violations: string[] }).violations)).toEqual([]);
@@ -83,10 +83,10 @@ test('discovery explicitly describes first viewing unknown date and preserves re
   });
   await page.goto('/app/recommendations/Q9998871/rating?rewatch=true&page=2');
   await expect(page.locator('#assessment-effect')).toContainText('primeira visualização');
-  await expect(page.getByLabel('Data em que assisti (opcional)')).toHaveValue(''); expect(posts).toHaveLength(0);
+  await expect(page.getByLabel('Data em que assisti (opcional)', { exact: true })).toHaveValue(''); expect(posts).toHaveLength(0);
   await page.getByRole('button', {name: 'Uma vez só', exact: true}).click();
   await expect(page.locator('.form-feedback')).toContainText('Validação fictícia'); expect(posts[0]!.has('date')).toBe(false);
-  await page.getByLabel('Data em que assisti (opcional)').fill('2026-12-01');
+  await page.getByLabel('Data em que assisti (opcional)', { exact: true }).fill('2026-12-01');
   await page.getByRole('button', {name: 'Like', exact: true}).click();
   await expect.poll(() => posts.length).toBe(2); expect(posts[1]!.get('date')).toBe('2026-12-01');
   await expect(page.getByRole('link', {name: 'Voltar às recomendações', exact: true})).toHaveAttribute('href', '/app/recommendations/rewatch?page=2');
@@ -95,7 +95,7 @@ test('discovery explicitly describes first viewing unknown date and preserves re
 test('recommendation with existing sessions explains preservation and hides optional date', async ({ page }) => {
   await setup(page); await page.goto('/app/recommendations/Q9998871/rating?rewatch=true');
   await expect(page.locator('#assessment-effect')).toContainText('Nenhuma nova sessão será criada');
-  await expect(page.getByLabel('Data em que assisti (opcional)')).toHaveCount(0);
+  await expect(page.getByLabel('Data em que assisti (opcional)', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', {name: 'Avaliar ou remover sem registrar consumo'})).toHaveAttribute('href', '/app/movies/' + movieId + '/rating');
 });
 
@@ -105,13 +105,13 @@ for (const status of [403, 409, 503]) test(`HTTP ${status} blocks assessment rep
     if (route.request().method() === 'GET') return route.fallback();
     calls++; return route.fulfill({status, json: {message: status === 409 ? 'A avaliação mudou. Recarregue.' : 'secret /private/path'}});
   });
-  await page.goto('/app/recommendations/Q9998871/rating'); await page.getByLabel('Data em que assisti (opcional)').fill('2026-12-02');
+  await page.goto('/app/recommendations/Q9998871/rating'); await page.getByLabel('Data em que assisti (opcional)', { exact: true }).fill('2026-12-02');
   await page.getByRole('button', {name: 'Amei', exact: true}).click();
   await expect(page.locator('.form-feedback')).toBeFocused(); await expect(page.locator('.form-feedback')).not.toContainText('secret');
-  await expect(page.getByLabel('Data em que assisti (opcional)')).toHaveValue('2026-12-02');
+  await expect(page.getByLabel('Data em que assisti (opcional)', { exact: true })).toHaveValue('2026-12-02');
   await expect(page.getByRole('button', {name: 'Amei', exact: true})).toBeDisabled(); expect(calls).toBe(1);
   await page.getByRole('button', {name: 'Conferir estado atual e recarregar'}).click();
-  await expect(page.getByLabel('Data em que assisti (opcional)')).toHaveValue(''); expect(calls).toBe(1);
+  await expect(page.getByLabel('Data em que assisti (opcional)', { exact: true })).toHaveValue(''); expect(calls).toBe(1);
 });
 
 test('uncertain network result blocks resubmission without optimistic success or automatic replay', async ({ page }) => {

@@ -82,7 +82,9 @@ class FrontendWebTest {
                 List.of(), 1, 0, false, 0, false, false);
         when(discovery.recommendations(true, 1)).thenReturn(result);
         when(discovery.recommendations(false, 0)).thenReturn(result);
-        for (String path : List.of("/api/frontend/recommendations", "/api/frontend/recommendations/rewatch?page=1")) {
+        when(discovery.recommendations(false, 1)).thenReturn(result);
+        for (String path : List.of("/api/frontend/recommendations", "/api/frontend/recommendations?page=1",
+                "/api/frontend/recommendations/rewatch?page=1")) {
             mvc.perform(get(path)).andExpect(status().isOk())
                     .andExpect(content().contentTypeCompatibleWith("application/json"))
                     .andExpect(jsonPath("$.mode").value("EMPTY"))
@@ -94,11 +96,14 @@ class FrontendWebTest {
                     .andExpect(header().string("X-Frame-Options", "DENY"));
         }
         verify(discovery).recommendations(false, 0);
+        verify(discovery).recommendations(false, 1);
         verify(discovery).recommendations(true, 1);
     }
 
-    @Test void malformedRewatchPagesAreRejectedBeforeReadingTheRanking() throws Exception {
+    @Test void malformedRecommendationPagesAreRejectedBeforeReadingTheRanking() throws Exception {
         for (String page : List.of("1.5", "not-a-page", "2147483648")) {
+            mvc.perform(get("/api/frontend/recommendations").param("page", page))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("Página inválida."));
             mvc.perform(get("/api/frontend/recommendations/rewatch").param("page", page))
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("Página inválida."))
                     .andExpect(jsonPath("$.reference").isString());

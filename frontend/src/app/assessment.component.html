@@ -27,7 +27,7 @@
       <form (submit)="submit($event, 'rate')" aria-describedby="assessment-effect">
         <input type="hidden" name="version" [value]="editor.version">
         <fieldset class="assessment-fields" [disabled]="saving() || blocked()"><legend class="visually-hidden">Avaliar este filme</legend>
-          @if (mode() !== 'local' && editor.viewings === 0) { <label for="assessment-date">Data em que assisti (opcional)</label><input id="assessment-date" name="date" type="date" min="0001-01-01" max="9999-12-31" aria-describedby="assessment-date-help"><p id="assessment-date-help" class="form-help">Não lembro a data: deixe vazio. A visualização ficará com data desconhecida. A data de hoje não será preenchida automaticamente.</p> }
+          @if (mode() !== 'local' && editor.viewings === 0) { <label for="assessment-date">Data em que assisti (opcional)</label><span class="date-control"><input id="assessment-date" name="date" type="date" min="0001-01-01" max="9999-12-31" aria-describedby="assessment-date-help"></span><p id="assessment-date-help" class="form-help">Não lembro a data: deixe vazio. A visualização ficará com data desconhecida. A data de hoje não será preenchida automaticamente.</p> }
           <fieldset class="reaction-choices"><legend>Como foi assistir a este filme?</legend>@for (choice of editor.choices; track choice.name) { <button class="reaction-button" type="submit" name="score" [value]="choice.score" [attr.aria-pressed]="editor.reaction === choice.name"><span aria-hidden="true">{{ choice.icon }}</span>{{ choice.label }}@if (editor.reaction === choice.name) { <small aria-hidden="true">Atual</small> }</button> }</fieldset>
           <p class="form-help">Uma vez só: valeu assistir, mas você não gostaria de rever. Você pode mudar sua avaliação depois. Sem avaliação é diferente de zero.</p>
         </fieldset>
@@ -62,4 +62,4 @@
   }
   @if (saving()) { <p role="status">Aguardando confirmação do serviço local…</p> }
 }
-<nav class="assessment-navigation" aria-label="Navegação das avaliações"><a class="text-action" [routerLink]="rewatch() ? '/recommendations/rewatch' : '/recommendations'" [queryParams]="rewatch() ? {page: returnPage()} : {}">Voltar às recomendações</a><a class="text-action" routerLink="/recommendations/feedback">Filmes sem interesse — desfazer</a></nav>
+<nav class="assessment-navigation" aria-label="Navegação das avaliações"><a class="text-action" [routerLink]="rewatch() ? '/recommendations/rewatch' : '/recommendations'" [queryParams]="rewatch() || returnPage() !== '0' ? {page: returnPage()} : {}" info="return-to-film">Voltar às recomendações</a><a class="text-action" routerLink="/recommendations/feedback">Filmes sem interesse — desfazer</a></nav>

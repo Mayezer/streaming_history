@@ -9,8 +9,13 @@
 </head>
 <body>
   <app-root>
-    <div class="boot-message"><p>Carregando sua cinemateca…</p></div>
+    <form class="boot-message" method="get">
+      <h1>Streaming History</h1>
+      <p>Se a cinemateca não abrir, verifique se o servidor local está em execução e tente novamente.</p>
+      <button class="button primary" type="submit">Recarregar página</button>
+    </form>
   </app-root>
+  <script defer src="/ui/startup.js"></script>
   <noscript><p class="boot-message">Ative o JavaScript e recarregue a página para abrir sua cinemateca.</p></noscript>
 </body>
 </html>

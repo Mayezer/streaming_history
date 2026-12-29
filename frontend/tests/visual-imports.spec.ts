@@ -91,7 +91,7 @@ for (const [stage, url] of [['upload', '/app/imports'], ['report', reportPath], 
         }
         await page.evaluate(() => scrollTo(0, 0));
         await page.getByLabel('O que deseja fazer?').selectOption('CORRECT');
-        await expect(page.getByLabel('Data corrigida')).toHaveValue('2026-01-02');
+        await expect(page.getByLabel('Data corrigida', { exact: true })).toHaveValue('2026-01-02');
       } else {
         await expect(page.getByLabel('Etapas da importação')).toContainText('Confirmar cada decisão');
         await expect(page.getByLabel('Arquivo CSV')).toHaveAttribute('aria-describedby', 'file-help');

@@ -155,7 +155,7 @@
     <p class="section-description">Uma consulta por filme solicitado; o serviço reutiliza o cache válido por até 24 horas e mantém o intervalo entre tentativas. Usa identificação Wikidata/IMDb.</p>
     <p class="catalog-attribution">Informações de disponibilidade fornecidas por <a href="https://www.movieofthenight.com/about/api" rel="noreferrer">Streaming Availability API by Movie of the Night</a>. Cobertura parcial; assinatura não confirma inclusão no seu plano. Confirme região, preço e condições no serviço.</p>
     </aside></div>
-    <a class="text-action" [routerLink]="rewatch() ? '/recommendations/rewatch' : '/recommendations'" [queryParams]="rewatch() ? {page: page()} : {}">Voltar às recomendações</a>
+    <a class="text-action" [routerLink]="rewatch() ? '/recommendations/rewatch' : '/recommendations'" [queryParams]="rewatch() || page() !== '0' ? {page: page()} : {}" info="return-to-film">Voltar às recomendações</a>
   }
 </section>
 @if (mode() !== 'availability') { <p class="catalog-attribution">Fonte: <a href="https://www.wikidata.org" rel="noreferrer">Wikidata</a>. <a href="https://www.wikidata.org/wiki/Wikidata:Licensing" rel="noreferrer">Dados estruturados CC0</a>. Metadados não substituem seus dados pessoais.</p> }

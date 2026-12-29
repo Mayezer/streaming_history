@@ -225,3 +225,167 @@ test('ranked recommendations keep prominent titles bounded entries and compact a
     }
   }
 });
+
+async function pagedDiscovery(page: Page, count: number) {
+  const items = Array.from({ length: count }, (_, i) => ({ ...film, id: 'Q' + (990000 - i), title: 'Sessão ' + (i + 1) }));
+  await page.route(/\/api\/frontend\/recommendations(?:\?.*)?$/, route => {
+    const number = Number(new URL(route.request().url()).searchParams.get('page') ?? 0);
+    const start = number * 25;
+    return route.fulfill({ json: { ...report, items: items.slice(start, start + 25), total: count,
+      number, hasNext: start + 25 < count } });
+  });
+  return items;
+}
+
+test('large rankings keep reel focus bounded and page through all films in server order', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const items = await pagedDiscovery(page, 200);
+  await page.goto('/app/recommendations');
+  const cards = reel(page).locator('.reel-card'), links = page.locator('.discovery-list h3 a');
+  await expect(cards).toHaveCount(6);
+  await expect(links).toHaveCount(25);
+  const next = reel(page).getByRole('button', { name: 'Próximo filme' });
+  const previous = reel(page).getByRole('button', { name: 'Filme anterior' });
+  await previous.press('Enter');
+  await expect(selected(page)).toHaveAttribute('aria-posinset', '200');
+  await expect(selected(page)).toHaveAttribute('aria-setsize', '200');
+  await expect(previous).toBeFocused();
+  await next.press('Enter');
+  await expect(selected(page)).toHaveAttribute('aria-posinset', '1');
+  await cards.last().getByRole('button').press('Enter');
+  await next.press('Enter');
+  await expect(next).toBeFocused();
+  await expect(page.locator('#spotlight-title')).toHaveText('Sessão 7');
+  await previous.press('Shift+Tab');
+  const shortcut = page.getByRole('button', { name: 'Ir para a lista de filmes' });
+  await expect(shortcut).toBeFocused();
+  await expect(shortcut).toBeInViewport();
+  await shortcut.press('Enter');
+  await expect(links.first()).toBeFocused();
+  const more = page.getByRole('link', { name: 'Próxima', exact: true });
+  const seen = await links.allTextContents();
+  for (let start = 25; start < items.length; start += 25) {
+    await more.press('Enter');
+    await expect(links.first()).toHaveText(items[start]!.title);
+    await expect(links.first()).toBeFocused();
+    await expect(links.first()).toBeInViewport();
+    await expect(links).toHaveCount(25);
+    await expect(cards).toHaveCount(6);
+    await expect(page.locator('.discovery-list')).toHaveAttribute('start', String(start + 1));
+    await expect(page.locator('.discovery-list > li').last()).toHaveAttribute('aria-posinset', String(start + 25));
+    await expect(selected(page)).toHaveAttribute('aria-posinset', String(start + 1));
+    seen.push(...await links.allTextContents());
+  }
+  await expect(more).toHaveCount(0);
+  expect(seen).toEqual(items.map(item => item.title));
+  await expect(page.locator('.discovery-detail-grid')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Anterior', exact: true }).click();
+  await expect(links.first()).toHaveText('Sessão 151');
+  await page.goBack();
+  await expect(links.first()).toHaveText('Sessão 176');
+  await page.reload();
+  await expect(links.first()).toHaveText('Sessão 176');
+});
+
+test('manual reel controls cross a single-film last page and wrap at 320px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await pagedDiscovery(page, 26);
+  await page.goto('/app/recommendations?page=1');
+  const prev = reel(page).getByRole('button', { name: 'Filme anterior' });
+  const next = reel(page).getByRole('button', { name: 'Próximo filme' });
+  await expect(selected(page)).toHaveAttribute('aria-posinset', '26');
+  await expect(reel(page).locator('.reel-position')).toHaveText('26 / 26');
+  await prev.press('Enter');
+  await expect(selected(page)).toHaveAttribute('aria-posinset', '25');
+  await expect(prev).toBeFocused();
+  await expect(prev).toBeInViewport();
+  await next.press('Enter');
+  await expect(page.locator('#spotlight-title')).toHaveText('Sessão 26');
+  await expect(next).toBeFocused();
+  await next.press('Enter');
+  await expect(page.locator('#spotlight-title')).toHaveText('Sessão 1');
+  await expect(page.locator('.discovery-list')).toHaveAttribute('start', '1');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test('returning from a film restores the discovery page and focuses its title', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await pagedDiscovery(page, 29);
+  await page.route('**/api/frontend/catalog/*', route => route.fulfill({ status: 404 }));
+  await page.route('**/api/frontend/recommendations/*/rating', route => route.fulfill({ status: 404 }));
+  await page.goto('/app/recommendations?page=1');
+  const row = page.locator('.discovery-list article').nth(2);
+  const title = row.locator('h3 a');
+  await title.click();
+  await expect(page).toHaveURL(/catalog\/Q989973$/);
+  await page.goBack();
+  await expect(title).toBeFocused();
+  await row.getByRole('link', { name: 'Já assisti — dar nota' }).click();
+  const back = page.getByRole('link', { name: 'Voltar às recomendações', exact: true });
+  await expect(back).toHaveAttribute('href', '/app/recommendations?page=1');
+  await back.click();
+  await expect(title).toBeFocused();
+  await expect(page.locator('#spotlight-title')).toHaveText('Sessão 28');
+});
+
+test('a shorter discovery ranking offers a route back from a page that no longer exists', async ({ page }) => {
+  await pagedDiscovery(page, 25);
+  await page.goto('/app/recommendations?page=1');
+  await expect(page.getByRole('heading', { name: 'Esta página ficou sem filmes.' })).toBeVisible();
+  await expect(reel(page)).toHaveCount(0);
+  await page.getByRole('link', { name: 'Voltar à primeira página' }).click();
+  await expect(page).toHaveURL('/app/recommendations');
+  await expect(page.locator('.discovery-list h3 a').first()).toBeFocused();
+});
+
+test('optical tokens update the projector, lens and controls without changing focus or selection', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page);
+  const lens = page.locator('.nav-lens');
+  await expect(lens).toBeVisible();
+  const button = page.locator('.spotlight-actions .primary');
+  await button.focus();
+  await page.evaluate(() => {
+    const style = document.documentElement.style;
+    style.setProperty('--glass-light-rgb', '9 88 231');
+    style.setProperty('--projector-beam', 'linear-gradient(red, blue)');
+    style.setProperty('--camera-metal-light', 'rgb(11, 12, 13)');
+  });
+  await expect(lens).toHaveCSS('box-shadow', /9, 88, 231/);
+  await expect(button).toHaveCSS('box-shadow', /9, 88, 231/);
+  expect(await button.evaluate(el => getComputedStyle(el, '::after').boxShadow)).toContain('9, 88, 231');
+  expect(await page.locator('app-cinema-camera').evaluate(el => getComputedStyle(el, '::before').backgroundImage)).toContain('255, 0, 0');
+  await expect(page.locator('#camera-metal stop').first()).toHaveCSS('stop-color', 'rgb(11, 12, 13)');
+  await expect(lens).toHaveCSS('border-top-color', 'rgb(124, 212, 253)');
+  await expect(button).toHaveCSS('outline-color', 'rgb(255, 225, 188)');
+});
+
+test('two open homonyms retain headings without duplicate metadata landmarks', async ({ page }) => {
+  await open(page);
+  const details = page.locator('.discovery-details');
+  for (const i of [0, 1]) await details.nth(i).locator('summary').click();
+  await expect(details.getByRole('heading', { name: 'Sobre o filme' })).toHaveCount(2);
+  await expect(details.getByRole('heading', { name: 'Onde assistir no Brasil' })).toHaveCount(2);
+  await expect(details.getByRole('region')).toHaveCount(0);
+  await details.first().locator('summary').click();
+  await expect(page.locator('.discovery-detail-grid')).toHaveCount(1);
+});
+
+test('long titles stay within the frame clear of the camera at narrow widths and 200% zoom', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const title = 'A extraordinária viagem dos amigos do observatório até a última estação de inverno';
+  await open(page, { ...report, items: [{ ...film, title }] }, true);
+  for (const width of [320, 390, 768, 1101, 1440, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    if (width === 1280) await page.evaluate(() => document.documentElement.style.zoom = '2');
+    const frame = (await page.locator('app-film-frame').boundingBox())!;
+    const camera = (await page.locator('.spotlight-work app-cinema-camera').boundingBox())!;
+    const heading = (await page.locator('#spotlight-title').boundingBox())!;
+    const position = (await page.locator('.spotlight-position').boundingBox())!;
+    expect(position.y).toBeGreaterThanOrEqual(frame.y);
+    expect(heading.y + heading.height).toBeLessThanOrEqual(frame.y + frame.height);
+    expect(heading.width).toBeGreaterThan(200);
+    expect(camera.y + camera.height <= position.y || camera.x + camera.width <= heading.x).toBeTruthy();
+  }
+});

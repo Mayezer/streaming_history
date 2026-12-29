@@ -83,3 +83,29 @@ test('confirmation lands a moving wheel and rejects invalid typed year digits', 
   await expect(popup.getByRole('button', { name: 'Usar data', exact: true })).toBeDisabled();
   await expect(field).toHaveValue('2024-03-29');
 });
+
+test('empty or ambiguous months never change the date and the calendar button owns the dialog state', async ({ page }) => {
+  const input = page.getByLabel('De', { exact: true });
+  const trigger = page.getByRole('button', { name: 'Escolher data — De', exact: true });
+  await input.fill('2026-08-16');
+  await expect(input).not.toHaveAttribute('aria-expanded');
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await trigger.press('Enter');
+  const popup = page.getByRole('dialog'), month = popup.getByRole('spinbutton', { name: 'Mês' });
+  const apply = popup.getByRole('button', { name: 'Usar data' });
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await expect(trigger).toHaveAttribute('aria-controls', (await popup.getAttribute('id'))!);
+  for (const token of ['', 'j', 'ma', '0', '13', '1e1']) {
+    await month.fill(token);
+    await month.press(token === '' ? 'Tab' : 'Enter');
+    await expect(month).toHaveValue(token);
+    await expect(month).toHaveAttribute('aria-invalid', 'true');
+    await expect(apply).toBeDisabled();
+    await expect(input).toHaveValue('2026-08-16');
+  }
+  await month.fill('Março');
+  await apply.click();
+  await expect(input).toHaveValue('2026-03-16');
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+});

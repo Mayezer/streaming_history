@@ -2,6 +2,10 @@ import { afterNextRender, afterRenderEffect, Component, computed, DestroyRef, ef
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { IconComponent } from './icon.component';
+import { FilmAutoplay } from './film-autoplay';
+
+// Six cards fill complete groups at all three reel capacities.
+const windowSize = 6;
 
 export interface ReelItem {
   id: string;
@@ -24,6 +28,11 @@ export class FilmReelComponent {
   readonly reelId = input.required<string>();
   readonly emptyText = input('Nenhum filme neste rolo.');
   readonly suspended = input(false);
+  readonly offset = input(0);
+  readonly total = input<number>();
+  readonly activeIndex = input<number>();
+  readonly size = computed(() => this.total() ?? this.items().length);
+  readonly pageStep = output<-1 | 1>();
   readonly selectionChange = output<number>();
   readonly reduced = signal(true);
   readonly hovered = signal(false);
@@ -32,11 +41,15 @@ export class FilmReelComponent {
   readonly inView = signal(false);
   private readonly selected = signal(0);
   readonly cycle = signal(0);
-  readonly index = computed(() => Math.min(this.selected(), Math.max(0, this.items().length - 1)));
-  readonly running = computed(() => this.items().length > 1 && !this.reduced()
+  readonly index = computed(() => Math.min(this.activeIndex() ?? this.selected(), Math.max(0, this.items().length - 1)));
+  readonly windowStart = computed(() => Math.floor(this.index() / windowSize) * windowSize);
+  readonly visibleItems = computed(() => this.items().slice(this.windowStart(), this.windowStart() + windowSize));
+  private readonly autoplay = inject(FilmAutoplay);
+  readonly running = computed(() => this.autoplay.enabled() && this.items().length > 1 && !this.reduced()
     && !this.suspended() && !this.hovered() && !this.focused() && this.visible() && this.inView());
   readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   readonly cards = viewChildren<ElementRef<HTMLElement>>('card');
+  private readonly controls = viewChildren<ElementRef<HTMLButtonElement>>('moveButton');
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -70,7 +83,7 @@ export class FilmReelComponent {
     let positioned = false;
     afterRenderEffect(onCleanup => {
       const cards = this.cards().map(card => card.nativeElement);
-      const index = this.index(), reduced = this.reduced();
+      const index = this.index() - this.windowStart(), reduced = this.reduced();
       const scroller = this.scroller()?.nativeElement;
       if (!cards.length || !scroller) return;
       const follow = () => scroller.parentElement?.style.setProperty('--film-offset', `${-scroller.scrollLeft}px`);
@@ -100,8 +113,15 @@ export class FilmReelComponent {
     this.selectionChange.emit(index);
   }
 
-  move(direction: number): void {
-    this.select((this.index() + direction + this.items().length) % this.items().length);
+  move(direction: -1 | 1): void {
+    const next = this.index() + direction, count = this.items().length;
+    // Only an explicit user action can fetch a different page. Autoplay stays local.
+    if (this.size() > count && (next < 0 || next >= count)) this.pageStep.emit(direction);
+    else this.select((next + count) % count);
+  }
+
+  focusMove(direction: -1 | 1): void {
+    this.controls()[direction < 0 ? 0 : 1]?.nativeElement.focus();
   }
 
   leaveFocus(event: FocusEvent): void {

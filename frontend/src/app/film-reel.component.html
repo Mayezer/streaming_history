@@ -3,11 +3,11 @@
   (focusin)="focused.set(true)" (focusout)="leaveFocus($event)">
   <div class="reel-heading">
     <h2>{{ label() }}</h2>
-    @if (items().length > 1) {
-      <div class="reel-controls" aria-label="Controles do rolo">
-        <span class="reel-position">{{ index() + 1 }} / {{ items().length }}</span>
-        <button type="button" class="reel-control" aria-label="Filme anterior" (click)="move(-1)"><app-icon name="previous"/></button>
-        <button type="button" class="reel-control" aria-label="Próximo filme" (click)="move(1)"><app-icon name="next"/></button>
+    @if (size() > 1) {
+      <div class="reel-controls" role="group" aria-label="Controles do rolo">
+        <span class="reel-position">{{ offset() + index() + 1 }} / {{ size() }}</span>
+        <button #moveButton type="button" class="reel-control" aria-label="Filme anterior" (click)="move(-1)"><app-icon name="previous"/></button>
+        <button #moveButton type="button" class="reel-control" aria-label="Próximo filme" (click)="move(1)"><app-icon name="next"/></button>
 
       </div>
     }
@@ -16,14 +16,15 @@
   @else {
     <div class="reel-stage">
       <div class="reel-film" [class.is-running]="running()" aria-hidden="true"></div>
-      <ul #scroller class="recent-list reel-list" [style.--reel-count]="items().length" aria-live="off">
-        @for (film of items(); track film.id; let i = $index) {
-          <li #card class="reel-card" [class.is-selected]="index() === i">
+      <ul #scroller class="recent-list reel-list" [style.--reel-count]="visibleItems().length" aria-live="off">
+        @for (film of visibleItems(); track film.id) {
+          @let i = windowStart() + $index;
+          <li #card class="reel-card" [class.is-selected]="index() === i" [attr.aria-posinset]="offset() + i + 1" [attr.aria-setsize]="size()">
             <img class="film-token" src="/ui/images/clapperboard.svg" width="240" height="320" alt="" aria-hidden="true"/>
             <div class="film-identity"><h3><a [routerLink]="film.route">{{ film.title ?? 'Título desconhecido' }}</a></h3><p>{{ film.year ?? 'Ano desconhecido' }}@if (film.detail) { <span class="film-sessions">{{ film.detail }}</span> }</p></div>
             @if (film.ratingLabel) { <div class="film-rating"><app-icon name="star"/><span>{{ film.ratingLabel }}</span></div> }
             @if (film.date !== undefined) { <time [attr.datetime]="film.date">{{ film.date ? (film.date | date:'dd/MM/yyyy':'+0000':'pt') : 'Data desconhecida' }}</time> }
-            @if (items().length > 1) { <button class="reel-select" type="button" [attr.aria-label]="'Destacar ' + (film.title ?? 'Título desconhecido') + ', filme ' + (i + 1)" [attr.aria-pressed]="index() === i" (click)="select(i)"><span aria-hidden="true"></span>Destacar</button> }
+            @if (size() > 1) { <button class="reel-select" type="button" [attr.aria-label]="'Destacar ' + (film.title ?? 'Título desconhecido') + ', filme ' + (offset() + i + 1)" [attr.aria-pressed]="index() === i" (click)="select(i)"><span aria-hidden="true"></span>Destacar</button> }
           </li>
         }
       </ul>

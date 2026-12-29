@@ -4,7 +4,7 @@
   <a routerLink="/recommendations" routerLinkActive="active" [routerLinkActiveOptions]="exactPage" ariaCurrentWhenActive="page" aria-label="Descobrir filmes" (click)="selectPage()"><app-icon name="discover"/><span>Descobrir</span></a>
   <a routerLink="/history" routerLinkActive="active" ariaCurrentWhenActive="page" aria-label="Meu histórico" (click)="selectPage()"><app-icon name="history"/><span>Histórico</span></a>
   <a routerLink="/recommendations/rewatch" routerLinkActive="active" [routerLinkActiveOptions]="exactPage" ariaCurrentWhenActive="page" aria-label="Rever filmes" (click)="selectPage()"><app-icon name="rewatch"/><span>Rever</span></a>
-  <a routerLink="/statistics" routerLinkActive="active" ariaCurrentWhenActive="page" aria-label="Estatísticas" (click)="selectPage()"><app-icon name="chart"/><span>Estat.</span></a>
+  <a routerLink="/statistics" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="chart"/><span>Estatísticas</span></a>
   <span class="nav-divider" aria-hidden="true"></span>
   <button #menuButton class="more-toggle" type="button" aria-controls="mais-navegacao" [attr.aria-expanded]="menuOpen()" [class.active]="secondary.isActive" [attr.aria-describedby]="secondary.isActive ? 'more-current' : null" (click)="menuOpen.set(!menuOpen())"><app-icon name="more"/><span>Mais</span></button>
 </nav>
@@ -24,7 +24,10 @@
     <a routerLink="/recommendations/feedback" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="history"/>Filmes sem interesse</a>
     <a routerLink="/data" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="shield"/>Controle de dados</a>
   </nav>
-  <div class="more-footer"><span class="local-status"><span aria-hidden="true"></span>Seus dados neste computador</span></div>
+  <div class="more-footer">
+    <label class="autoplay-setting"><input #autoplayToggle type="checkbox" [checked]="autoplay.enabled()" (change)="autoplay.set(autoplayToggle.checked)"/>Avançar filmes automaticamente</label>
+    <span class="local-status"><span aria-hidden="true"></span>Seus dados neste computador</span>
+  </div>
   <button class="close-more" type="button" (click)="dismissMenu()"><app-icon name="close"/><span>Fechar mais opções</span></button>
   </div>
 </aside>

@@ -1,4 +1,5 @@
 import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, input, signal } from '@angular/core';
+import { FilmAutoplay } from './film-autoplay';
 
 @Component({
   selector: 'app-cinema-camera',
@@ -15,7 +16,8 @@ export class CinemaCameraComponent {
   readonly paused = input(false);
   private readonly inView = signal(false);
   private readonly visible = signal(false);
-  readonly running = computed(() => !!this.filmId() && !this.paused() && this.inView() && this.visible());
+  private readonly autoplay = inject(FilmAutoplay);
+  readonly running = computed(() => this.autoplay.enabled() && !!this.filmId() && !this.paused() && this.inView() && this.visible());
 
   constructor() {
     const host = inject(ElementRef<HTMLElement>), destroy = inject(DestroyRef);
