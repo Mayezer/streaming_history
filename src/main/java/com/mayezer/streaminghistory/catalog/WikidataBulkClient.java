@@ -70,7 +70,9 @@ public final class WikidataBulkClient {
                   UNION { ?item rdfs:label ?value. FILTER(LANG(?value) IN ("pt-br","pt","en")) BIND("label" AS ?field) }
                   UNION { ?item wdt:P136 ?value. OPTIONAL { ?value rdfs:label ?label. FILTER(LANG(?label) IN ("pt-br","pt","en")) } BIND("P136" AS ?field) }
                   UNION { ?item wdt:P57 ?value. OPTIONAL { ?value rdfs:label ?label. FILTER(LANG(?label) IN ("pt-br","pt","en")) } BIND("P57" AS ?field) }
-                  UNION { ?item wdt:P577 ?value; p:P577/psv:P577 ?dateNode.
+                  UNION { ?item p:P577 ?release.
+                          ?release wikibase:rank ?rank; psv:P577 ?dateNode.
+                          FILTER(?rank != wikibase:DeprecatedRank)
                           ?dateNode wikibase:timeValue ?value; wikibase:timePrecision ?precision. BIND("P577" AS ?field) }
                 }
                 """.formatted(ids);

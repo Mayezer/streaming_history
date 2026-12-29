@@ -82,7 +82,7 @@
         <div><dt>Avaliados sem identidade Wikidata</dt><dd>{{ form.coverage.ratedWithoutIdentity }}</dd></div><div><dt>Avaliados sem metadados locais</dt><dd>{{ form.coverage.ratedWithoutMetadata }}</dd></div>
         <div><dt>Avaliados sem características utilizáveis</dt><dd>{{ form.coverage.ratedWithoutFeatures }}</dd></div><div><dt>Obras avaliadas elegíveis</dt><dd>{{ form.coverage.eligibleLabels }}</dd></div>
         <div><dt>Metadados sem gênero / sem direção</dt><dd>{{ form.coverage.missingGenres }} / {{ form.coverage.missingDirectors }}</dd></div><div><dt>Metadados com cache vencido</dt><dd>{{ form.coverage.staleMetadata }}</dd></div>
-        <div><dt>Filmes no conjunto / candidatos após exclusões</dt><dd>{{ form.coverage.poolMovies }} / {{ form.coverage.eligibleCandidates }}</dd></div><div><dt>Itens de importação não conciliados</dt><dd><a routerLink="/imports">{{ form.unresolvedImports }}</a></dd></div>
+        <div><dt>Filmes após o filtro de ano / candidatos após todas as exclusões</dt><dd>{{ form.coverage.poolMovies }} / {{ form.coverage.eligibleCandidates }}</dd></div><div><dt>Itens de importação não conciliados</dt><dd><a routerLink="/imports">{{ form.unresolvedImports }}</a></dd></div>
       </dl>
       <details class="control-details"><summary>Distribuição das notas atuais</summary>
         @if (form.coverage.rated) { <table><caption>Uma nota por filme; valores originais, inclusive zero</caption><thead><tr><th scope="col">Nota</th><th scope="col">Filmes</th></tr></thead><tbody>@for (entry of form.coverage.ratingDistribution | keyvalue:ratingOrder; track entry.key) { <tr><th scope="row">{{ +entry.key / 10 | number:'1.1-1':'pt' }}</th><td>{{ entry.value }}</td></tr> }</tbody></table> }
@@ -114,6 +114,7 @@
     <section class="control-state" aria-labelledby="comparison-state"><h2 id="comparison-state">Estratégia em uso</h2><p class="control-state-name">{{ report.activeStrategy }}</p>
       @if (report.model) { <p>{{ report.model.message }}</p> }
       <p>{{ report.pool.eligible }} candidatos elegíveis de {{ report.pool.total }} filmes no conjunto local.</p>
+      <p [appReleaseYearNote]="report.pool"></p>
       <p class="detail">Comparação gerada em (UTC): {{ report.pool.generatedAt | date:'dd/MM/yyyy HH:mm:ss':'+0000':'pt' }}.</p>
       @if (!report.pool.refresh) { <p>O conjunto não tem registro de atualização externa.</p> }
       @if (report.pool.refresh?.succeededAt) { <p class="detail">Última atualização completa (UTC): {{ report.pool.refresh?.succeededAt | date:'dd/MM/yyyy HH:mm:ss':'+0000':'pt' }}.</p> }

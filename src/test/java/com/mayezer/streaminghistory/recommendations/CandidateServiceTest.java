@@ -28,7 +28,7 @@ class CandidateServiceTest {
     final ModelService models = mock(ModelService.class);
     final CandidateService service = new CandidateService(repository, client, true, models, Clock.fixed(NOW, ZoneOffset.UTC));
 
-    static Film film(int n) { return new Film("Q" + n, "Fictício " + n, null, null, null, null, List.of(), List.of(), 1); }
+    static Film film(int n) { return new Film("Q" + n, "Fictício " + n, null, 1985, null, null, List.of(), List.of(), 1); }
 
     @Test void comparisonReadsOnePoolAndOneProfileWithoutRefreshingTrainingOrWriting() {
         var pool = RecommendationComparisonTest.pool(12);

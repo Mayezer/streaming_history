@@ -78,7 +78,8 @@ class WikidataBulkClientTest {
     @Test void encodesSparqlAsDataAndRequestsNoImdbAwardsOrPersonalInputs() {
         server.expect(request -> {
             String query = java.net.URLDecoder.decode(request.getURI().getRawQuery(), java.nio.charset.StandardCharsets.UTF_8);
-            assertThat(query).contains("VALUES ?item { wd:Q900001 }", "P4947", "schema:version");
+            assertThat(query).contains("VALUES ?item { wd:Q900001 }", "P4947", "schema:version",
+                    "p:P577 ?release", "wikibase:DeprecatedRank").doesNotContain("wdt:P577");
             assertThat(query).doesNotContain("P345", "P166", "personal", "password", "api_key");
         }).andExpect(header("Accept", "application/sparql-results+json"))
                 .andRespond(withSuccess(JSON.writeValueAsString(response(rows())), MediaType.APPLICATION_JSON));

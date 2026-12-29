@@ -12,6 +12,23 @@ import static com.mayezer.streaminghistory.recommendations.TrainingDatasetTest.*
 import static org.assertj.core.api.Assertions.*;
 
 class TrainingBaselinesTest {
+    @Test void yearLimitsCandidateListsButDoesNotChangeRatedEvidenceOrSplits() {
+        var input = fixture(10);
+        var catalog = new ArrayList<>(input.catalog());
+        catalog.set(0, new Metadata("Q1", 1, NOW, NOW.plusSeconds(86400), List.of("Q10"), List.of(), 1984));
+        catalog.add(new Metadata("Q100", 1, NOW, NOW.plusSeconds(86400), List.of("Q10"), List.of(), 1984));
+        catalog.add(metadata(101));
+        catalog.add(new Metadata("Q102", 1, NOW, NOW.plusSeconds(86400), List.of("Q10"), List.of(), null));
+        var data = TrainingDataset.prepare(new Inputs(input.personal(), catalog, List.of("Q1", "Q100", "Q101", "Q102"), 0), NOW);
+        assertThat(data.split()).isEqualTo(TrainingDataset.prepare(input, NOW).split());
+        assertThat(data.coverage().eligibleLabels()).isEqualTo(10);
+        assertThat(data.inputs().poolIds()).containsExactly("Q101");
+        assertThat(data.coverage().eligibleCandidates()).isOne();
+        var experiment = TrainingBaselines.prepare(data);
+        assertThat(experiment.general()).containsExactly("Q101");
+        assertThat(experiment.contentV1()).extracting(TrainingBaselines.Score::externalId).containsExactly("Q101");
+    }
+
     @Test void usesTheRealBaselineWithTrainingEvidenceAndTheSameEligiblePool() {
         var input = fixture(10);
         var catalog = new ArrayList<>(input.catalog());

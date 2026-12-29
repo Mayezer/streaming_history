@@ -1,10 +1,10 @@
 # Streaming History
 
-A local application for organizing movie viewing history, recording personal reactions and discovering what to watch next. Built by **Mayezer Santana de Souza** as a Software Engineering learning and portfolio project.
+Streaming History is a local movie diary and recommendation app by **Mayezer Santana de Souza**. Keep a record of each viewing, import Netflix history, rate films and see why the app suggests a title. One Spring Boot application serves the Brazilian Portuguese Angular interface and stores the library in PostgreSQL. Optional Ridge training runs locally.
 
-Spring Boot handles the domain and HTTP workflows, PostgreSQL stores personal data, Angular supplies the interface, and an optional local Ridge model learns from explicit preferences. The interface is in Brazilian Portuguese. The complete project documentation is in English.
+[Run locally](#run-locally) · [Recommendation rules](#recommendation-rules) · [Verification](#verification-and-performance) · [Recovery](#backup-and-recovery) · [Project map](#project-map-and-documentation)
 
-**Delivery status:** VIS-00–12 are complete and the author has approved the visual tests and GitHub publication. The Angular interface is now the only interface. Opening `/` redirects to `/app/`; saved classical page addresses open the corresponding current screen.
+**Current increment — EVO-R01.** Recommendations require a confirmed original release year of **1985 or later**. The cutoff applies across the application and offline comparisons. Your earlier viewing history and ratings remain available.
 
 ## Features
 
@@ -18,17 +18,31 @@ Spring Boot handles the domain and HTTP workflows, PostgreSQL stores personal da
 - **Statistics:** period filters and annual/genre distributions with exact text tables.
 - **Data control:** private personal export, restoration preview and atomic restoration into an empty destination after explicit confirmation.
 
-Movie identity, viewing activity, personal rating and recommendation score remain separate. Zero is a valid rating; an absent rating stays absent. Registering a movie or editing its local rating does not create a viewing. The explicit “Já assisti — dar nota” discovery flow records a first viewing when needed; an omitted date remains unknown. Unknown dates retain their original precision without invented times or timezones.
+## Recommendation rules
+
+The server checks eligibility before it scores films, chooses the top ten or builds a page. The home suggestion and spotlight use the same discovery ranking. A retained model, an unavailable provider or an empty list cannot relax the cutoff.
+
+| Film | Discovery | Rewatch | History and personal export |
+|---|---|---|---|
+| Released in 1984, including a later reissue | Excluded | Excluded | Preserved |
+| Released in 1985 or later | Eligible if in the pool, unseen, unrated and undismissed | Eligible if watched or rated and undismissed | Preserved |
+| Missing catalog year or conflicting personal year | Pending | Pending | Preserved |
+
+The app uses the earliest non-deprecated Wikidata release statement precise to at least the year. New catalog reads include earlier dates even when a later statement has preferred rank. Previously cached records retain their stored year until explicitly refreshed. A local year alone cannot confirm a release. **Descobrir filmes**, **Rever filmes** and **Comparar estratégias** explain the cutoff and show exclusion counts.
+
+A score estimates affinity. It never changes a personal rating. Zero is a valid rating and an unrated film stays unrated. Registering a film or changing a local reaction creates no session. **Já assisti — dar nota** records the first viewing when needed and preserves an unknown date if omitted.
+
+### Training compatibility
+
+Use a fresh private snapshot from **Dados para treino** and regenerate the experiment with the current tools. The v2 dataset records the confirmed year and limits the candidate pool. The v2 experiment compares the same candidates in Java and Python. Older rated films still supply learning evidence. Year is an eligibility rule and does not enter the Ridge features.
+
+The new input fingerprint can mark an existing manual model stale. The application then uses the content baseline until a newly trained model is reviewed and activated. Automatic refits require saved consent and keep the last valid model available under the same year rule. The personal recovery file remains v1.
 
 ## Interface and navigation
 
-The **Arquivo Óptico / Liquid Glass** system uses local fonts, a dark cinema palette, restrained glass surfaces and a shared decorative clapperboard. The film strip fills the available width with up to three films per desktop group, adapting to two or one on smaller spaces. It advances through consecutive groups with physical transport and finite animation bursts. Previous/next and direct selection remain available; focus, pointer interaction, hidden tabs, off-screen display and reduced motion suspend automatic progression.
+Open `/` to reach `/app/`. The **Arquivo Óptico / Liquid Glass** interface uses local fonts, a responsive navigation rail or dock, a shared film reel and keyboard-accessible controls. Discovery and Rewatch show up to 25 films per page. Manual navigation crosses page boundaries. Automatic advance stays on the current page and pauses for interaction, reduced motion and hidden content. Clear **Avançar filmes automaticamente** under **Mais** to stop the film and camera motion.
 
-In **Mais**, clear **Avançar filmes automaticamente** to stop automatic film changes and camera motion. The browser stores only this preference for the feature. Reduced motion still takes priority. A keyboard shortcut before the recommendation reel goes directly to the ranking. The reel keeps up to six films mounted at once. Discovery and Rewatch show up to 25 films per page in server order. Use **Anterior** and **Próxima** to change pages. Manual reel controls can cross page boundaries. Automatic advance stays on the current page.
-
-The workspace fills the monitor with responsive gutters, from mobile to ultrawide. Desktop uses a floating rail; mobile uses a dock and **Mais** for secondary workflows. A cyan outline marks the active destination on the shared glass lens. When no destination matches, the lens stays hidden. Action buttons respond with elastic motion and pointer light, and Mais grows into its panel. An original camera on a tripod projects toward the actual highlighted film.
-
-Motion draws on [Animate.css](https://github.com/animate-css/animate.css) and the MIT-licensed standalone TypeScript engine from [Liquid Glass](https://github.com/bilalgursen/liquid-glass). CSS draws the glass while the original TypeScript spring laws provide interaction. Startup does not initialize WebGL, compile shaders or capture the page into canvases. Native controls, visible keyboard focus, reduced motion/transparency, forced colors and the self-only CSP remain supported. Day/month/year Date Reel wheels retain native ISO form values, validation and direct keyboard editing; empty and ambiguous months cannot be confirmed. If the main bundle fails to load, **Recarregar página** retries the current route. JavaScript is required; a disabled-script message explains how to enable it. No React/UI SDK dependency or remote fonts are added. Local implementation details are documented in `docs/UI-MOTION.md`.
+The interface draws on [Animate.css](https://github.com/animate-css/animate.css) and the MIT-licensed TypeScript engine from [Liquid Glass](https://github.com/bilalgursen/liquid-glass). JavaScript is required. Saved page addresses redirect to the current screen. Retired form submissions return HTTP 410 without replaying changes.
 
 | Address | Workflow |
 |---|---|
@@ -78,7 +92,7 @@ Install JDK 25, Docker with Compose, Node from `frontend/.nvmrc` and npm 10+. A 
 From the repository root:
 
 ```bash
-cp .env.example .env
+cp -n .env.example .env
 ```
 
 Set a private `DB_PASSWORD`. Keep the default database user for a new installation. If changing `DB_PORT`, update the port in `DB_URL` as well. Use shell-compatible quoting: the commands below source the file. Spring does not load `.env` automatically.
@@ -91,7 +105,7 @@ set +a
 ./gradlew bootRun
 ```
 
-Open [Streaming History](http://127.0.0.1:8080/). Application and database bind to loopback. Existing database volumes retain their original credentials; editing `.env` does not change the password inside an initialized volume.
+Open [Streaming History](http://127.0.0.1:8080/). For a first session, use **Cadastrar filme**, then record a viewing from the movie page. For discovery, open **Mais** and update the discovery catalog. A new database starts with an empty candidate pool. Application and database bind to loopback. Existing database volumes retain their original credentials; editing `.env` does not change the password inside an initialized volume.
 
 To package and run with the same environment:
 
@@ -150,21 +164,9 @@ The persistence script checks disposable container recreation and database dump/
 
 From `frontend/`, `npm run measure --silent` measures the production build with fictional data, seven fresh Chromium contexts per 390/1440 px width, 4× CPU slowdown, reduced motion and loopback HTTP without network throttling. It reports readiness, observed paints, layout shifts, long tasks and separate raw/gzip/Brotli sizes for scripts/styles, fonts and illustration. It does not establish field Core Web Vitals, P95, INP or physical-device performance. Initial JS/CSS budgets remain 500 kB warning and 650 kB error.
 
-**Latest regression — 981 tests passed** across 422 Java unit/MVC, 214 PostgreSQL/HTTP, 22 Python training, 12 collector and 311 Playwright cases. All 40 browser files matched the final JAR byte for byte. Initial JS/CSS including startup measured 435,365 raw bytes. The local audit and regression evidence is in `docs/verifications-plane/verification-discovery-optics/review.md`.
+**EVO-R01 verification passed all 988 tests.** The run covered 424 Java unit and MVC tests, 216 PostgreSQL and HTTP tests, 23 Python training tests, 12 catalog collector tests and 313 Chromium cases. All 41 packaged UI files matched the production build. Tests use fictional records. Browser coverage includes keyboard navigation, narrow screens, reduced motion, errors and empty lists. Keep live-provider checks separate from deterministic CI.
 
-During the preceding single-interface consolidation, the packaged application passed 42 route/viewport checks. All 267 compiled/resource entries and 39 frontend assets matched that JAR. Initial JS/CSS was 430,644 raw bytes. That evidence is retained locally in `docs/verifications-plane/verification-new-interface/review.md`. It checks saved-address redirects, retired form rejection, unchanged JSON workflows, database integrity and the complete visual system. Classical presentation-only tests were retired with their deleted adapters; database workflow checks were migrated to the current JSON contracts. Historical VIS and rounded-film receipts remain separate and are not added to current totals.
-
-The Angular build uses `ng build` directly. The JAR contains the current AOT assets, local fonts, licenses and artwork. Thymeleaf, classical templates, the old CSS/JavaScript and duplicate classical bundles have been removed. Saved GET addresses retain encoded filters, pagination and identity; the old export bookmark redirects to the current export endpoint. Retired form submissions return 410 after the existing CSRF/origin checks, with no automatic replay. Use the current screen and check state before submitting again.
-
-Timing samples below belong to the preceding visual review, before the interface consolidation; they are historical measurements rather than results for the current build.
-
-| Lab median | 390 px | 1440 px |
-|---|---:|---:|
-| Start-page readiness | 446.0 ms | 454.4 ms |
-| History navigation readiness | 225.7 ms | 226.7 ms |
-| Observed layout shift | 0.0529 | 0.0208 |
-
-These measurements follow the limited lab protocol above. Separate runner sessions do not establish a controlled speed comparison. Accessibility checks use Chromium and emulated preferences; they do not constitute accessibility certification, real screen-reader testing or other-engine/physical-device validation. Earlier receipts remain available in local documentation.
+The local EVO-R01 verification report is in `docs/verifications-plane/verification-evo-r01/review.md`. It covers the 1984/1985 boundary, missing and conflicting years, retained models, both downloads and the packaged application. Historical measurements and visual audits remain in their original reports.
 
 ## Optional offline calibration
 
@@ -213,7 +215,9 @@ Verify the command's exit status. Rehearse restoration into a newly created data
 | `.github/workflows/` | CI and tested tag-based releases |
 | `docs/` | Complete English project documentation and retained historical planning/verification records |
 
-The complete English documentation starts at `docs/README.md`. `docs/PROJECT.md` covers the whole product, domain rules, architecture, database, installation, every workflow, recommendations/training, security, testing, CI/CD and maintenance. `docs/REQUIREMENTS.md` preserves product requirement and acceptance IDs in English; `docs/API.md` documents the implemented HTTP contracts; `docs/BACKUP.md` gives operational recovery instructions. Original PRD/FSD and status/error records remain as historical source material, and the visual plan tracks VIS-00–12. Earlier English milestone receipts are preserved in `docs/PROJECT-HISTORY.en.md`. Existing repository policy keeps `docs/` local and ignored by Git; this README is the public entry point.
+The local documentation is in English. Start with `docs/README.md` and the new `docs/PROJECT-OVERVIEW.md` for the end-to-end workflows. The complete reference lives in `docs/PROJECT.md`. See `docs/API.md` for HTTP contracts, `docs/REQUIREMENTS.md` for acceptance criteria, `docs/UI-MOTION.md` for interface behavior and `docs/BACKUP.md` for recovery. The evidence index is `docs/verifications-plane/README.md`. These files remain local under the existing Git exclusion for `docs/`. This README is the public guide.
+
+Before planning, implementing or reviewing a new increment, read `docs/INCREMENT-RULES.md` and `docs/AGENTS.md`. The `docs/EVOLUTION.md` roadmap marks EVO-R01 complete and tracks the remaining work on eligibility, preferences, training, catalog coverage, exports and media.
 
 ## Delivery and scope
 
@@ -221,4 +225,4 @@ CI runs deterministic checks, disposable persistence rehearsal and the executabl
 
 The current product has one local profile and supports **films**. Series/episode tracking, multi-user accounts, remote hosting and broader source coverage remain future work. Availability is partial; an offer does not prove inclusion in a subscription. Synthetic tests do not establish recommendation-quality improvements.
 
-Repository: [Mayezer/streaming_history](https://github.com/Mayezer/streaming_history). Each increment is sent only after approval of its tests. The author approved the VIS redesign and explicitly authorized publication after consolidating the application on the current interface.
+Repository: [Mayezer/streaming_history](https://github.com/Mayezer/streaming_history). Publication requires the author’s approval for each increment.

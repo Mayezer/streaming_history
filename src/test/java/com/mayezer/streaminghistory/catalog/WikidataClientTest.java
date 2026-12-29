@@ -96,13 +96,14 @@ class WikidataClientTest {
         assertThat(film.year()).isEqualTo(2020);
     }
 
-    @Test void preferredStatementsTakePrecedenceAndPortugueseBrazilLabelWins() {
-        String e = entity(",\"P577\":[" + value("{\"time\":\"+2001-01-01T00:00:00Z\",\"precision\":11}") + ","
+    @Test void preferredReissueDoesNotHideOriginalReleaseAndPortugueseBrazilLabelWins() {
+        String e = entity(",\"P577\":[" + value("{\"time\":\"+1984-01-01T00:00:00Z\",\"precision\":11}") + ","
+                + value("{\"time\":\"+1980-01-01T00:00:00Z\",\"precision\":11}").replace("normal", "deprecated") + ","
                 + value("{\"time\":\"+2002-01-01T00:00:00Z\",\"precision\":11}").replace("normal", "preferred") + "]")
                 .replace("\"labels\":{", "\"labels\":{\"pt-br\":{\"value\":\"Título brasileiro\"},");
         var film = WikidataClient.film(JSON.readTree(e), JSON.createObjectNode());
         assertThat(film.title()).isEqualTo("Título brasileiro");
-        assertThat(film.year()).isEqualTo(2002);
+        assertThat(film.year()).isEqualTo(1984);
     }
 
     @Test void searchEncodesUserInputUsesPublicReadOnlyContractAndFollowsPagination() {

@@ -32,16 +32,19 @@ public class TrainingRepository {
                         Arrays.stream((Date[]) rs.getArray("dates").getArray()).map(d -> d == null ? null : d.toLocalDate()).toList(),
                         rs.getBoolean("not_interested")));
         var catalog = jdbc.query("""
-                SELECT c.document, c.fetched_at, c.expires_at FROM catalog_metadata c
-                WHERE c.provider = 'WIKIDATA' AND (EXISTS (SELECT 1 FROM movie_external_identity e
-                    WHERE e.provider = c.provider AND e.external_id = c.external_id)
+                SELECT c.document, c.fetched_at, c.expires_at, m.user_year FROM catalog_metadata c
+                LEFT JOIN movie_external_identity e ON e.provider = c.provider AND e.external_id = c.external_id
+                LEFT JOIN movie m ON m.id = e.movie_id
+                WHERE c.provider = 'WIKIDATA' AND (e.movie_id IS NOT NULL
                     OR EXISTS (SELECT 1 FROM candidate_pool p WHERE p.provider = c.provider AND p.external_id = c.external_id))
                 ORDER BY c.external_id
                 """, (rs, n) -> {
             var film = JSON.readValue(rs.getString("document"), Film.class);
+            var decision = RecommendationEligibility.assess(film.year(), rs.getObject("user_year", Integer.class));
             return new Metadata(film.id(), film.revision(), rs.getTimestamp("fetched_at").toInstant(),
                     rs.getTimestamp("expires_at").toInstant(), film.genres().stream().map(g -> g.id()).toList(),
-                    film.directors().stream().map(d -> d.id()).toList());
+                    film.directors().stream().map(d -> d.id()).toList(),
+                    decision.status == RecommendationEligibility.Status.PENDING_METADATA ? null : film.year());
         });
         var pool = jdbc.queryForList("SELECT external_id FROM candidate_pool WHERE provider = 'WIKIDATA' ORDER BY external_id", String.class);
         long unresolved = jdbc.queryForObject("SELECT count(*) FROM import_item WHERE state IN ('WAITING', 'PENDING_MATCH', 'PENDING_DUPLICATE', 'CONFLICT')", Long.class);

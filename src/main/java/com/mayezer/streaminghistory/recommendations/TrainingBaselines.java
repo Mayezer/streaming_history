@@ -54,7 +54,7 @@ public final class TrainingBaselines {
                 .map(s -> new Score(s.candidate().snapshot().film().id(), s.score())).toList();
         var general = ContentRanking.rank(pool, List.of()).items().stream()
                 .map(s -> s.candidate().snapshot().film().id()).toList();
-        return new Prepared("recommender-experiment/v1", data, scores, general);
+        return new Prepared("recommender-experiment/v2", data, scores, general);
     }
 
     private static boolean validId(String value) { return value != null && value.matches("Q[1-9][0-9]{0,18}"); }
@@ -62,7 +62,7 @@ public final class TrainingBaselines {
         if (!valid) throw new IllegalArgumentException("Snapshot inválido, incompatível ou alterado; baixe novamente pelo aplicativo.");
     }
     private static Film film(Metadata m) {
-        return new Film(m.externalId(), m.externalId(), null, null, null, null,
+        return new Film(m.externalId(), m.externalId(), null, m.confirmedYear(), null, null,
                 m.genres().stream().map(id -> new Named(id, id)).toList(),
                 m.directors().stream().map(id -> new Named(id, id)).toList(), m.revision());
     }

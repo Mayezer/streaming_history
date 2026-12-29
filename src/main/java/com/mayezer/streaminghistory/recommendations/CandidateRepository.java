@@ -52,7 +52,7 @@ public class CandidateRepository {
                 WHERE state IN ('WAITING', 'PENDING_MATCH', 'PENDING_DUPLICATE', 'CONFLICT')
                 """, Long.class);
         List<Candidate> items = jdbc.query("""
-                SELECT c.document, c.fetched_at, c.expires_at, e.movie_id, coalesce(m.version, 0) AS version
+                SELECT c.document, c.fetched_at, c.expires_at, e.movie_id, m.user_year, coalesce(m.version, 0) AS version
                 FROM candidate_pool p
                 JOIN catalog_metadata c USING (provider, external_id)
                 LEFT JOIN movie_external_identity e ON e.provider = p.provider AND e.external_id = p.external_id
@@ -65,14 +65,14 @@ public class CandidateRepository {
                 ORDER BY p.external_id
                 """, (rs, n) -> new Candidate(new Snapshot(JSON.readValue(rs.getString("document"), Film.class),
                         rs.getTimestamp("fetched_at").toInstant(), rs.getTimestamp("expires_at").toInstant()),
-                        rs.getObject("movie_id", UUID.class), rs.getLong("version")));
+                        rs.getObject("movie_id", UUID.class), rs.getLong("version"), null, rs.getObject("user_year", Integer.class)));
         return new Pool(items, total, unresolved, refresh, now);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Pool rewatchPool() {
         var items = jdbc.query("""
-                SELECT c.document, c.fetched_at, c.expires_at, e.movie_id, m.version, r.score_tenths
+                SELECT c.document, c.fetched_at, c.expires_at, e.movie_id, m.user_year, m.version, r.score_tenths
                 FROM movie_external_identity e
                 JOIN movie m ON m.id = e.movie_id
                 JOIN catalog_metadata c ON c.provider = e.provider AND c.external_id = e.external_id
@@ -83,7 +83,8 @@ public class CandidateRepository {
                 ORDER BY e.external_id
                 """, (rs, n) -> new Candidate(new Snapshot(JSON.readValue(rs.getString("document"), Film.class),
                         rs.getTimestamp("fetched_at").toInstant(), rs.getTimestamp("expires_at").toInstant()),
-                        rs.getObject("movie_id", UUID.class), rs.getLong("version"), rs.getObject("score_tenths", Integer.class)));
+                        rs.getObject("movie_id", UUID.class), rs.getLong("version"), rs.getObject("score_tenths", Integer.class),
+                        rs.getObject("user_year", Integer.class)));
         return new Pool(items, items.size(), 0, null, Instant.now());
     }
 

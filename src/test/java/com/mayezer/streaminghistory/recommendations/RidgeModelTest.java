@@ -23,7 +23,7 @@ class RidgeModelTest {
     static byte[] raw(JsonNode artifact) { return JSON.writeValueAsBytes(artifact); }
     static RidgeModel read(JsonNode artifact) { var raw = raw(artifact); return RidgeModel.read(raw, RidgeModel.sha256(raw)); }
     static Film film(String id, List<String> genres, List<String> directors) {
-        return new Film(id, "Fictício", null, null, null, null,
+        return new Film(id, "Fictício", null, 1985, null, null,
                 genres.stream().map(g -> new Named(g, "<gênero>")).toList(),
                 directors.stream().map(d -> new Named(d, "Direção fictícia")).toList(), 1);
     }

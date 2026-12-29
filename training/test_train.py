@@ -238,6 +238,17 @@ class TrainingTest(unittest.TestCase):
             self.assertEqual(1, repeated.returncode)
             self.assertEqual(payload, (destination / "model.json").read_bytes())
 
+    def test_only_confirmed_years_from_1985_are_accepted_in_frozen_candidate_lists(self):
+        candidate = next(m for m in self.prepared["dataset"]["inputs"]["catalog"] if m["externalId"] == "Q11")
+        for year in (None, 1984, "1985", 1985.5, 10000):
+            candidate["confirmedYear"] = year
+            self.update_hash(self.prepared)
+            with self.subTest(year=year), self.assertRaises(ValueError):
+                self.run_training()
+        candidate["confirmedYear"] = 1985
+        self.update_hash(self.prepared)
+        self.assertIn("Q11", self.run_training()["candidateComparison"]["general"])
+
     def test_empty_eligible_pool_produces_no_invented_ranking(self):
         changed = copy.deepcopy(self.prepared)
         changed["dataset"]["inputs"]["poolIds"] = []

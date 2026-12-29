@@ -16,6 +16,7 @@ from sklearn.metrics import mean_absolute_error
 
 ALPHAS = (0.1, 1.0, 10.0)
 FEATURE_VERSION = "genre-director-v1"
+DATASET_FORMAT = "recommender-dataset/v2"
 # A normalized director block averages known weights. A cap of 0.25 bounds
 # the score difference between any two sets of directors to 0.5 on 0–10.
 DIRECTOR_CAPS = (0.0, 0.25)
@@ -69,9 +70,9 @@ def matrix(ids, catalog, vocabulary):
 
 
 def validate(prepared):
-    require(prepared["format"] == "recommender-experiment/v1")
+    require(prepared["format"] == "recommender-experiment/v2")
     data = prepared["dataset"]
-    require(data["format"] == "recommender-dataset/v1" and data["protocol"]["version"] == "film-split-v1")
+    require(data["format"] == DATASET_FORMAT and data["protocol"]["version"] == "film-split-v1")
     require(data["permission"]["provider"] == "WIKIDATA" and data["permission"]["license"] == "CC0-1.0")
     require(not data["blockers"] and digest(encoded(data["inputs"])) == data["snapshotSha256"])
     inputs = data["inputs"]
@@ -91,7 +92,10 @@ def validate(prepared):
     require(all(data["split"].values()))
     require(len({people[key]["scoreTenths"] for key in data["split"]["train"]}) > 1)
     excluded = {key for key, p in people.items() if p["scoreTenths"] is not None or p["dates"] or p["notInterested"]}
-    candidates = sorted((set(inputs["poolIds"]) & catalog.keys()) - excluded)
+    for key in inputs["poolIds"]:
+        year = catalog.get(key, {}).get("confirmedYear")
+        require(type(year) is int and 1985 <= year <= 9999)
+    candidates = sorted(set(inputs["poolIds"]) - excluded)
     require(prepared["general"] == candidates)
     scores = prepared["contentV1"]
     require(sorted(item["externalId"] for item in scores) == candidates)
@@ -191,7 +195,7 @@ def train(prepared, data_kind, input_sha256, *, calibrate=False):
                        "prediction": "unclipped linear score, not a personal rating or probability"},
         "selection": selection,
         "metrics": metrics,
-        "candidateComparison": {"cohort": "frozen pool with metadata, excluding all viewed and not-interested works",
+        "candidateComparison": {"cohort": "confirmed release year >= 1985, excluding viewed, rated and dismissed films",
                                 "profile": "rated training works only; no held-out labels or unrated signal",
                                 "count": len(candidate_ids), "ridge": ridge_order,
                                 "contentV1": prepared["contentV1"], "general": candidate_ids,

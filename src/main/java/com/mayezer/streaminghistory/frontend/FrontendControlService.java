@@ -32,10 +32,8 @@ public class FrontendControlService {
                 data.protocol().limitations(), data.generatedAt(), csrf);
     }
     public Comparison comparison() {
-        var data = candidates.comparison(); var p = data.pool(); var r = p.refresh();
-        var pool = new FrontendRecommendations.Pool(p.total(), p.items().size(), p.unresolved(),
-                r == null ? null : new FrontendRecommendations.Refresh(r.attemptedAt(), r.succeededAt(), r.errorCode() != null),
-                r != null && r.succeededAt() != null && !r.succeededAt().plusSeconds(86400).isAfter(p.generatedAt()), p.generatedAt());
+        var data = candidates.comparison(); var p = data.pool();
+        var pool = FrontendRecommendations.Pool.from(p);
         return new Comparison(data.activeStrategy(), model(data.modelStatus()), pool, data.strategies().stream().map(s ->
             new Strategy(s.label(), s.version(), s.mode().name(), s.items().stream().map(item -> {
                 var snapshot = item.candidate().snapshot(); var f = snapshot.film();

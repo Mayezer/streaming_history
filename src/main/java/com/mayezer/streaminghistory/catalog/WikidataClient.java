@@ -185,7 +185,10 @@ public class WikidataClient {
     private static List<JsonNode> values(JsonNode entity, String property) {
         var claims = entity.path("claims").path(property);
         boolean preferred = false;
-        for (JsonNode claim : claims) if (claim.path("rank").asString("").equals("preferred")) preferred = true;
+        // A preferred re-release must not hide an earlier original release.
+        if (!property.equals("P577")) {
+            for (JsonNode claim : claims) if (claim.path("rank").asString("").equals("preferred")) preferred = true;
+        }
         List<JsonNode> values = new ArrayList<>();
         for (JsonNode claim : claims) {
             String rank = claim.path("rank").asString("normal");

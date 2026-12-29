@@ -78,6 +78,7 @@
           @case ('EMPTY') { Conjunto sem candidatos elegíveis. }
         }
       </p>
+      <p [appReleaseYearNote]="report.pool"></p>
       <p class="ranking-strategy">Estratégia: <span>{{ report.strategy }}</span></p>
       @if (report.model; as model) {
         <p class="model-status">{{ model.message }}</p>

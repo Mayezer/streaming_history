@@ -20,7 +20,7 @@ class ContentRankingTest {
     static final Named DIRECTOR = new Named("Q900012", "Direção fictícia");
 
     static Film film(String id, List<Named> genres, List<Named> directors) {
-        return new Film(id, "Fictício " + id, null, null, null, null, genres, directors, 1);
+        return new Film(id, "Fictício " + id, null, 1985, null, null, genres, directors, 1);
     }
     static Film science(String id) { return film(id, List.of(SCIENCE), List.of()); }
     static Pool pool(Film... films) {

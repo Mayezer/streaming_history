@@ -6,7 +6,7 @@ const film: Recommendations['items'][number] = {
   id: 'Q985001', localId, title: 'A cinemateca fictícia', ratingLabel: 'Deslike', score: 0, interested: false,
   reasons: [{ block: 'gênero', feature: { id: 'Q11', label: 'Drama fictício' }, movieId: localId,
     title: 'Origem fictícia', ratingLabel: 'Sem avaliação', rated: false, viewings: 1, value: -.25 }], modelReasons: [],
-  metadata: { sourceTitle: null, year: null, runtimeMinutes: 0, description: null, genres: [], directors: [],
+  metadata: { sourceTitle: null, year: 1985, runtimeMinutes: 0, description: null, genres: [], directors: [],
     revision: 2, fetchedAt: '2026-12-25T12:00:00Z', expiresAt: '2026-12-26T12:00:00Z', stale: true },
   availability: { enabled: true, stale: true, warning: 'Última tentativa indisponível.', known: true, identityKnown: true,
     offers: [{ service: 'Serviço fictício', modality: 'Aluguel', addon: null }], fetchedAt: '2026-12-25T12:00:00Z',
@@ -15,7 +15,7 @@ const film: Recommendations['items'][number] = {
 const report: Recommendations = {
   rewatch: false, mode: 'INSUFFICIENT', strategy: 'content-v1', model: null,
   learning: { enabled: false, state: 'DISABLED', message: '', updatedAt: null },
-  pool: { total: 3, eligible: 3, unresolved: 0, stale: true, generatedAt: '2026-12-27T12:00:00Z', refresh: null },
+  pool: { total: 3, minimumYear: 1985, yearExclusions: {}, eligible: 3, unresolved: 0, stale: true, generatedAt: '2026-12-27T12:00:00Z', refresh: null },
   items: [film, { ...film, id: 'Q985002', localId: null, title: 'A cinemateca fictícia', ratingLabel: 'Sem avaliação',
     score: -2.5, reasons: [], availability: { ...film.availability, known: false, offers: [], enabled: false } },
     { ...film, id: 'Q985003', title: null, interested: true }],
@@ -85,7 +85,7 @@ test('reading and focusing the spotlight suspend rotation and preserve action de
 
 test('spotlight reasons and cached offers retain zero weak evidence dates source and unknown states', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' }); await open(page);
-  await expect(gallery(page)).toContainText('0 min'); await expect(gallery(page)).toContainText('Ano desconhecido');
+  await expect(gallery(page)).toContainText('0 min'); await expect(gallery(page)).toContainText('1985');
   await expect(gallery(page).locator('.spotlight-score strong')).toHaveText('0,0000');
   await expect(gallery(page)).toContainText('sinal fraco, sem presumir que você gostou');
   await expect(gallery(page)).toContainText('Afinidade positiva insuficiente');

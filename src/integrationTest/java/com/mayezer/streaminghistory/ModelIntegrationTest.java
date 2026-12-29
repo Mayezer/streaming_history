@@ -191,6 +191,23 @@ class ModelIntegrationTest {
         }
     }
 
+    @Test void correctedYearsApplyToFallbackAndRetainedModelIncludingEveryComparisonStrategy() throws Exception {
+        activate();
+        jdbc.update("UPDATE catalog_metadata SET document = jsonb_set(document, '{year}', '1984'), fetched_at = fetched_at + interval '1 second' WHERE external_id = 'Q11'");
+        jdbc.update("UPDATE catalog_metadata SET document = jsonb_set(document, '{year}', 'null') WHERE external_id = 'Q12'");
+        jdbc.update("UPDATE catalog_metadata SET document = jsonb_set(document, '{year}', '1985') WHERE external_id = 'Q13'");
+        assertThat(candidates.recommendations().modelStatus().state()).isEqualTo("STALE");
+        assertThat(candidates.comparison().strategies()).hasSize(2).allSatisfy(strategy ->
+                assertThat(strategy.items()).extracting(s -> s.candidate().snapshot().film().id()).containsExactly("Q13"));
+        models.enableAutomatic();
+        assertThat(candidates.recommendations().modelStatus().state()).isEqualTo("UPDATING");
+        assertThat(candidates.comparison().strategies()).hasSize(3).allSatisfy(strategy ->
+                assertThat(strategy.items()).extracting(s -> s.candidate().snapshot().film().id()).containsExactly("Q13"));
+        jdbc.update("UPDATE catalog_metadata SET document = jsonb_set(document, '{year}', '1984') WHERE external_id = 'Q13'");
+        assertThat(candidates.recommendations().mode()).isEqualTo(CandidateData.Mode.EMPTY);
+        assertThat(candidates.comparison().strategies()).allSatisfy(strategy -> assertThat(strategy.items()).isEmpty());
+    }
+
     @Test void comparisonAppliesRatedOnlyViewedOnlyAndDismissedExclusionsToEveryStrategy() throws Exception {
         activate();
         UUID rated = UUID.randomUUID(); movies.add(rated);

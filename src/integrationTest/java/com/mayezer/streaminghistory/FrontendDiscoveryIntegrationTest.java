@@ -64,7 +64,10 @@ class FrontendDiscoveryIntegrationTest {
         jdbc.update("UPDATE recommendation_learning SET enabled = false WHERE singleton");
     }
     Film film(int i, boolean features) {
-        return new Film("Q999778" + i, "Homônimo fictício", null, null, null, null,
+        return film(i, features, 1985);
+    }
+    Film film(int i, boolean features, Integer year) {
+        return new Film("Q999778" + i, "Homônimo fictício", null, year, null, null,
                 features ? List.of(new Named("Q123", "Gênero fictício")) : List.of(), List.of(), i);
     }
     UUID local(Film film, String score, boolean viewing) {
@@ -139,6 +142,42 @@ class FrontendDiscoveryIntegrationTest {
         parity(false, 0);
     }
 
+    @Test void originalReleaseYearGatesBothListsBeforePagingAndSurvivesHistoryAndMetadataChanges() {
+        var films = new java.util.ArrayList<>(List.of(film(1, true, 1984), film(2, false, null), film(3, false, 2000)));
+        IntStream.rangeClosed(4, 29).forEach(i -> films.add(film(i, false)));
+        repository.replace(films, Instant.now());
+        var conflict = history.createMovie("Homônimo fictício", 1999);
+        catalog.associate(films.get(2).id(), conflict);
+        var before = rows();
+        var first = frontend.recommendations(false, 0);
+        assertThat(first.pool().total()).isEqualTo(29);
+        assertThat(first.pool().minimumYear()).isEqualTo(1985);
+        assertThat(first.pool().yearExclusions()).containsExactlyInAnyOrderEntriesOf(java.util.Map.of(
+                RecommendationEligibility.BEFORE_MIN_YEAR, 1, RecommendationEligibility.MISSING_YEAR, 1,
+                RecommendationEligibility.CONFLICTING_METADATA, 1));
+        assertThat(first.total()).isEqualTo(26);
+        assertThat(first.items()).hasSize(25).allMatch(item -> item.metadata().year() == 1985);
+        assertThat(frontend.recommendations(false, 1).items()).singleElement().satisfies(item ->
+                assertThat(item.metadata().year()).isEqualTo(1985));
+        assertThat(rows()).isEqualTo(before);
+
+        UUID old = local(films.get(0), "10", true);
+        local(films.get(1), null, true);
+        ratings.save(conflict, "10", 0L);
+        local(films.get(3), "0", true);
+        var rewatch = frontend.recommendations(true, 0);
+        assertThat(rewatch.items()).extracting(FrontendRecommendations.Item::id).containsExactly(films.get(3).id());
+        assertThat(rewatch.pool().yearExclusions()).isEqualTo(first.pool().yearExclusions());
+        assertThat(frontend.recommendations(false, 0).hasNext()).isFalse();
+        var now = Instant.now().plusSeconds(1);
+        catalog.save(new Snapshot(film(3, false, 1999), now, now.plusSeconds(3600)));
+        assertThat(frontend.recommendations(true, 0).items()).extracting(FrontendRecommendations.Item::id)
+                .containsExactly(films.get(2).id(), films.get(3).id());
+        assertThat(history.summary(old).total()).isOne();
+        assertThat(ratings.rating(old).scoreTenths()).isEqualTo(100);
+        verifyNoInteractions(wikidata);
+    }
+
     @Test void discoveryPagesPreserveTheFullRankingAfterExclusionsAndHandleChanges() {
         var films = IntStream.rangeClosed(1, 54).mapToObj(i -> film(i, i % 2 == 0)).toList();
         repository.replace(films, Instant.now());
@@ -206,7 +245,7 @@ class FrontendDiscoveryIntegrationTest {
         var report = frontend.recommendations(false, 0);
         assertThat(report.items()).allSatisfy(item -> {
             assertThat(item.metadata().stale()).isTrue(); assertThat(item.metadata().fetchedAt()).isEqualTo(OLD);
-            assertThat(item.metadata().year()).isNull(); assertThat(item.availability().enabled()).isFalse();
+            assertThat(item.metadata().year()).isEqualTo(1985); assertThat(item.availability().enabled()).isFalse();
         });
         assertThat(report.items().get(0).availability().known()).isFalse();
         assertThat(report.items().get(1).availability().identityKnown()).isFalse();

@@ -10,12 +10,12 @@ from pathlib import Path
 import numpy as np
 from sklearn.linear_model import Ridge
 
-from train import encoded, digest, features, load, matrix, require, save
+from train import DATASET_FORMAT, encoded, digest, features, load, matrix, require, save
 
 
 def train_automatic(data, data_kind, input_sha):
     require(data_kind in ("personal", "fixture"))
-    require(data["format"] == "recommender-dataset/v1")
+    require(data["format"] == DATASET_FORMAT)
     require(data["permission"]["provider"] == "WIKIDATA" and data["permission"]["license"] == "CC0-1.0")
     inputs = data["inputs"]
     require(digest(encoded(inputs)) == data["snapshotSha256"])

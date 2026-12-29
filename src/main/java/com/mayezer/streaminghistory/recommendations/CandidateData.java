@@ -2,7 +2,10 @@ package com.mayezer.streaminghistory.recommendations;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import com.mayezer.streaminghistory.catalog.CatalogData.Snapshot;
@@ -12,14 +15,34 @@ import com.mayezer.streaminghistory.ratings.PersonalRating;
 
 public final class CandidateData {
     private CandidateData() {}
-    public record Candidate(Snapshot snapshot, UUID localId, long version, Integer scoreTenths) {
+    public record Candidate(Snapshot snapshot, UUID localId, long version, Integer scoreTenths, Integer personalYear) {
+        public Candidate(Snapshot snapshot, UUID localId, long version, Integer scoreTenths) {
+            this(snapshot, localId, version, scoreTenths, null);
+        }
         public Candidate(Snapshot snapshot, UUID localId, long version) { this(snapshot, localId, version, null); }
         public String ratingLabel() { return PersonalRating.label(scoreTenths); }
     }
     public record Feedback(UUID movieId, String title, Integer year, long version, Instant updatedAt) {}
     public record Interest(UUID id, String externalId, double score, Instant createdAt) {}
     public record Refresh(Instant attemptedAt, Instant succeededAt, String errorCode) {}
-    public record Pool(List<Candidate> items, int total, long unresolved, Refresh refresh, Instant generatedAt) {}
+    public record Selection(List<Candidate> items, Map<RecommendationEligibility, Integer> yearExclusions) {
+        static Selection select(List<Candidate> candidates) {
+            var items = new ArrayList<Candidate>();
+            var excluded = new EnumMap<RecommendationEligibility, Integer>(RecommendationEligibility.class);
+            for (var candidate : candidates) {
+                var decision = RecommendationEligibility.assess(candidate.snapshot().film().year(), candidate.personalYear());
+                if (decision == RecommendationEligibility.ELIGIBLE) items.add(candidate);
+                else excluded.merge(decision, 1, Integer::sum);
+            }
+            return new Selection(List.copyOf(items), Map.copyOf(excluded));
+        }
+    }
+    public record Pool(Selection selection, int total, long unresolved, Refresh refresh, Instant generatedAt) {
+        public Pool(List<Candidate> candidates, int total, long unresolved, Refresh refresh, Instant generatedAt) {
+            this(Selection.select(candidates), total, unresolved, refresh, generatedAt);
+        }
+        public List<Candidate> items() { return selection.items(); }
+    }
     public record Evidence(UUID movieId, Film film, Integer scoreTenths, List<LocalDate> dates) {}
     public record Contribution(String block, Named feature, UUID movieId, String title, Integer scoreTenths,
             int viewings, double signal, double repetition, double recency, double value) {

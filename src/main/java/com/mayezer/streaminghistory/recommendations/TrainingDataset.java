@@ -20,13 +20,13 @@ import tools.jackson.databind.json.JsonMapper;
 public final class TrainingDataset {
     private TrainingDataset() {}
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    public static final String FORMAT = "recommender-dataset/v1";
+    public static final String FORMAT = "recommender-dataset/v2";
     public static final String PROTOCOL = "film-split-v1";
 
     public record Personal(UUID movieId, String externalId, Integer scoreTenths, Instant ratingUpdatedAt,
             List<LocalDate> dates, boolean notInterested) {}
     public record Metadata(String externalId, long revision, Instant fetchedAt, Instant expiresAt,
-            List<String> genres, List<String> directors) {
+            List<String> genres, List<String> directors, Integer confirmedYear) {
         boolean hasFeatures() { return !genres.isEmpty() || !directors.isEmpty(); }
     }
     public record Inputs(List<Personal> personal, List<Metadata> catalog, List<String> poolIds, long unresolvedImports) {}
@@ -50,10 +50,13 @@ public final class TrainingDataset {
                 .sorted(Comparator.comparing(Personal::movieId)).toList();
         var catalog = source.catalog().stream().map(m -> new Metadata(m.externalId(), m.revision(),
                 m.fetchedAt(), m.expiresAt(), m.genres().stream().distinct().sorted().toList(),
-                m.directors().stream().distinct().sorted().toList()))
+                m.directors().stream().distinct().sorted().toList(), m.confirmedYear()))
                 .sorted(Comparator.comparing(Metadata::externalId)).toList();
-        var inputs = new Inputs(personal, catalog, source.poolIds().stream().distinct().sorted().toList(), source.unresolvedImports());
         var metadata = catalog.stream().collect(Collectors.toMap(Metadata::externalId, Function.identity()));
+        var poolIds = source.poolIds().stream().distinct().filter(id -> metadata.containsKey(id)
+                && RecommendationEligibility.assess(metadata.get(id).confirmedYear(), null) == RecommendationEligibility.ELIGIBLE)
+                .sorted().toList();
+        var inputs = new Inputs(personal, catalog, poolIds, source.unresolvedImports());
         var rated = personal.stream().filter(p -> p.scoreTenths() != null).toList();
         var eligible = rated.stream().filter(p -> metadata.containsKey(p.externalId())
                 && metadata.get(p.externalId()).hasFeatures()).toList();
@@ -83,7 +86,7 @@ public final class TrainingDataset {
                 rated.stream().filter(p -> metadata.containsKey(p.externalId()) && !metadata.get(p.externalId()).hasFeatures()).count(),
                 catalog.stream().filter(m -> m.genres().isEmpty()).count(), catalog.stream().filter(m -> m.directors().isEmpty()).count(),
                 catalog.stream().filter(m -> !m.expiresAt().isAfter(now)).count(), eligible.size(), inputs.poolIds().size(),
-                inputs.poolIds().stream().filter(id -> metadata.containsKey(id) && !excluded.contains(id)).count(),
+                poolIds.stream().filter(id -> !excluded.contains(id)).count(),
                 rated.stream().collect(Collectors.groupingBy(Personal::scoreTenths, TreeMap::new, Collectors.counting())));
         var permission = new Permission("WIKIDATA", "CC0-1.0", "https://www.wikidata.org/wiki/Wikidata:Licensing",
                 "https://creativecommons.org/publicdomain/zero/1.0/", LocalDate.of(2026, 12, 21),

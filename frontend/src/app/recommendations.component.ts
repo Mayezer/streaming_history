@@ -9,6 +9,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, combineLatest, map, of, startWith, Subject, switchMap, timeout } from 'rxjs';
 import { IconComponent } from './icon.component';
 import { Recommendations } from './recommendations';
+import { ReleaseYearNoteComponent } from './release-year-note.component';
 import { FilmReelComponent, ReelItem } from './film-reel.component';
 
 registerLocaleData(localePt);
@@ -16,7 +17,7 @@ const pageSize = 25;
 
 @Component({
   selector: 'app-recommendations',
-  imports: [DatePipe, DecimalPipe, NgTemplateOutlet, RouterLink, IconComponent, FilmReelComponent, CinemaCameraComponent, FilmFrameComponent],
+  imports: [DatePipe, DecimalPipe, NgTemplateOutlet, RouterLink, IconComponent, FilmReelComponent, CinemaCameraComponent, FilmFrameComponent, ReleaseYearNoteComponent],
   templateUrl: './recommendations.component.html',
 })
 export class RecommendationsComponent {

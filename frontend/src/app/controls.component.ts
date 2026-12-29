@@ -7,9 +7,10 @@ import { catchError, of, startWith, Subject, switchMap, takeUntil, timeout } fro
 import { Comparison, ModelForm, TrainingForm, downloadPrivate } from './controls';
 import { Csrf } from './movie';
 import { ModelEvaluationComponent } from './model-evaluation.component';
+import { ReleaseYearNoteComponent } from './release-year-note.component';
 
 type Mode = 'model' | 'training' | 'comparison';
-@Component({ selector: 'app-controls', imports: [DatePipe, DecimalPipe, KeyValuePipe, RouterLink, RouterLinkActive, ModelEvaluationComponent], templateUrl: './controls.component.html' })
+@Component({ selector: 'app-controls', imports: [DatePipe, DecimalPipe, KeyValuePipe, RouterLink, RouterLinkActive, ModelEvaluationComponent, ReleaseYearNoteComponent], templateUrl: './controls.component.html' })
 export class ControlsComponent {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);

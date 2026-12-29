@@ -10,7 +10,7 @@ const items: Recommendations['items'] = [1, 2, 3].map(i => ({
 }));
 const report: Recommendations = { rewatch: false, mode: 'GENERAL', strategy: 'content-v1', model: null,
   learning: { enabled: false, state: 'DISABLED', message: '', updatedAt: null },
-  pool: { total: 3, eligible: 3, unresolved: 0, stale: false, generatedAt: '2026-12-27T12:00:00Z', refresh: null },
+  pool: { total: 3, minimumYear: 1985, yearExclusions: {}, eligible: 3, unresolved: 0, stale: false, generatedAt: '2026-12-27T12:00:00Z', refresh: null },
   number: 0, total: 3, hasNext: false, interestCount: 0, catalogEnabled: false, refreshRunning: false, items };
 
 test('camera follows the actual highlight, pauses and stays decorative without new requests', async ({ page }) => {

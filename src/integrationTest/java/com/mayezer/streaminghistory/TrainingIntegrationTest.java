@@ -154,6 +154,12 @@ class TrainingIntegrationTest {
 
     @Test void realHttpFormDownloadsVersionedPrivateJsonWithRenderedCsrf() throws Exception {
         metadata(960001, 1, "Q10"); movie(960001, "0");
+        for (int i = 960002; i <= 960004; i++) metadata(i, 1, "Q10");
+        jdbc.update("UPDATE catalog_metadata SET document = jsonb_set(document, '{year}', '1984') WHERE external_id = 'Q960001'");
+        jdbc.update("UPDATE catalog_metadata SET document = jsonb_set(document, '{year}', '1985') WHERE external_id = 'Q960002'");
+        jdbc.update("UPDATE catalog_metadata SET document = jsonb_set(document, '{year}', 'null') WHERE external_id = 'Q960003'");
+        jdbc.update("UPDATE movie SET user_year = 1984 WHERE id = ?", movie(960004, null));
+        jdbc.update("INSERT INTO candidate_pool SELECT provider, external_id FROM catalog_metadata WHERE external_id BETWEEN 'Q960001' AND 'Q960004'");
         var client = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
         URI page = URI.create("http://127.0.0.1:" + port + "/api/frontend/recommendations/training");
         var response = client.send(HttpRequest.newBuilder(page).GET().build(), HttpResponse.BodyHandlers.ofString());
@@ -167,8 +173,12 @@ class TrainingIntegrationTest {
         assertThat(download.headers().firstValue("Content-Disposition").orElseThrow()).startsWith("attachment; filename=\"recommender-dataset-");
         assertThat(download.headers().firstValue("Cache-Control").orElseThrow()).isEqualTo("no-store");
         var json = JsonMapper.builder().build().readTree(download.body());
-        assertThat(json.path("format").asText()).isEqualTo("recommender-dataset/v1");
-        assertThat(json.path("inputs").path("personal").get(0).path("scoreTenths").asInt()).isZero();
+        assertThat(json.path("format").asText()).isEqualTo("recommender-dataset/v2");
+        assertThat(json.path("inputs").path("poolIds").toString()).isEqualTo("[\"Q960002\"]");
+        assertThat(json.path("coverage").path("eligibleCandidates").asInt()).isOne();
+        assertThat(json.path("coverage").path("eligibleLabels").asInt()).isOne();
+        assertThat(json.path("coverage").path("zeroRatings").asInt()).isOne();
+        assertThat(json.path("inputs").path("catalog").get(0).path("confirmedYear").asInt()).isEqualTo(1984);
         assertThat(download.body()).doesNotContain("PRIVATE_");
     }
 }

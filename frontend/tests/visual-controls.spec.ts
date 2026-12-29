@@ -17,11 +17,11 @@ const training: TrainingForm = {
 };
 const items = [
   { id: 'Q12', title: 'O encontro fictício', year: 2026, score: 0, revision: '9007199254740993', fetchedAt: generatedAt, expiresAt: generatedAt, stale: false },
-  { id: 'Q11', title: 'O encontro fictício', year: 1927, score: 2.5, revision: '9007199254740997', fetchedAt: generatedAt, expiresAt: generatedAt, stale: true },
+  { id: 'Q11', title: 'O encontro fictício', year: 1985, score: 2.5, revision: '9007199254740997', fetchedAt: generatedAt, expiresAt: generatedAt, stale: true },
 ];
 const comparison: Comparison = {
   activeStrategy: model.model.version!, model: model.model,
-  pool: { total: 12, eligible: 2, unresolved: 2, refresh: { attemptedAt: generatedAt, succeededAt: generatedAt, failed: true }, stale: true, generatedAt },
+  pool: { total: 12, minimumYear: 1985, yearExclusions: {}, eligible: 2, unresolved: 2, refresh: { attemptedAt: generatedAt, succeededAt: generatedAt, failed: true }, stale: true, generatedAt },
   strategies: ['Modelo em uso', 'Afinidade por conteúdo', 'Seleção geral por identificador'].map((label, i) => ({
     label, version: [model.model.version!, 'content-v1', 'general-id-v1'][i]!, mode: i === 0 ? 'TRAINED' : 'GENERAL',
     sharedWithContent: 2, genres: 2, directors: 1, withoutGenres: 0, withoutDirectors: 1, items: i === 0 ? items : [...items].reverse(),
@@ -79,8 +79,8 @@ for (const mode of ['model', 'training', 'comparison']) test(`${mode} keeps labe
       await expect(page.getByRole('button', { name: 'Baixar snapshot privado' })).toHaveAttribute('aria-describedby', 'snapshot-help');
     } else {
       const strategies = page.locator('.comparison-strategy');
-      await expect(strategies.first().locator('li h3')).toHaveText(['O encontro fictício (2026)', 'O encontro fictício (1927)']);
-      await expect(strategies.nth(1).locator('li h3')).toHaveText(['O encontro fictício (1927)', 'O encontro fictício (2026)']);
+      await expect(strategies.first().locator('li h3')).toHaveText(['O encontro fictício (2026)', 'O encontro fictício (1985)']);
+      await expect(strategies.nth(1).locator('li h3')).toHaveText(['O encontro fictício (1985)', 'O encontro fictício (2026)']);
       await expect(strategies.first()).toContainText('9007199254740993');
       await expect(strategies.first()).toContainText('Score desta estratégia: 0,0000');
       await expect(strategies.last()).not.toContainText('Score desta estratégia');

@@ -20,10 +20,10 @@ const fixture: Recommendations = {
   model: { state: 'ABSENT', message: 'Nenhum modelo ativado. A baseline content-v1 usa os dados locais atuais.',
     version: null, activatedAt: null, intercept: null, inUse: false },
   learning: { enabled: true, state: 'WAITING', message: 'Aguardando atualização automática.', updatedAt: '2026-12-26T12:00:00Z' },
-  pool: { total: 8, eligible: 2, unresolved: 3, stale: true, generatedAt: '2026-12-26T12:00:00Z',
+  pool: { total: 8, minimumYear: 1985, yearExclusions: { BEFORE_MIN_YEAR: 2, MISSING_YEAR: 1, CONFLICTING_METADATA: 1 }, eligible: 2, unresolved: 3, stale: true, generatedAt: '2026-12-26T12:00:00Z',
     refresh: { attemptedAt: '2026-12-26T11:59:00Z', succeededAt: '2026-12-24T12:00:00Z', failed: true } },
   items: [item, { ...item, id: 'Q9997782', localId: null, score: -.125, interested: false, title: 'O farol fictício', reasons: [],
-    metadata: { ...item.metadata, year: null, stale: true },
+    metadata: { ...item.metadata, year: 1985, stale: true },
     availability: { ...item.availability, known: false, enabled: false, warning: null, fetchedAt: null, expiresAt: null, attemptedAt: null, offers: [] } }],
   number: 0, total: 2, hasNext: false, interestCount: 1, catalogEnabled: false, refreshRunning: true,
 };
@@ -52,7 +52,7 @@ test('discovery preserves server order scores reasons identities states and appl
   await expect(films.first().locator('.discovery-score strong')).toHaveText('0,6251');
   await expect(films.last().locator('.discovery-score strong')).toHaveText('-0,1250');
   await expect(films.first()).toContainText('Q9997781'); await expect(films.last()).toContainText('Q9997782');
-  await expect(films.last()).toContainText('Ano desconhecido');
+  await expect(films.last()).toContainText('1985');
   await expect(films.first()).toContainText('Sua avaliação usada: Amei.');
   await expect(films.first()).toContainText('Visualizações: 3; contribuição: 0,6251.');
   await expect(films.last()).toContainText('não tem justificativa positiva personalizada');
@@ -189,6 +189,19 @@ test('cached metadata and availability distinguish unknown empty missing identit
   await expect(articles.nth(3)).toContainText('24/12/2026, 12:00:00 (UTC)');
   await expect(articles.nth(3)).toContainText('Última tentativa: 26/12/2026, 12:00:00 (UTC)');
   await expect(articles.nth(3)).toContainText('Cobertura parcial; assinatura não confirma inclusão no seu plano.');
+});
+
+for (const rewatch of [false, true]) test(`year exclusions explain the empty ${rewatch ? 'rewatch' : 'discovery'} list`, async ({ page }) => {
+  await page.setViewportSize({width: 320, height: 800});
+  await open(page, { ...fixture, rewatch, mode: 'EMPTY', total: 0, items: [],
+    pool: { ...fixture.pool, total: 4, eligible: 0 } }, rewatch ? '/app/recommendations/rewatch' : '/app/recommendations');
+  const note = page.locator('.ranking-context');
+  await expect(note).toContainText('lançamento original confirmado a partir de 1985');
+  await expect(note).toContainText('2 filmes anteriores');
+  await expect(note).toContainText('1 filme sem ano confirmado');
+  await expect(note).toContainText('1 filme com anos diferentes no cadastro e no catálogo');
+  await expect(page.locator('app-film-reel, .discovery-list')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test('empty catalog rewatch and a page past the end offer distinct recovery actions', async ({ page }) => {

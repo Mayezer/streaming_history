@@ -7,6 +7,8 @@ export interface Recommendations {
   learning: { enabled: boolean; state: string; message: string; updatedAt: string | null };
   pool: {
     total: number; eligible: number; unresolved: number; stale: boolean; generatedAt: string;
+    minimumYear: number;
+    yearExclusions: { BEFORE_MIN_YEAR?: number; MISSING_YEAR?: number; CONFLICTING_METADATA?: number };
     refresh: { attemptedAt: string; succeededAt: string | null; failed: boolean } | null;
   };
   items: {

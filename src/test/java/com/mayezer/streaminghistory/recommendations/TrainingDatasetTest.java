@@ -19,7 +19,7 @@ class TrainingDatasetTest {
     static Personal personal(int id, Integer rating, List<LocalDate> dates, boolean dismissed) {
         return new Personal(new UUID(0, id), "Q" + id, rating, rating == null ? null : NOW, dates, dismissed);
     }
-    static Metadata metadata(int id) { return new Metadata("Q" + id, 1, NOW, NOW.plusSeconds(86400), List.of("Q10"), List.of()); }
+    static Metadata metadata(int id) { return new Metadata("Q" + id, 1, NOW, NOW.plusSeconds(86400), List.of("Q10"), List.of(), 1985); }
 
     @Test void unknownDatesRemainNullInTheCanonicalSnapshotAndExcludeWatchedCandidates() {
         var p = personal(1, 75, java.util.Arrays.asList(DATE, null), false);
@@ -51,7 +51,7 @@ class TrainingDatasetTest {
 
     @Test void coverageAccountsForEveryRatedExclusionAndMissingBlockWithoutInventingFeatures() {
         var noIdentity = new Personal(new UUID(0, 1), null, 0, NOW, List.of(), false);
-        var empty = new Metadata("Q3", 1, NOW.minusSeconds(90000), NOW.minusSeconds(1), List.of(), List.of());
+        var empty = new Metadata("Q3", 1, NOW.minusSeconds(90000), NOW.minusSeconds(1), List.of(), List.of(), null);
         var data = prepare(new Inputs(List.of(noIdentity, personal(2, 20, List.of(), false),
                 personal(3, 30, List.of(), false), personal(4, 40, List.of(), false)), List.of(empty, metadata(4)), List.of(), 0), NOW);
         assertThat(data.coverage().rated()).isEqualTo(4);
@@ -84,7 +84,7 @@ class TrainingDatasetTest {
         var inputs = fixture(5);
         var reversed = new ArrayList<>(inputs.personal()); Collections.reverse(reversed);
         var catalog = inputs.catalog().reversed().stream().map(m -> new Metadata(m.externalId(), m.revision(),
-                m.fetchedAt(), m.expiresAt(), List.of("Q10", "Q10"), m.directors())).toList();
+                m.fetchedAt(), m.expiresAt(), List.of("Q10", "Q10"), m.directors(), m.confirmedYear())).toList();
         var a = prepare(inputs, NOW);
         var b = prepare(new Inputs(reversed, catalog, List.of("Q2", "Q1", "Q1"), 0), NOW.plusSeconds(172800));
         assertThat(a.snapshotSha256()).matches("[a-f0-9]{64}").isEqualTo(b.snapshotSha256());
@@ -104,7 +104,7 @@ class TrainingDatasetTest {
             assertThat(prepare(new Inputs(people, input.catalog(), input.poolIds(), 0), NOW).snapshotSha256()).isNotEqualTo(hash);
         }
         var changed = new ArrayList<>(input.catalog());
-        changed.set(0, new Metadata("Q1", 2, NOW, NOW.plusSeconds(86400), List.of("Q20"), List.of()));
+        changed.set(0, new Metadata("Q1", 2, NOW, NOW.plusSeconds(86400), List.of("Q20"), List.of(), 1985));
         assertThat(prepare(new Inputs(input.personal(), changed, input.poolIds(), 0), NOW).snapshotSha256()).isNotEqualTo(hash);
     }
 

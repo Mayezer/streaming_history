@@ -1,4 +1,5 @@
 import { Csrf } from './movie';
+import type { Recommendations } from './recommendations';
 export interface Metric { count: number; mae: number; meanMae: number }
 export interface ControlModel {
   state: string; message: string; version: string | null; activatedAt: string | null; trainingCount: number;
@@ -17,7 +18,7 @@ export interface TrainingForm {
 }
 export interface Comparison {
   activeStrategy: string; model: ControlModel | null;
-  pool: {total: number; eligible: number; unresolved: number; refresh: {attemptedAt: string | null; succeededAt: string | null; failed: boolean} | null; stale: boolean; generatedAt: string};
+  pool: Recommendations['pool'];
   strategies: {label: string; version: string; mode: string; sharedWithContent: number; genres: number; directors: number;
     withoutGenres: number; withoutDirectors: number;
     items: {id: string; title: string | null; year: number | null; score: number; revision: string; fetchedAt: string; expiresAt: string; stale: boolean}[]}[];

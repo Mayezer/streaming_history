@@ -57,12 +57,7 @@ public class FrontendDiscoveryService {
                 status.intercept(), List.of("ACTIVE", "UPDATING").contains(status.state()));
         var automatic = candidates.automaticStatus();
         var learning = new Learning(automatic.enabled(), automatic.state(), automatic.message(), automatic.updatedAt());
-        var refresh = pool.refresh();
-        var state = refresh == null ? null : new Refresh(refresh.attemptedAt(), refresh.succeededAt(), refresh.errorCode() != null);
-        boolean stale = refresh != null && refresh.succeededAt() != null
-                && !refresh.succeededAt().plusSeconds(86400).isAfter(pool.generatedAt());
-        return new FrontendRecommendations(rewatch, ranking.mode().name(), ranking.strategy(), model, learning,
-                new Pool(pool.total(), pool.items().size(), pool.unresolved(), state, stale, pool.generatedAt()), items,
+        return new FrontendRecommendations(rewatch, ranking.mode().name(), ranking.strategy(), model, learning, Pool.from(pool), items,
                 page, total, end < total,
                 interests.size(), candidates.enabled(), candidates.running());
     }

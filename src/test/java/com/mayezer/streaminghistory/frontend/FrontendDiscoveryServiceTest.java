@@ -22,7 +22,7 @@ class FrontendDiscoveryServiceTest {
 
     Ranking ranking(Mode mode, ModelStatus status) {
         var genre = new Named("Q123", "Gênero fictício");
-        var film = new Film("Q999777201", "Homônimo fictício", null, null, null, null, List.of(genre), List.of(), 7);
+        var film = new Film("Q999777201", "Homônimo fictício", null, 1985, null, null, List.of(genre), List.of(), 7);
         var candidate = new Candidate(new Snapshot(film, now.minusSeconds(86400), now), UUID.randomUUID(), 11, 0);
         var positive = new Contribution("gênero", genre, UUID.randomUUID(), "Origem", null, 2, .1, 1, 1, .2);
         var negative = new Contribution("gênero", genre, UUID.randomUUID(), "Outra origem", 0, 1, -1, 1, 1, -.1);
