@@ -12,23 +12,25 @@
 @if (menuOpen()) { <button class="menu-backdrop" aria-label="Fechar mais opções" tabindex="-1" (click)="dismissMenu()" type="button"></button> }
 <aside #morePanel class="more-panel" id="mais-navegacao" [hidden]="!menuOpen()" aria-labelledby="more-title">
   <div class="more-content">
-  <h2 id="more-title">Mais opções</h2>
-  <nav class="secondary-nav" aria-label="Navegação complementar" routerLinkActive="has-current" #secondary="routerLinkActive">
-    <a routerLink="/movies/search" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="film"/>Filmes locais</a>
-    <a routerLink="/movies/new" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="plus"/>Cadastrar filme</a>
-    <a routerLink="/catalog/search" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="search"/>Catálogo Wikidata</a>
-    <a routerLink="/imports" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="upload"/>Importações</a>
-    <a routerLink="/recommendations/model" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="settings"/>Estado e ativação do modelo</a>
-    <a routerLink="/recommendations/comparison" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="chart"/>Comparar estratégias</a>
-    <a routerLink="/recommendations/training" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="film"/>Preparar treino</a>
-    <a routerLink="/recommendations/feedback" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="history"/>Filmes sem interesse</a>
-    <a routerLink="/data" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="shield"/>Controle de dados</a>
-  </nav>
-  <div class="more-footer">
-    <label class="autoplay-setting"><input #autoplayToggle type="checkbox" [checked]="autoplay.enabled()" (change)="autoplay.set(autoplayToggle.checked)"/>Avançar filmes automaticamente</label>
-    <span class="local-status"><span aria-hidden="true"></span>Seus dados neste computador</span>
-  </div>
-  <button class="close-more" type="button" (click)="dismissMenu()"><app-icon name="close"/><span>Fechar mais opções</span></button>
+    <div class="more-options">
+      <h2 id="more-title">Mais opções</h2>
+      <nav class="secondary-nav" aria-label="Navegação complementar" routerLinkActive="has-current" #secondary="routerLinkActive">
+        <a routerLink="/movies/search" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="film"/>Filmes locais</a>
+        <a routerLink="/movies/new" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="plus"/>Cadastrar filme</a>
+        <a routerLink="/catalog/search" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="search"/>Catálogo Wikidata</a>
+        <a routerLink="/imports" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="upload"/>Importações</a>
+        <a routerLink="/recommendations/model" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="settings"/>Estado e ativação do modelo</a>
+        <a routerLink="/recommendations/comparison" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="chart"/>Comparar estratégias</a>
+        <a routerLink="/recommendations/training" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="film"/>Preparar treino</a>
+        <a routerLink="/recommendations/feedback" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="history"/>Filmes sem interesse</a>
+        <a routerLink="/data" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectPage()"><app-icon name="shield"/>Controle de dados</a>
+      </nav>
+      <div class="more-footer">
+        <label class="autoplay-setting"><input #autoplayToggle type="checkbox" [checked]="autoplay.enabled()" (change)="autoplay.set(autoplayToggle.checked)"/>Avançar filmes automaticamente</label>
+        <span class="local-status"><span aria-hidden="true"></span>Seus dados neste computador</span>
+      </div>
+    </div>
+    <button class="close-more" type="button" (click)="dismissMenu()"><app-icon name="close"/><span>Fechar mais opções</span></button>
   </div>
 </aside>
 <div class="workspace">

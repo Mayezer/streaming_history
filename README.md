@@ -42,6 +42,8 @@ The new input fingerprint can mark an existing manual model stale. The applicati
 
 Open `/` to reach `/app/`. The **Arquivo Óptico / Liquid Glass** interface uses local fonts, a responsive navigation rail or dock, a shared film reel and keyboard-accessible controls. Discovery and Rewatch show up to 25 films per page. Manual navigation crosses page boundaries. Automatic advance stays on the current page and pauses for interaction, reduced motion and hidden content. Clear **Avançar filmes automaticamente** under **Mais** to stop the film and camera motion.
 
+In **Mais**, the list scrolls independently so **Fechar mais opções** stays visible on short screens and at 200% zoom. Click the button or press Escape to close the menu and return focus to **Mais**.
+
 The interface draws on [Animate.css](https://github.com/animate-css/animate.css) and the MIT-licensed TypeScript engine from [Liquid Glass](https://github.com/bilalgursen/liquid-glass). JavaScript is required. Saved page addresses redirect to the current screen. Retired form submissions return HTTP 410 without replaying changes.
 
 | Address | Workflow |
