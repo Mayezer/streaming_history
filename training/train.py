@@ -1,6 +1,7 @@
 """Treino offline M3A.2; entrada validada pelo Gradle prepareTraining, sem banco/rede."""
 
 import argparse
+from copy import copy
 import hashlib
 import importlib.metadata
 import json
@@ -15,6 +16,9 @@ from sklearn.metrics import mean_absolute_error
 
 ALPHAS = (0.1, 1.0, 10.0)
 FEATURE_VERSION = "genre-director-v1"
+# A normalized director block averages known weights. A cap of 0.25 bounds
+# the score difference between any two sets of directors to 0.5 on 0–10.
+DIRECTOR_CAPS = (0.0, 0.25)
 
 
 def encoded(value):
@@ -96,7 +100,54 @@ def validate(prepared):
     return data, catalog, people
 
 
-def train(prepared, data_kind, input_sha256):
+def calibrate_bias(base, train_x, train_y, directors, cap):
+    """Freeze the Ridge fit, bound director weights and fit one MAE offset."""
+    model = copy(base)
+    model.coef_ = base.coef_.copy()
+    model.coef_[directors] = np.clip(model.coef_[directors], -cap, cap)
+    # The median residual minimizes absolute error for a fixed linear term.
+    model.intercept_ = float(np.median(train_y - train_x @ model.coef_))
+    return model
+
+
+def select_ridge(train_x, train_y, validation_x, validation_y, vocabulary, calibrate):
+    """Select a frozen fit without access to the test partition or candidate pool."""
+    trials = []
+    directors = np.array([feature.startswith("director:") for feature in vocabulary])
+    caps = DIRECTOR_CAPS if directors.any() else (0.0,)
+    best_key = baseline_key = None
+    for alpha in ALPHAS:
+        base = Ridge(alpha=alpha, fit_intercept=True, solver="svd").fit(train_x, train_y)
+        options = [None]
+        if calibrate and np.any(base.coef_[~directors]):
+            options.extend(caps)
+        for cap in options:
+            candidate = base if cap is None else calibrate_bias(base, train_x, train_y, directors, cap)
+            mae = float(mean_absolute_error(validation_y, candidate.predict(validation_x)))
+            trial = {"alpha": alpha, "validationMae": mae}
+            if calibrate:
+                trial["directorCap"] = cap
+            trials.append(trial)
+            if cap is None and (baseline_key is None or (mae, alpha) < baseline_key):
+                baseline_key, baseline = (mae, alpha), base
+            key = (mae, cap is not None, alpha, cap)
+            if best_key is None or key < best_key:
+                best_key, model, selected_cap = key, candidate, cap
+                bias_delta = float(candidate.intercept_ - base.intercept_)
+    require(np.isfinite(model.coef_).all() and math.isfinite(model.intercept_))
+    selection = {"criterion": "validation MAE; ties choose smaller alpha", "trials": trials,
+                 "fitPartition": "train; no refit after selection", "trainingMean": float(train_y.mean())}
+    if calibrate:
+        selection.update({
+            "criterion": "validation MAE, then unmodified Ridge, smaller alpha, smaller director cap",
+            "calibration": "median-residual-v1" if selected_cap is not None else None,
+            "directorCap": selected_cap, "biasDelta": bias_delta, "baselineAlpha": baseline.alpha,
+            "trainingMedian": float(np.median(train_y)),
+        })
+    return model, baseline, selection
+
+
+def train(prepared, data_kind, input_sha256, *, calibrate=False):
     require(data_kind in ("personal", "fixture"))
     data, catalog, people = validate(prepared)
     split = data["split"]
@@ -106,24 +157,21 @@ def train(prepared, data_kind, input_sha256):
     train_y = np.array([people[key]["scoreTenths"] / 10.0 for key in split["train"]])
     validation_x = matrix(split["validation"], catalog, vocabulary)
     validation_y = [people[key]["scoreTenths"] / 10.0 for key in split["validation"]]
-    trials = []
-    selected = None
-    for alpha in ALPHAS:
-        model = Ridge(alpha=alpha, fit_intercept=True, solver="svd").fit(train_x, train_y)
-        mae = float(mean_absolute_error(validation_y, model.predict(validation_x)))
-        trials.append({"alpha": alpha, "validationMae": mae})
-        if selected is None or (mae, alpha) < selected[:2]:
-            selected = (mae, alpha, model)
-    _, alpha, model = selected
-    require(np.isfinite(model.coef_).all() and math.isfinite(model.intercept_))
-    training_mean = float(train_y.mean())
-    metrics = {}
+    model, baseline, selection = select_ridge(train_x, train_y, validation_x, validation_y, vocabulary, calibrate)
+    training_mean = selection["trainingMean"]
+    metrics = {"benchmarks": {}} if calibrate else {}
     for name in ("validation", "test"):
         ids = split[name]
         observed = [people[key]["scoreTenths"] / 10.0 for key in ids]
-        predictions = model.predict(matrix(ids, catalog, vocabulary))
+        x = validation_x if name == "validation" else matrix(ids, catalog, vocabulary)
+        predictions = model.predict(x)
         metrics[name] = {"count": len(ids), "ridgeMae": float(mean_absolute_error(observed, predictions)),
                          "trainingMeanMae": float(mean_absolute_error(observed, [training_mean] * len(ids)))}
+        if calibrate:
+            metrics["benchmarks"][name] = {
+                "originalRidgeMae": float(mean_absolute_error(observed, baseline.predict(x))),
+                "trainingMedianMae": float(mean_absolute_error(observed, [selection["trainingMedian"]] * len(ids))),
+            }
     candidate_ids = prepared["general"]
     candidate_predictions = model.predict(matrix(candidate_ids, catalog, vocabulary)) if candidate_ids else []
     ridge_order = sorted([{"externalId": key, "score": float(value)}
@@ -137,12 +185,11 @@ def train(prepared, data_kind, input_sha256):
         "features": {"version": FEATURE_VERSION, "vocabulary": vocabulary,
                      "normalization": "unique known IDs per block / known count; unknown IDs ignored",
                      "fitPartition": "train"},
-        "parameters": {"alpha": alpha, "solver": "svd", "fitIntercept": True, "sampleWeight": "uniform",
+        "parameters": {"alpha": model.alpha, "solver": "svd", "fitIntercept": True, "sampleWeight": "uniform",
                        "seed": None, "seedReason": "deterministic SVD solver; no random sampling",
                        "coefficients": model.coef_.tolist(), "intercept": float(model.intercept_),
                        "prediction": "unclipped linear score, not a personal rating or probability"},
-        "selection": {"criterion": "validation MAE; ties choose smaller alpha", "trials": trials,
-                      "fitPartition": "train; no refit after selection", "trainingMean": training_mean},
+        "selection": selection,
         "metrics": metrics,
         "candidateComparison": {"cohort": "frozen pool with metadata, excluding all viewed and not-interested works",
                                 "profile": "rated training works only; no held-out labels or unrated signal",
@@ -192,10 +239,12 @@ def main():
     parser.add_argument("--input", required=True, help="JSON privado gerado por prepareTraining")
     parser.add_argument("--output", required=True, help="nova pasta privada para este experimento")
     parser.add_argument("--data-kind", required=True, choices=("personal", "fixture"), help="origem dos dados, sem inferência automática")
+    parser.add_argument("--calibrate", action="store_true",
+                        help="comparar Ridge com ajuste da mediana dos resíduos e limite para direção")
     args = parser.parse_args()
     try:
         prepared, file_sha = load(args.input)
-        model = train(prepared, args.data_kind, file_sha)
+        model = train(prepared, args.data_kind, file_sha, calibrate=args.calibrate)
         save(model, args.output)
     except (OSError, ValueError, KeyError, TypeError, OverflowError):
         print("Treino não concluído: confira a entrada prepareTraining, bloqueios, dependências e um novo destino privado. Arquivos existentes não são sobrescritos.", file=sys.stderr)

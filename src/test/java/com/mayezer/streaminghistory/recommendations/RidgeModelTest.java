@@ -42,6 +42,15 @@ class RidgeModelTest {
         }
     }
 
+    @Test void mergedCalibrationMatchesUnmergedPythonPredictions() throws Exception {
+        var fixture = fixture();
+        var model = read(fixture.path("calibratedModel"));
+        for (var example : fixture.path("cases")) {
+            var film = film("Q1", strings(example.path("genres")), strings(example.path("directors")));
+            assertThat(model.score(film)).isCloseTo(example.path("calibratedExpected").asDouble(), within(1e-9));
+        }
+    }
+
     @Test void missingUnknownAndDuplicateFeaturesHaveHonestContributionsAndDeterministicTies() throws Exception {
         var model = read(artifact());
         var missing = film("Q2", List.of(), List.of());

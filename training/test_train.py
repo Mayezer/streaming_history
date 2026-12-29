@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 import numpy as np
 from sklearn.linear_model import Ridge
+from parity_fixture import calibration_fixture
 import train
 
 FIXTURE = Path(__file__).parent / "fixtures" / "experiment.json"
@@ -57,6 +58,63 @@ class TrainingTest(unittest.TestCase):
         self.assertEqual(original["parameters"], updated["parameters"])
         self.assertEqual(original["selection"], updated["selection"])
         self.assertEqual(original["candidateComparison"], updated["candidateComparison"])
+
+    def test_optional_calibration_selects_by_validation_and_keeps_test_labels_out_of_the_fit(self):
+        prepared = calibration_fixture(self.prepared)
+        baseline = self.run_training(prepared)
+        def calibrated():
+            return train.train(prepared, "fixture", train.digest(train.encoded(prepared)), calibrate=True)
+        result = calibrated()
+        self.assertEqual(result, calibrated())
+        self.assertFalse(result["active"])
+        self.assertEqual("median-residual-v1", result["selection"]["calibration"])
+        self.assertEqual(0, result["selection"]["directorCap"])
+        self.assertLess(result["metrics"]["validation"]["ridgeMae"], baseline["metrics"]["validation"]["ridgeMae"])
+        for partition in ("validation", "test"):
+            self.assertEqual(result["metrics"]["benchmarks"][partition]["originalRidgeMae"],
+                             baseline["metrics"][partition]["ridgeMae"])
+        for person in prepared["dataset"]["inputs"]["personal"]:
+            if person["externalId"] in prepared["dataset"]["split"]["test"]:
+                person["scoreTenths"] = 0
+        self.update_hash(prepared)
+        changed = calibrated()
+        for key in ("features", "selection", "parameters", "candidateComparison"):
+            self.assertEqual(result[key], changed[key])
+        self.assertNotEqual(result["metrics"]["test"], changed["metrics"]["test"])
+
+    def test_calibration_freezes_genres_preserves_base_and_bounds_director_swaps(self):
+        x = np.array([[1, 1, 0], [1, 0, 1], [0, 0, 1], [1, .5, .5], [0, 0, 0]])
+        y = np.array([10., 0., 0., 5., 2.])
+        base = Ridge(alpha=0.1, solver="svd").fit(x, y)
+        previous = base.predict(x)
+        adapted = train.calibrate_bias(base, x, y, np.array([False, True, True]), 0.25)
+        np.testing.assert_array_equal(previous, base.predict(x))
+        self.assertEqual(base.coef_[0], adapted.coef_[0])
+        np.testing.assert_allclose(adapted.coef_[1:], [0.25, -0.25])
+        scores = adapted.predict(x[[0, 1, 3]])
+        self.assertAlmostEqual(0.5, max(scores) - min(scores))
+        self.assertAlmostEqual(0., np.median(y - adapted.predict(x)))
+
+    def test_original_ridge_wins_on_ties_or_when_calibration_hurts(self):
+        for force_tie in (False, True):
+            with self.subTest(tie=force_tie), patch.object(
+                    Ridge, "predict", (lambda model, x: np.full(len(x), 5.0)) if force_tie else Ridge.predict):
+                original = self.run_training()
+                compared = train.train(self.prepared, "fixture", self.file_sha, calibrate=True)
+                self.assertNotIn("directorCap", original["selection"])
+                self.assertIsNone(compared["selection"]["directorCap"])
+                self.assertIsNone(compared["selection"]["calibration"])
+                self.assertEqual(original["parameters"], compared["parameters"])
+                self.assertEqual(original["candidateComparison"], compared["candidateComparison"])
+
+    def test_director_only_training_skips_genre_led_calibration(self):
+        for metadata in self.prepared["dataset"]["inputs"]["catalog"]:
+            metadata["directors"] = metadata["genres"]
+            metadata["genres"] = []
+        self.update_hash(self.prepared)
+        result = train.train(self.prepared, "fixture", train.digest(train.encoded(self.prepared)), calibrate=True)
+        self.assertEqual(len(train.ALPHAS), len(result["selection"]["trials"]))
+        self.assertIsNone(result["selection"]["directorCap"])
 
     def test_every_fit_sees_only_training_labels_with_one_row_per_film(self):
         original_fit = Ridge.fit

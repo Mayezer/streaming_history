@@ -162,6 +162,18 @@ Timing samples below belong to the preceding visual review, before the interface
 
 These measurements follow the limited lab protocol above. Separate runner sessions do not establish a controlled speed comparison. Accessibility checks use Chromium and emulated preferences; they do not constitute accessibility certification, real screen-reader testing or other-engine/physical-device validation. Earlier receipts remain available in local documentation.
 
+## Optional offline calibration
+
+With the training environment installed, compare the original Ridge with a one-parameter adjustment. This example uses the fictional experiment and requires a new output folder.
+
+```bash
+.venv-training/bin/python training/train.py --input training/fixtures/experiment.json --output build/calibration-example --data-kind fixture --calibrate
+```
+
+For each alpha, the experiment compares ordinary Ridge with two variants that freeze genre weights, cap director weights at zero or ±0.25 and estimate the intercept from the median training residual. Validation MAE selects the result and favors the original on ties. The private JSON records the choice in `selection` and compares it with ordinary Ridge and the training median in `metrics.benchmarks`. Test ratings never select parameters. Review error across reaction levels before considering activation. A lower overall error can hide weaker predictions for less common reactions.
+
+Omit `--calibrate` for the original protocol. Both paths write inactive models. Automatic training, saved consent and Java scoring stay unchanged.
+
 ## Backup and recovery
 
 **Controle de dados** exports versioned private JSON, preserving identities, viewing precision, ratings, feedback, import decisions and active/suppressed provenance. It excludes availability caches, discovery pools, models, datasets, credentials and learning consent. Limits: 50,000,000 bytes and 100,000 records per collection.
