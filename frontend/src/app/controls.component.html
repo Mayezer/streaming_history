@@ -51,7 +51,7 @@
     <app-model-evaluation [model]="form.model"/>
     @if (!form.learning.enabled) {
       <section class="control-section model-action" aria-labelledby="artifact-title"><div class="model-action-copy"><h2 id="artifact-title">Ativar experimento privado</h2>
-        <p>Revise cobertura, notas, métricas e limitações no experimento offline. O modelo considera características conhecidas no treino; as desconhecidas são ignoradas. Artefatos fictícios não representam seu gosto pessoal e são recusados.</p>
+        <p>Use um modelo treinado com o arquivo v4. Revise cobertura, notas, métricas e limitações no experimento offline. O modelo considera características conhecidas no treino; as desconhecidas são ignoradas. Artefatos fictícios não representam seu gosto pessoal e são recusados.</p>
         <p id="activation-effect">A ativação substitui somente a cópia privada do modelo no banco. Uma falha preserva a estratégia anterior. Não é necessário superar a baseline para um experimento de aprendizado, mas suas limitações precisam ser aceitas.</p>
         </div>
         <form class="movie-form" (submit)="action($event, 'activate')"><fieldset class="editor-fields" [disabled]="saving() || blocked()"><legend>Arquivos do mesmo experimento</legend>
@@ -82,8 +82,8 @@
         <div><dt>Filmes pessoais</dt><dd>{{ form.coverage.personalMovies }}</dd></div><div><dt>Filmes avaliados</dt><dd>{{ form.coverage.rated }}</dd></div>
         <div><dt>Notas zero válidas</dt><dd>{{ form.coverage.zeroRatings }}</dd></div><div><dt>Vistos sem nota — fora do treino supervisionado</dt><dd>{{ form.coverage.unratedViewed }}</dd></div>
         <div><dt>Avaliados sem identidade Wikidata</dt><dd>{{ form.coverage.ratedWithoutIdentity }}</dd></div><div><dt>Avaliados sem metadados locais</dt><dd>{{ form.coverage.ratedWithoutMetadata }}</dd></div>
-        <div><dt>Avaliados sem características utilizáveis</dt><dd>{{ form.coverage.ratedWithoutFeatures }}</dd></div><div><dt>Obras avaliadas elegíveis</dt><dd>{{ form.coverage.eligibleLabels }}</dd></div>
-        <div><dt>Metadados sem gênero / sem direção</dt><dd>{{ form.coverage.missingGenres }} / {{ form.coverage.missingDirectors }}</dd></div><div><dt>Metadados com cache vencido</dt><dd>{{ form.coverage.staleMetadata }}</dd></div>
+        <div><dt>Avaliados sem gênero ou tipo utilizável</dt><dd>{{ form.coverage.ratedWithoutFeatures }}</dd></div><div><dt>Obras avaliadas elegíveis</dt><dd>{{ form.coverage.eligibleLabels }}</dd></div>
+        <div><dt>Sem gênero / sem tipo / sem direção</dt><dd>{{ form.coverage.missingGenres }} / {{ form.coverage.missingTypes }} / {{ form.coverage.missingDirectors }}</dd></div><div><dt>Metadados com cache vencido</dt><dd>{{ form.coverage.staleMetadata }}</dd></div>
         <div><dt>Filmes após os filtros de país e ano / candidatos após todas as exclusões</dt><dd>{{ form.coverage.poolMovies }} / {{ form.coverage.eligibleCandidates }}</dd></div><div><dt>Itens de importação não conciliados</dt><dd><a routerLink="/imports">{{ form.unresolvedImports }}</a></dd></div>
       </dl>
       <details class="control-details"><summary>Distribuição das notas atuais</summary>
@@ -103,7 +103,7 @@
       <details class="control-details"><summary>Limitações registradas no protocolo {{ form.protocol }}</summary><ul>@for (limitation of form.limitations; track $index) { <li>{{ limitation }}</li> }</ul></details>
     </section>
     <section class="control-section training-snapshot" aria-labelledby="snapshot-title"><h2 id="snapshot-title">Snapshot privado</h2>
-      <p>O JSON v3 inclui identidades, notas, datas observadas, desinteresse e dados estruturados do Wikidata (CC0). Não inclui disponibilidade. O identificador do snapshot não anonimiza os dados.</p>
+      <p>O JSON v4 inclui identidades, notas, datas observadas, desinteresse e dados estruturados do Wikidata (CC0). Não inclui disponibilidade. O identificador do snapshot não anonimiza os dados.</p>
       <p id="snapshot-help">Guarde o JSON em uma pasta privada fora do repositório. Não publique nem envie ao GitHub. O download relê os dados; alterações posteriores a esta consulta entram no novo snapshot.</p>
       <form (submit)="action($event, 'snapshot')"><button class="button primary" type="submit" [disabled]="saving() || blocked()" aria-describedby="snapshot-help">Baixar snapshot privado</button></form>
       <p class="detail">Fonte: <a href="https://www.wikidata.org/wiki/Wikidata:Licensing" rel="noreferrer">dados estruturados Wikidata</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/" rel="noreferrer">CC0 1.0</a>. Permissão registrada no protocolo em 21/12/2026.</p>
@@ -133,11 +133,11 @@
     @if (!report.pool.eligible) { <div class="empty-state" role="status"><h2>Não há candidatos elegíveis para comparar</h2><p>Confira os candidatos e as exclusões no catálogo local.</p><a class="button secondary" routerLink="/catalog/update">Abrir controles do catálogo</a></div> }
     @else {
       <section class="control-section" aria-labelledby="composition-title"><h2 id="composition-title">Até dez primeiros de cada estratégia</h2>
-        <p>Coincidência conta os filmes também presentes nos primeiros da content-v1, sem considerar a posição. Gêneros e diretores contam identidades distintas conhecidas, mesmo com nomes iguais. Mais variedade ou coincidência não comprova maior relevância.</p>
+        <p>Coincidência conta os filmes também presentes nos primeiros da content-v2, sem considerar a posição. Cada diretor pode aparecer em até dois filmes entre os dez primeiros, inclusive nas codireções. Mais variedade ou coincidência não comprova maior relevância.</p>
         <p class="form-help">Para consultar todas as colunas em telas pequenas, deslize a tabela ou use as setas com ela em foco.</p>
         <div class="control-table" role="region" aria-label="Composição das listas" tabindex="0"><table><caption>Composição das listas sobre os mesmos candidatos</caption>
-          <thead><tr><th scope="col">Estratégia</th><th scope="col">Filmes</th><th scope="col">Coincidência com content-v1</th><th scope="col">Gêneros distintos</th><th scope="col">Diretores distintos</th><th scope="col">Sem gênero</th><th scope="col">Sem direção</th></tr></thead>
-          <tbody>@for (strategy of report.strategies; track strategy.version) { <tr><th scope="row">{{ strategy.label }}</th><td>{{ strategy.items.length }}</td><td>{{ strategy.sharedWithContent }}</td><td>{{ strategy.genres }}</td><td>{{ strategy.directors }}</td><td>{{ strategy.withoutGenres }}</td><td>{{ strategy.withoutDirectors }}</td></tr> }</tbody>
+          <thead><tr><th scope="col">Estratégia</th><th scope="col">Filmes</th><th scope="col">Coincidência com content-v2</th><th scope="col">Gêneros distintos</th><th scope="col">Tipos distintos</th><th scope="col">Diretores distintos</th><th scope="col">Máximo por diretor</th><th scope="col">Sem gênero</th><th scope="col">Sem tipo</th><th scope="col">Sem direção</th></tr></thead>
+          <tbody>@for (strategy of report.strategies; track strategy.version) { <tr><th scope="row">{{ strategy.label }}</th><td>{{ strategy.items.length }}</td><td>{{ strategy.sharedWithContent }}</td><td>{{ strategy.genres }}</td><td>{{ strategy.diversity.types }}</td><td>{{ strategy.directors }}</td><td>{{ strategy.diversity.maxPerDirector }}</td><td>{{ strategy.withoutGenres }}</td><td>{{ strategy.diversity.withoutTypes }}</td><td>{{ strategy.withoutDirectors }}</td></tr> }</tbody>
         </table></div>
       </section>
     }
@@ -145,6 +145,7 @@
     <div class="comparison-strategies">
     @for (strategy of report.strategies; track strategy.version) {
       <section class="control-section comparison-strategy" [attr.aria-labelledby]="'strategy-' + $index"><div class="comparison-strategy-heading"><h2 [id]="'strategy-' + $index">{{ strategy.label }}</h2><p class="detail">Versão: {{ strategy.version }}.</p>
+        @if (strategy.diversity.withheld) { <p class="cache-warning">Faltam diretores diferentes para completar dez sugestões. Fora da lista pelo limite por diretor · {{ strategy.diversity.withheld }}</p> }
         @if (strategy.mode === 'GENERAL') { <p>Seleção geral: sem sinais compartilhados suficientes para personalização.</p> }
         @if (strategy.mode === 'INSUFFICIENT') { <p>Afinidade positiva insuficiente com os sinais locais disponíveis.</p> }
         </div>
@@ -153,6 +154,7 @@
             <div class="comparison-cover" aria-hidden="true"><img src="/ui/images/clapperboard.svg" alt="" width="56" height="80" loading="lazy"></div>
             <div class="comparison-identity"><h3><a [routerLink]="['/catalog', item.id]">{{ item.title || item.id }}</a>@if (item.year !== null) { <span> ({{ item.year }})</span> }</h3>
             <p class="detail">Wikidata: {{ item.id }}. Revisão: {{ item.revision }}.</p>
+            @if (item.rawPosition !== $index + 1) { <p class="detail">Antes do limite por diretor, este filme estava em {{ item.rawPosition }}º lugar.</p> }
             @if (strategy.version !== 'general-id-v1') { <p>Score desta estratégia: {{ item.score | number:'1.4-4':'pt' }}</p> }
             <p class="detail">Metadados consultados em (UTC): {{ item.fetchedAt | date:'dd/MM/yyyy HH:mm:ss':'+0000':'pt' }}. Validade (UTC): {{ item.expiresAt | date:'dd/MM/yyyy HH:mm:ss':'+0000':'pt' }}.</p>
             @if (item.stale) { <p class="cache-warning">Metadados desatualizados.</p> }

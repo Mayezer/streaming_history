@@ -50,6 +50,7 @@ class FrontendDiscoveryServiceTest {
             assertThat(result.items().getFirst().score()).isEqualTo(ranking.items().getFirst().score());
             assertThat(result.items().getFirst().ratingLabel()).isEqualTo("Deslike");
             assertThat(result.items().getFirst().interested()).isTrue();
+            assertThat(result.items().getFirst().totals()).containsExactly(new FrontendRecommendations.Block("gênero", .1));
             assertThat(result.items().getFirst().reasons()).singleElement().satisfies(reason -> {
                 assertThat(reason.title()).isEqualTo("Origem"); assertThat(reason.rated()).isFalse();
                 assertThat(reason.ratingLabel()).isEqualTo("Sem avaliação"); assertThat(reason.viewings()).isEqualTo(2);

@@ -4,29 +4,31 @@ Streaming History is a local movie diary and recommendation app by **Mayezer San
 
 [Run locally](#run-locally) · [Recommendation rules](#recommendation-rules) · [Verification](#verification-and-performance) · [Recovery](#backup-and-recovery) · [Project map](#project-map-and-documentation)
 
-**EVO-R02 · Recommendation eligibility and partial exports.** Recommendations require a confirmed original release in **1985 or later**. Suggestions, personal JSON downloads and training files share the same production-country checks. Films with unresolved countries stay pending. All viewing history and ratings remain in the local database.
+**EVO-R03 · Genre-led recommendations.** The app learns from genres and specific film types. A director can make a small adjustment only when those signals support it. The first ten suggestions include at most two films by any one director, including co-directed work.
+
+**Compatibility.** This version uses a new scoring policy. Keep previous artifacts for reference and regenerate training inputs before activating a model. The local baseline works without Python. The [training guide](#training-compatibility) explains the upgrade.
 
 **Upgrading an existing library?** Older catalog records lack country data. Refresh their Wikidata metadata before relying on coverage counts. Keep a [full PostgreSQL backup](#backup-and-recovery) for recovery of the entire installation.
 
 ## Features
 
-- **Personal library:** register distinct films, search local titles and maintain individual viewing sessions, including rewatches and unknown dates.
-- **Personal reactions:** Deslike, Uma vez só, Like and Amei, with explicit removal and conflict handling.
-- **Netflix import:** upload viewing-history CSV, review uncertain identities and overlap decisions, and resume interrupted batches with provenance retained.
-- **Discovery and rewatch:** separate rankings with actual explanations, interest controls, dismissals and locally cached availability.
-- **Wikidata catalog:** search public identities and confirm associations without replacing personal titles or merging films by title.
-- **Brazil availability:** optional, on-demand provider lookup with source, modality, dates and coverage limits.
-- **Local recommendations:** deterministic baseline or versioned Ridge model with Python/Java prediction parity; automatic learning requires explicit consent.
-- **Statistics:** period filters and annual/genre distributions with exact text tables.
-- **Data control:** partial JSON export, read-only preview and atomic restoration of v1 and v2 archives into an empty installation after confirmation.
+- **Personal library** lets you register distinct films, search local titles and maintain individual viewing sessions, including rewatches and unknown dates.
+- **Personal reactions** include Deslike, Uma vez só, Like and Amei, with explicit removal and conflict handling.
+- **Netflix import** lets you upload viewing-history CSV, review uncertain identities and overlap decisions, and resume interrupted batches with provenance retained.
+- **Discovery and rewatch** show separate rankings, signed score contributions, changes in position, interest controls, dismissals and locally cached availability.
+- **Wikidata catalog** lets you search public identities and confirm associations without replacing personal titles or merging films by title.
+- **Brazil availability** offers optional, on-demand provider lookup with source, modality, dates and coverage limits.
+- **Local recommendations** use the content baseline or a versioned Ridge model. Python and Java share a scoring policy. Automatic learning requires explicit consent.
+- **Statistics** include period filters and annual/genre distributions with exact text tables.
+- **Data control** supports partial JSON export, read-only preview and atomic restoration of v1 and v2 archives into an empty installation after confirmation.
 
 ## Recommendation rules
 
-The server applies the same eligibility checks before scoring, selecting highlights, comparing strategies or paging through results. The home suggestion follows the discovery ranking. The rules also apply while a model is updating or unavailable.
+The server applies the same [eligibility checks](src/main/java/com/mayezer/streaminghistory/recommendations/RecommendationEligibility.java) before scoring, selecting highlights, comparing strategies or paging through results. The home suggestion follows the discovery ranking. The rules also apply while a model is updating or unavailable.
 
 | Film evidence | Suggestions | Personal JSON and training evidence |
 |---|---|---|
-| Production countries outside the [eligibility policy](src/main/java/com/mayezer/streaminghistory/recommendations/RecommendationEligibility.java) | Excluded | Excluded |
+| India listed as a production country, including coproductions | Excluded | Excluded |
 | Production countries missing, incomplete or disputed | Pending | Omitted until resolved |
 | Country checks passed, released before 1985 | Excluded, even after a later reissue | Retained |
 | Country checks passed, year missing or disputed | Pending | Retained |
@@ -40,11 +42,36 @@ The server applies the same eligibility checks before scoring, selecting highlig
 
 A score estimates affinity. It never changes a personal rating. Zero is a valid rating and an unrated film stays unrated. Registering a film or changing a local reaction creates no session. **Já assisti — dar nota** records the first viewing when needed and preserves an unknown date if omitted.
 
+### How suggestions are ordered
+
+The [shared policy](training/policy.json) gives **65%** of the scoring budget to genre, **30%** to type and **up to 5%** to direction. These weights set limits. The explanation on each film shows what actually contributed.
+
+- The app recognizes 13 specific types from existing [Wikidata film genre identifiers](https://www.wikidata.org/wiki/Wikidata:WikiProject_Movies/lists/Instance_of_film_genre), including action comedy and psychological horror. A recognized type counts once. Missing types add zero. The app never guesses a theme from a title or a description.
+- The baseline uses ratings and a weak signal for unrated viewing. Only explicit ratings train Ridge. Both strategies limit the combined effect of all directors, including negative contributions. A director alone cannot create or reverse affinity.
+- Discovery sorts by affinity. Rewatch starts with the highest personal ratings. Ties use a stable film identifier after affinity. The server applies the director limit to the complete list before pagination, including in **Comparar estratégias**. Unknown directors do not share a quota.
+- A film that would exceed the limit moves behind the first ten. If the list cannot reach ten within the limit, it stays short and explains how many films were withheld. The original score stays visible. Open **Entender a ordem e os limites** for details.
+
 ### Training compatibility
 
-Download a fresh snapshot from **Dados para treino** and regenerate the experiment with the current tools. The v3 dataset filters personal records, catalog entries, candidate IDs and labels by country before computing the split and fingerprint. The v3 experiment uses the same candidate cohort in Java and Python. A confirmed year from 1985 onward is required for candidates. Earlier permitted ratings remain useful. Year and country are eligibility checks, separate from Ridge features.
+Download a fresh private snapshot from **Dados para treino**. Each usable rating needs a verified film identity, permitted country evidence and a known genre or type. Older permitted films can supply ratings. Only confirmed releases from 1985 onward enter the candidate pool. A film stays in one partition regardless of its viewing count.
 
-Earlier datasets and experiments lack the required evidence. Existing manual models can become stale and fall back to the content baseline. Automatic refits require saved consent. A retained model can only rank the current eligible films.
+| File | Current version | Purpose |
+|---|---|---|
+| Dataset and prepared experiment | v4 | Filtered inputs, coverage, film split and comparison lists |
+| Manual Ridge | v3 | Validation-selected parameters and held-out rating errors |
+| Automatic Ridge | v4 | Fixed-parameter refit using all usable ratings under saved consent |
+| Personal export | v2, schema 13 | Partial recovery, including historical interests. The reader also accepts schema 12 and legacy v1 files. |
+
+The app rejects v1 and v2 models and falls back to `content-v2`. The database migration preserves previous interests under their original strategy IDs. Keep a database backup before upgrading. An automatic refit needs the local training environment and the matching `training/` directory, including `policy.json`.
+
+For a manual experiment, set `SNAPSHOT` to the downloaded file, `EXPERIMENT` to a new private JSON path and `MODEL_DIR` to a new directory. Install the [training dependencies](#verification-and-performance) first.
+
+```bash
+./gradlew prepareTraining -PtrainingSnapshot="$SNAPSHOT" -PtrainingOutput="$EXPERIMENT"
+.venv-training/bin/python training/train.py --input "$EXPERIMENT" --output "$MODEL_DIR" --data-kind personal
+```
+
+Review the partitions, coverage, limitations and errors in `model.json`. Activation is a separate action in **Modelo de recomendações** using the file and its checksum. A small sample cannot establish whether suggestions improved.
 
 ## Interface and navigation
 
@@ -87,7 +114,7 @@ The Java monolith groups code by capability. Explicit `/api/frontend/` contracts
 |---|---|
 | Java / Spring Boot | Java 25; Boot 4.1.2 with BOM-managed dependencies |
 | Build | Gradle Wrapper 9.8.2, Groovy DSL |
-| Database | PostgreSQL 18.3 through Docker Compose; Flyway V1–V12 |
+| Database | PostgreSQL 18.3 through Docker Compose; Flyway V1–V13 |
 | Frontend | Angular 22.3.4; CLI/build 22.3.2; TypeScript 6.0.3; RxJS 7.8.2 |
 | Build runtime | Node 22.23.4 in `frontend/.nvmrc`; npm 10+ |
 | Verification | JUnit/Spring, real PostgreSQL/HTTP, Python unittest, Playwright 1.58.2/Chromium |
@@ -174,31 +201,33 @@ The persistence script checks disposable container recreation and database dump/
 
 From `frontend/`, `npm run measure --silent` measures the production build with fictional data, seven fresh Chromium contexts per 390/1440 px width, 4× CPU slowdown, reduced motion and loopback HTTP without network throttling. It reports readiness, observed paints, layout shifts, long tasks and separate raw/gzip/Brotli sizes for scripts/styles, fonts and illustration. It does not establish field Core Web Vitals, P95, INP or physical-device performance. Initial JS/CSS budgets remain 500 kB warning and 650 kB error.
 
-### EVO-R02 verification
+### EVO-R03 verification
 
-The local regression passed **999 tests** with fictional data.
+The local regression passed **1,010 tests** with fictional data.
 
 | Suite | Passed |
 |---|---:|
-| Java unit and MVC | 427 |
-| PostgreSQL and HTTP integration | 221 |
-| Python training and parity preparation | 25 |
+| Java unit and MVC | 431 |
+| PostgreSQL and HTTP integration | 223 |
+| Python training and parity preparation | 29 |
 | Catalog collector | 12 |
-| Chromium | 314 |
+| Chromium | 315 |
 
-All 41 UI assets in the executable JAR matched the production build. The packaged review covered four viewport widths, both lists, highlights, comparison, history, both downloads and the v2 preview. The database persistence and dump/restore rehearsal also passed. The local report is in `docs/verifications-plane/verification-evo-r02/review.md`. Live-provider checks and personal recommendation quality remain outside this regression.
+All 41 UI assets in the executable JAR matched the production build. The packaged review covered four viewport widths, both recommendation lists, pagination, highlights, comparison, both downloads and the v2 recovery preview. The database migration and PostgreSQL dump/restore rehearsal passed. The local evidence is in `docs/verifications-plane/verification-evo-r03/review.md`.
+
+On the frozen fictional split, the new grouped Ridge had a higher test MAE than the previous joint Ridge (6.67 versus 5.11 rating points). Only two films were held out for testing and the fixture contained no recognized subgenres. Separate tests cover subgenre scoring and director limits. No personal model was promoted. The regression excludes live providers and cannot establish personal recommendation quality.
 
 ## Optional offline calibration
 
-With the training environment installed, compare the original Ridge with a one-parameter adjustment. This example uses the fictional experiment and requires a new output folder.
+With the training environment installed, compare the grouped Ridge model with a training-only intercept adjustment. This example uses the fictional experiment and requires a new output folder.
 
 ```bash
 .venv-training/bin/python training/train.py --input training/fixtures/experiment.json --output build/calibration-example --data-kind fixture --calibrate
 ```
 
-For each alpha, the experiment compares ordinary Ridge with two variants that freeze genre weights, cap director weights at zero or ±0.25 and estimate the intercept from the median training residual. Validation MAE selects the result and favors the original on ties. The private JSON records the choice in `selection` and compares it with ordinary Ridge and the training median in `metrics.benchmarks`. Test ratings never select parameters. Review error across reaction levels before considering activation. A lower overall error can hide weaker predictions for less common reactions.
+The experiment compares the grouped fit with median-residual adjustments, either keeping the bounded director contribution or setting it to zero. Validation MAE selects the variant and favors the uncalibrated grouped fit on ties. The test partition stays separate. The private artifact records the choice in `selection` and reports genre-only, genre-plus-type, grouped and training-median errors in `metrics.benchmarks`. Review the distribution of reactions alongside average error.
 
-Omit `--calibrate` for the original protocol. Both paths write inactive models. Automatic training, saved consent and Java scoring stay unchanged.
+Omit `--calibrate` to use the standard grouped protocol. Both paths write inactive artifacts. Calibration never changes automatic training or saved consent.
 
 ## Backup and recovery
 
@@ -245,7 +274,7 @@ Verify the command's exit status. Rehearse restoration into a newly created data
 
 The local documentation is in English. Start with `docs/README.md` and `docs/PROJECT-OVERVIEW.md` for the end-to-end workflows. The complete reference lives in `docs/PROJECT.md`. See `docs/API.md` for HTTP contracts, `docs/REQUIREMENTS.md` for acceptance criteria, `docs/UI-MOTION.md` for interface behavior and `docs/BACKUP.md` for recovery. The evidence index is `docs/verifications-plane/README.md`. These files remain local under the existing Git exclusion for `docs/`. This README is the public guide.
 
-Before planning, implementing or reviewing a new increment, read `docs/INCREMENT-RULES.md` and `docs/AGENTS.md`. The `docs/EVOLUTION.md` roadmap records the EVO-R01 and EVO-R02 rules and tracks the remaining work on preferences, ranking, training, catalog coverage and media.
+Before planning, implementing or reviewing a new increment, read `docs/INCREMENT-RULES.md` and `docs/AGENTS.md`. The `docs/EVOLUTION.md` roadmap records the first three recommendation increments and tracks remaining work on declared preferences, personal evaluation, catalog coverage and media.
 
 ## Delivery and scope
 

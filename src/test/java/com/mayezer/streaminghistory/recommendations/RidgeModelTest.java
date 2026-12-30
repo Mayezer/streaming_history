@@ -61,9 +61,27 @@ class RidgeModelTest {
         var pool = new Pool(List.of(new Candidate(new Snapshot(missing, java.time.Instant.EPOCH, java.time.Instant.MAX), null, 0),
                 new Candidate(new Snapshot(unknown, java.time.Instant.EPOCH, java.time.Instant.MAX), null, 0)), 2, 0, null, java.time.Instant.EPOCH);
         var ranking = model.rank(pool, null);
-        assertThat(ranking.mode()).isEqualTo(Mode.TRAINED);
+        assertThat(ranking.mode()).isEqualTo(Mode.INSUFFICIENT);
         assertThat(ranking.items()).extracting(s -> s.candidate().snapshot().film().id()).containsExactly("Q1", "Q2");
         assertThat(model.rank(new Pool(List.of(), 0, 0, null, java.time.Instant.EPOCH), null).mode()).isEqualTo(Mode.EMPTY);
+    }
+
+    @Test void typedModelMatchesPythonForAliasAndOverlappingDirectors() throws Exception {
+        var artifact = fixture().path("typedModel");
+        var model = read(artifact);
+        var candidate = film("Q11", List.of("Q200", "Q853630", "Q12336042"), List.of("Q301", "Q301"));
+        var expected = java.util.stream.StreamSupport.stream(artifact.path("candidateComparison").path("ridge").spliterator(), false)
+                .filter(item -> item.path("externalId").asText().equals("Q11")).findFirst().orElseThrow();
+        assertThat(model.score(candidate)).isCloseTo(expected.path("score").asDouble(), within(1e-9));
+        assertThat(model.contributions(candidate)).extracting(ModelContribution::block).containsExactly("gênero", "tipo", "direção");
+        var only = film("Q12", List.of(), List.of("Q300"));
+        assertThat(model.score(only)).isEqualTo(model.intercept());
+        assertThat(model.contributions(only)).isEmpty();
+        for (var ids : List.of(List.of("Q300", "Q301"), List.of("Q300"), List.of("Q301"))) {
+            var main = model.score(film("Q12", List.of("Q200"), List.of())) - model.intercept();
+            var change = model.score(film("Q12", List.of("Q200"), ids)) - model.intercept() - main;
+            assertThat(Math.abs(change)).isLessThanOrEqualTo(Math.min(.25, Math.abs(main) / 19) + 1e-12);
+        }
     }
 
     @Test void rejectsTamperedBytesDuplicateKeysTrailingJsonEmptyAndOversizedFiles() throws Exception {
@@ -80,6 +98,10 @@ class RidgeModelTest {
 
     @Test void rejectsIncompatibleSchemasPermissionsDimensionsCoercionsAndMetrics() throws Exception {
         List<Consumer<ObjectNode>> mutations = List.of(
+                n -> n.put("format", "recommender-model/v1"),
+                n -> n.put("format", "recommender-model/v2"),
+                n -> ((ObjectNode) n.path("features").path("policy").path("weights")).put("director", .4),
+                n -> ((tools.jackson.databind.node.ArrayNode) n.path("parameters").path("coefficients")).set(0, (JsonNode) JSON.valueToTree(-.26)),
                 n -> n.put("format", "pickle"), n -> n.put("strategy", "other"), n -> n.put("active", true),
                 n -> n.put("active", "false"), n -> n.put("dataKind", "unknown"), n -> n.put("modelVersion", "<script>"),
                 n -> n.put("unknown", true), n -> n.remove("metrics"), n -> n.put("snapshotSha256", "bad"),

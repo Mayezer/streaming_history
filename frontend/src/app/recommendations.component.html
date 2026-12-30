@@ -43,13 +43,17 @@
             <p class="spotlight-score-help">Pontuação de preferência; não é nota pessoal nem probabilidade.</p>
             @if (report.model?.inUse) {
               @if (film.modelReasons[0]; as reason) { <p class="spotlight-reason">{{ reason.block }}: {{ reason.feature.label ?? reason.feature.id }}. Contribuição aprendida: {{ reason.value | number:'1.4-4':'pt' }}.</p> }
-              @else { <p class="spotlight-reason">Sem características conhecidas pelo modelo; somente o intercepto contribuiu.</p> }
+              @else { <p class="spotlight-reason">Sem gênero ou tipo reconhecido pelo modelo, somente o intercepto contribuiu.</p> }
             } @else if (film.reasons[0]; as reason) {
               <p class="spotlight-reason">Compartilha {{ reason.block }}: {{ reason.feature.label ?? reason.feature.id }} com {{ reason.title ?? 'Título desconhecido' }}.
                 @if (reason.rated) { Sua avaliação usada: {{ reason.ratingLabel }}. } @else { Consumo sem nota: sinal fraco, sem presumir que você gostou. }
               </p>
             } @else { <p class="spotlight-reason">Sem justificativa positiva personalizada disponível.</p> }
-            <details class="spotlight-explanation"><summary>Ver todas as razões do destaque</summary><ng-container [ngTemplateOutlet]="filmReasons" [ngTemplateOutletContext]="{$implicit: film}"/></details>
+            <details class="spotlight-explanation"><summary>Ver todas as razões do destaque</summary>
+              @if (film.rawPosition !== offset() + spotlightIndex() + 1) {
+                <p>Antes do limite por diretor, este filme estava em {{ film.rawPosition }}º lugar.</p>
+              }
+              <ng-container [ngTemplateOutlet]="filmReasons" [ngTemplateOutletContext]="{$implicit: film}"/></details>
             <div class="spotlight-availability">
               <p>Disponibilidade no Brasil · {{ !film.availability.known ? 'Desconhecida' : film.availability.stale ? 'Cache desatualizado' : 'Em cache; a oferta pode ter mudado' }}</p>
               <details><summary>Ofertas, fonte e datas do destaque</summary><ng-container [ngTemplateOutlet]="filmAvailability" [ngTemplateOutletContext]="{$implicit: film, page: report.number}"/></details>
@@ -72,12 +76,17 @@
       <p class="ranking-mode" role="status">
         @switch (report.mode) {
           @case ('PERSONALIZED') { Afinidade com suas notas e visualizações identificadas. }
-          @case ('TRAINED') { Modelo treinado: estimativa linear de preferência, sem probabilidade calibrada ou garantia de qualidade. }
+          @case ('TRAINED') { Afinidade estimada a partir das suas avaliações, sem probabilidade calibrada. }
           @case ('GENERAL') { Seleção geral, não personalizada: sem sinais compartilhados suficientes. }
           @case ('INSUFFICIENT') { Afinidade positiva insuficiente: os sinais locais ordenam a lista, mas não sustentam uma recomendação positiva. }
           @case ('EMPTY') { Conjunto sem candidatos elegíveis. }
         }
       </p>
+      @if (report.diversity.withheld) {
+        <p class="cache-warning">Faltam diretores diferentes para completar dez sugestões. O limite de dois filmes por diretor deixou {{ report.diversity.withheld }} {{ report.diversity.withheld === 1 ? 'filme' : 'filmes' }} de fora.</p>
+      } @else if (report.diversity.moved) {
+        <p>Para variar a direção, a lista mostra até dois filmes de cada diretor entre os dez primeiros.</p>
+      }
       <p [appReleaseYearNote]="report.pool"></p>
       <p class="ranking-strategy">Estratégia: <span>{{ report.strategy }}</span></p>
       @if (report.model; as model) {
@@ -88,7 +97,8 @@
       <details class="ranking-explanation"><summary>Entender a ordem e os limites</summary>
         @if (rewatch) { <p>Filmes avaliados ou com atividade identificada, pelas maiores avaliações; score desempata, seguido do identificador. Uma avaliação isolada não comprova consumo.</p> }
         @else { <p>Filmes com nota pessoal ou atividade identificada ficam em “Rever filmes”. Desinteresse exclui a obra das duas listas. A seleção geral segue a ordem de identificador.</p> }
-        <p>Pontuação expressa afinidade, não é nota pessoal nem probabilidade de gostar. Gêneros e direção conhecidos entram no cálculo; palavras-chave e popularidade não estão disponíveis nesta fonte.</p>
+        <p>A pontuação não é nota pessoal nem probabilidade. Gêneros têm peso de 65% e tipos de filme, como comédia de ação, de 30%. A direção pode ajustar a afinidade em até 5%. Sem afinidade por gênero ou tipo, a direção não altera a pontuação.</p>
+        <p>Entre as dez primeiras sugestões entram até dois filmes por diretor, incluindo codireções. A posição pode mudar e a pontuação continua a mesma. Regra {{ report.diversity.version }}.</p>
         @if (report.model?.version) { <p>Versão do modelo: {{ report.model?.version }}. Ativado em {{ report.model?.activatedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC).</p> }
         @if (report.learning.enabled && report.learning.updatedAt) { <p>Aprendizado atualizado em {{ report.learning.updatedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC).</p> }
       </details>
@@ -105,6 +115,9 @@
         @for (film of report.items; track film.id) {
           <li [attr.aria-posinset]="offset() + $index + 1" [attr.aria-setsize]="report.total"><article [attr.aria-labelledby]="'film-' + film.id">
             <header class="discovery-film-heading"><div><h3 [id]="'film-' + film.id"><a #filmLink [routerLink]="['/catalog', film.id]">{{ film.title ?? 'Título desconhecido' }}</a></h3><p>{{ film.metadata.year ?? 'Ano desconhecido' }}<span class="discovery-id">{{ film.id }}</span>@if (film.interested) { <span class="interest-label">Interesse registrado</span> }</p></div><div class="discovery-score"><span>{{ report.model?.inUse ? 'Score do modelo' : 'Afinidade' }}</span><strong>{{ film.score | number:'1.4-4':'pt' }}</strong>@if (rewatch) { <span>Minha avaliação: {{ film.ratingLabel }}</span> }</div></header>
+            @if (film.rawPosition !== offset() + $index + 1) {
+              <p class="detail">Antes do limite por diretor, este filme estava em {{ film.rawPosition }}º lugar.</p>
+            }
             <div class="discovery-reasons"><ng-container [ngTemplateOutlet]="filmReasons" [ngTemplateOutletContext]="{$implicit: film}"/></div>
             <details #details class="discovery-details" (toggle)="toggleDetails(film.id, details.open)"><summary>Metadados e disponibilidade BR<span>{{ film.metadata.stale ? 'Metadados desatualizados' : 'Metadados em cache' }}</span></summary>
               @if (expanded().has(film.id)) {
@@ -155,10 +168,13 @@
 <ng-template #filmReasons let-film>
               @if (data()?.model?.inUse) {
                 <p>Intercepto: {{ data()?.model?.intercept | number:'1.4-4':'pt' }}. O score pode ficar fora de 0–10.</p>
-                @if (film.modelReasons.length === 0) { <p>Sem características conhecidas pelo modelo; somente o intercepto contribuiu.</p> }
+                @if (film.modelReasons.length === 0) { <p>Sem gênero ou tipo reconhecido pelo modelo, somente o intercepto contribuiu.</p> }
                 @else { <ul>@for (reason of film.modelReasons; track $index) { <li>{{ reason.block }}: {{ reason.feature.label ?? reason.feature.id }}@if (reason.feature.label) { ({{ reason.feature.id }}) }; contribuição aprendida: {{ reason.value | number:'1.4-4':'pt' }}.</li> }</ul> }
               }
               @if (film.score <= 0 && film.modelReasons.length === 0 && !data()?.model?.inUse) { <p>Sem afinidade positiva suficiente; esta sugestão não tem justificativa positiva personalizada.</p> }
+              @if (film.totals?.length) {
+                <p>Contribuições totais@for (block of film.totals; track block.name) { · {{ block.name }} {{ block.value | number:'1.4-4':'pt' }} }</p>
+              }
               @if (film.reasons.length > 0) {
                 <ul>@for (reason of film.reasons; track $index) { <li>Compartilha {{ reason.block }}: {{ reason.feature.label ?? reason.feature.id }}@if (reason.feature.label) { ({{ reason.feature.id }}) } com <a [routerLink]="['/movies', reason.movieId]">{{ reason.title ?? 'Título desconhecido' }}</a>.@if (reason.rated) { Sua avaliação usada: {{ reason.ratingLabel }}. } @else { Consumo sem nota: sinal fraco, sem presumir que você gostou. } Visualizações: {{ reason.viewings | number:'1.0-0':'pt' }}; contribuição: {{ reason.value | number:'1.4-4':'pt' }}.</li> }</ul>
               }

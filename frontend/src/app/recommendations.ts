@@ -1,5 +1,9 @@
 export interface Feature { id: string; label: string | null }
+export interface Diversity {
+  version: string; moved: number; withheld: number; maxPerDirector: number; types: number; withoutTypes: number;
+}
 export interface Recommendations {
+  diversity: Diversity;
   rewatch: boolean;
   mode: 'PERSONALIZED' | 'GENERAL' | 'INSUFFICIENT' | 'EMPTY' | 'TRAINED';
   strategy: string;
@@ -13,7 +17,8 @@ export interface Recommendations {
     refresh: { attemptedAt: string; succeededAt: string | null; failed: boolean } | null;
   };
   items: {
-    id: string; localId: string | null; title: string | null; ratingLabel: string; score: number; interested: boolean;
+    id: string; localId: string | null; title: string | null; ratingLabel: string; score: number; rawPosition: number; interested: boolean;
+    totals: { name: string; value: number }[];
     reasons: { block: string; feature: Feature; movieId: string; title: string | null; ratingLabel: string; rated: boolean; viewings: number; value: number }[];
     modelReasons: { block: string; feature: Feature; value: number }[];
     metadata: { sourceTitle: string | null; year: number | null; runtimeMinutes: number | null; description: string | null;

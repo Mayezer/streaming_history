@@ -3,7 +3,7 @@ import type { Recommendations } from '../src/app/recommendations';
 
 const localId = '85000000-0000-0000-0000-000000000001';
 const film: Recommendations['items'][number] = {
-  id: 'Q985001', localId, title: 'A cinemateca fictícia', ratingLabel: 'Deslike', score: 0, interested: false,
+  totals: [], rawPosition: 1, id: 'Q985001', localId, title: 'A cinemateca fictícia', ratingLabel: 'Deslike', score: 0, interested: false,
   reasons: [{ block: 'gênero', feature: { id: 'Q11', label: 'Drama fictício' }, movieId: localId,
     title: 'Origem fictícia', ratingLabel: 'Sem avaliação', rated: false, viewings: 1, value: -.25 }], modelReasons: [],
   metadata: { sourceTitle: null, year: 1985, runtimeMinutes: 0, description: null, genres: [], directors: [],
@@ -13,12 +13,13 @@ const film: Recommendations['items'][number] = {
     expiresAt: '2026-12-26T12:00:00Z', attemptedAt: '2026-12-27T12:00:00Z' },
 };
 const report: Recommendations = {
-  rewatch: false, mode: 'INSUFFICIENT', strategy: 'content-v1', model: null,
+  rewatch: false, mode: 'INSUFFICIENT', strategy: 'content-v2', model: null,
   learning: { enabled: false, state: 'DISABLED', message: '', updatedAt: null },
+  diversity: { version: 'director-2-in-10-v1', moved: 0, withheld: 0, maxPerDirector: 1, types: 0, withoutTypes: 2 },
   pool: { total: 3, minimumYear: 1985, countryExclusions: {}, yearExclusions: {}, eligible: 3, unresolved: 0, stale: true, generatedAt: '2026-12-27T12:00:00Z', refresh: null },
-  items: [film, { ...film, id: 'Q985002', localId: null, title: 'A cinemateca fictícia', ratingLabel: 'Sem avaliação',
+  items: [film, { ...film, rawPosition: 2, id: 'Q985002', localId: null, title: 'A cinemateca fictícia', ratingLabel: 'Sem avaliação',
     score: -2.5, reasons: [], availability: { ...film.availability, known: false, offers: [], enabled: false } },
-    { ...film, id: 'Q985003', title: null, interested: true }],
+    { ...film, rawPosition: 3, id: 'Q985003', title: null, interested: true }],
   number: 0, total: 3, hasNext: false, interestCount: 1, catalogEnabled: false, refreshRunning: false,
 };
 const gallery = (page: Page) => page.getByRole('region', { name: 'Galeria de recomendações' });

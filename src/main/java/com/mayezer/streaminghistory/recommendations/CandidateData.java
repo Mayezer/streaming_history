@@ -62,7 +62,11 @@ public final class CandidateData {
     public record ModelStatus(String state, String message, String version, Instant activatedAt,
             Double intercept, int trainingCount, ModelMetrics validation, ModelMetrics test) {}
     public record Suggestion(Candidate candidate, double score, List<Contribution> contributions,
-            List<ModelContribution> modelContributions) {
+            List<ModelContribution> modelContributions, int rawPosition) {
+        public Suggestion(Candidate candidate, double score, List<Contribution> contributions,
+                List<ModelContribution> modelContributions) {
+            this(candidate, score, contributions, modelContributions, 0);
+        }
         public Suggestion(Candidate candidate, double score, List<Contribution> contributions) {
             this(candidate, score, contributions, List.of());
         }
@@ -76,9 +80,27 @@ public final class CandidateData {
         }
     }
     public enum Mode { PERSONALIZED, GENERAL, INSUFFICIENT, EMPTY, TRAINED }
+    public record Diversity(String version, int moved, int withheld, int maxPerDirector, int types, int withoutTypes) {}
     public record Ranking(Pool pool, List<Suggestion> items, Mode mode, String strategy, ModelStatus modelStatus) {
         public Ranking(Pool pool, List<Suggestion> items, Mode mode, String strategy) {
             this(pool, items, mode, strategy, null);
+        }
+        public Diversity diversity() {
+            var directors = new java.util.HashMap<String, Integer>();
+            var types = new java.util.HashSet<String>();
+            int moved = 0, missing = 0;
+            for (int i = 0; i < Math.min(10, items.size()); i++) {
+                var item = items.get(i);
+                if (item.rawPosition() > i + 1) moved++;
+                var film = item.candidate().snapshot().film();
+                if (film.directors() != null) film.directors().stream().map(Named::id).distinct()
+                        .forEach(id -> directors.merge(id, 1, Integer::sum));
+                var known = PreferencePolicy.CURRENT.genres(film.genres(), true);
+                if (known.isEmpty()) missing++;
+                known.forEach(t -> types.add(t.id()));
+            }
+            return new Diversity(PreferencePolicy.CURRENT.diversity(), moved, pool.items().size() - items.size(),
+                    directors.values().stream().mapToInt(Integer::intValue).max().orElse(0), types.size(), missing);
         }
     }
 }

@@ -2,7 +2,7 @@ import { expect, test, Page } from '@playwright/test';
 import type { Recommendations } from '../src/app/recommendations';
 
 const item: Recommendations['items'][number] = {
-  id: 'Q9997781', localId: '60000000-0000-0000-0000-000000000001', title: 'O farol fictício',
+  totals: [], rawPosition: 1, id: 'Q9997781', localId: '60000000-0000-0000-0000-000000000001', title: 'O farol fictício',
   ratingLabel: 'Deslike', score: 0.6251, interested: true,
   reasons: [{ block: 'gênero', feature: { id: 'Q123', label: 'Drama fictício' },
     movieId: '60000000-0000-0000-0000-000000000002', title: 'Uma origem fictícia', ratingLabel: 'Amei',
@@ -16,13 +16,14 @@ const item: Recommendations['items'][number] = {
     fetchedAt: '2026-12-24T12:00:00Z', expiresAt: '2026-12-25T12:00:00Z', attemptedAt: '2026-12-26T12:00:00Z' },
 };
 const fixture: Recommendations = {
-  rewatch: false, mode: 'PERSONALIZED', strategy: 'content-v1',
-  model: { state: 'ABSENT', message: 'Nenhum modelo ativado. A baseline content-v1 usa os dados locais atuais.',
+  rewatch: false, mode: 'PERSONALIZED', strategy: 'content-v2',
+  model: { state: 'ABSENT', message: 'Nenhum modelo ativado. A baseline content-v2 usa os dados locais atuais.',
     version: null, activatedAt: null, intercept: null, inUse: false },
   learning: { enabled: true, state: 'WAITING', message: 'Aguardando atualização automática.', updatedAt: '2026-12-26T12:00:00Z' },
+  diversity: { version: 'director-2-in-10-v1', moved: 0, withheld: 0, maxPerDirector: 1, types: 0, withoutTypes: 2 },
   pool: { total: 8, minimumYear: 1985, countryExclusions: {}, yearExclusions: { BEFORE_MIN_YEAR: 2, MISSING_YEAR: 1, CONFLICTING_METADATA: 1 }, eligible: 2, unresolved: 3, stale: true, generatedAt: '2026-12-26T12:00:00Z',
     refresh: { attemptedAt: '2026-12-26T11:59:00Z', succeededAt: '2026-12-24T12:00:00Z', failed: true } },
-  items: [item, { ...item, id: 'Q9997782', localId: null, score: -.125, interested: false, title: 'O farol fictício', reasons: [],
+  items: [item, { ...item, rawPosition: 2, id: 'Q9997782', localId: null, score: -.125, interested: false, title: 'O farol fictício', reasons: [],
     metadata: { ...item.metadata, year: 1985, stale: true },
     availability: { ...item.availability, known: false, enabled: false, warning: null, fetchedAt: null, expiresAt: null, attemptedAt: null, offers: [] } }],
   number: 0, total: 2, hasNext: false, interestCount: 1, catalogEnabled: false, refreshRunning: true,
@@ -128,11 +129,11 @@ test('switching between discovery and rewatch uses the correct endpoint and acti
 });
 
 test('trained model shows signed learned reasons intercept and updating state without inventing positive evidence', async ({ page }) => {
-  await open(page, { ...fixture, mode: 'TRAINED', strategy: 'ridge-v2-1234567890abcdef', model: {
-    state: 'UPDATING', message: 'Atualizando com seus dados mais recentes.', version: 'ridge-v2-1234567890abcdef',
+  await open(page, { ...fixture, mode: 'TRAINED', strategy: 'ridge-v4-1234567890abcdef', model: {
+    state: 'UPDATING', message: 'Atualizando com seus dados mais recentes.', version: 'ridge-v4-1234567890abcdef',
     activatedAt: '2026-12-25T12:00:00Z', intercept: 13.5, inUse: true,
   }, items: [{ ...item, reasons: [], score: -12.5, modelReasons: [{ block: 'gênero', feature: { id: 'Q123', label: 'Drama fictício' }, value: -26 }] },
-    { ...item, id: 'Q9997782', reasons: [], score: 13.5, modelReasons: [] }] });
+    { ...item, rawPosition: 2, id: 'Q9997782', reasons: [], score: 13.5, modelReasons: [] }] });
   await expect(page.locator('.ranking-context')).toContainText('sem probabilidade calibrada');
   await expect(page.locator('.model-status')).toContainText('Atualizando com seus dados mais recentes.');
   await expect(page.locator('.discovery-score').first()).toContainText('Score do modelo');
@@ -328,4 +329,19 @@ test('mobile keyboard details reduced motion and long identities remain accessib
   await expect(page.getByRole('button', { name: 'Mais', exact: true })).toBeFocused();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'test-results/recommendations-mobile.png', fullPage: true, animations: 'disabled' });
+});
+
+test('type evidence and the original position explain diversity without changing the score', async ({ page }) => {
+  await open(page, { ...fixture, diversity: { ...fixture.diversity, moved: 1, types: 1, withheld: 2 },
+    items: [item, { ...item, id: 'Q9997782', rawPosition: 4,
+      totals: [{ name: 'tipo', value: .3 }, { name: 'gênero', value: .35 }, { name: 'direção', value: -.0249 }],
+      reasons: [{ ...item.reasons[0]!, block: 'tipo', feature: { id: 'Q2678111', label: 'Comédia de ação' } }] }] });
+  await expect(page.locator('.ranking-context')).toContainText('deixou 2 filmes de fora');
+  await page.locator('.ranking-explanation summary').click();
+  await expect(page.locator('.ranking-explanation')).toContainText('65%');
+  await expect(page.locator('.ranking-explanation')).toContainText('até 5%');
+  await expect(page.locator('.discovery-list article').last()).toContainText('em 4º lugar');
+  await expect(page.locator('.discovery-list article').last()).toContainText('direção -0,0249');
+  await expect(page.locator('.discovery-list article').last()).toContainText('Compartilha tipo: Comédia de ação');
+  await expect(page.locator('.discovery-score strong').last()).toHaveText('0,6251');
 });

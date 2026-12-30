@@ -21,7 +21,7 @@ public final class PortableData {
     public static final String FORMAT = "streaming-history-export/v2";
     public record Scope(boolean partial, long retained, long excluded, long pending) {}
     public static final int MAX_BYTES = 50_000_000;
-    static final int SCHEMA = 12;
+    static final int SCHEMA = 13;
     static final JsonMapper JSON = JsonMapper.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
 
@@ -59,7 +59,7 @@ public final class PortableData {
             if (filtered) header.add("scope");
             fields(root, header);
             value(root.path("application_version"), "title");
-            require(root.path("schema_version").isIntegralNumber() && root.path("schema_version").canConvertToInt() && root.path("schema_version").asInt() == SCHEMA);
+            require(root.path("schema_version").isIntegralNumber() && root.path("schema_version").canConvertToInt() && Set.of(12, SCHEMA).contains(root.path("schema_version").asInt()));
             value(root.path("exported_at"), "instant");
             var names = TABLES.stream().map(Table::name).toList();
             fields(root.path("data"), names); fields(root.path("counts"), names);
@@ -125,7 +125,7 @@ public final class PortableData {
                     case "qid" -> require(s.matches("Q[1-9][0-9]{0,14}"));
                     case "hash" -> require(s.matches("[0-9a-f]{64}"));
                     case "scope" -> require(s.matches("[A-Za-z0-9][A-Za-z0-9_-]{0,99}"));
-                    case "strategy" -> require(s.equals("content-v1") || s.matches("ridge-v[12]-[0-9a-f]{16}"));
+                    case "strategy" -> require(s.matches("content-v[12]|ridge-v[1-4]-[0-9a-f]{16}"));
                     case "provider" -> require(s.equals("WIKIDATA"));
                     case "media" -> require(s.equals("MOVIE"));
                     case "source" -> require(s.equals("NETFLIX"));

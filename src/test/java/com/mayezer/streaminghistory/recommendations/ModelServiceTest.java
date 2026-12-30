@@ -27,7 +27,7 @@ class ModelServiceTest {
     @Test void missingModelKeepsBaselineWithoutReadingTrainingData() {
         when(repository.active()).thenReturn(Optional.empty());
         var result = service.rank(pool, List.of());
-        assertThat(result.strategy()).isEqualTo("content-v1");
+        assertThat(result.strategy()).isEqualTo("content-v2");
         assertThat(result.modelStatus().state()).isEqualTo("ABSENT");
         verifyNoInteractions(training);
     }
@@ -56,10 +56,10 @@ class ModelServiceTest {
         byte[] raw = personal();
         when(repository.active()).thenReturn(Optional.of(new ModelRepository.Stored(raw, RidgeModel.sha256(raw), Instant.EPOCH)));
         when(training.snapshot()).thenReturn(data());
-        assertThat(service.rank(pool, List.of()).strategy()).startsWith("ridge-v1-");
+        assertThat(service.rank(pool, List.of()).strategy()).startsWith("ridge-v3-");
         assertThat(service.status().state()).isEqualTo("ACTIVE");
         when(training.snapshot()).thenReturn(TrainingDataset.prepare(new TrainingDataset.Inputs(List.of(), List.of(), List.of(), 0), Instant.EPOCH));
-        assertThat(service.rank(pool, List.of()).strategy()).isEqualTo("content-v1");
+        assertThat(service.rank(pool, List.of()).strategy()).isEqualTo("content-v2");
         assertThat(service.status().state()).isEqualTo("STALE");
         when(repository.active()).thenReturn(Optional.of(new ModelRepository.Stored(raw, "0".repeat(64), Instant.EPOCH)));
         assertThat(service.rank(pool, List.of()).modelStatus().state()).isEqualTo("INVALID");
@@ -67,6 +67,19 @@ class ModelServiceTest {
         when(repository.active()).thenReturn(Optional.of(new ModelRepository.Stored(fixture, RidgeModel.sha256(fixture), Instant.EPOCH)));
         assertThat(service.rank(pool, List.of()).modelStatus().state()).isEqualTo("INVALID");
         verify(repository, never()).activate(any(), any());
+    }
+
+    @Test void automaticConsentNeverRetainsAnIncompatibleStrategy() throws Exception {
+        var previous = AutomaticModelTest.artifact();
+        previous.put("dataKind", "personal").put("format", "recommender-model/v2")
+                .put("strategy", "ridge-v2").put("modelVersion", "ridge-v2-0123456789abcdef");
+        var raw = RidgeModelTest.raw(previous);
+        when(repository.automaticEnabled()).thenReturn(true);
+        when(repository.active()).thenReturn(Optional.of(new ModelRepository.Stored(raw, RidgeModel.sha256(raw), Instant.EPOCH)));
+        var result = service.rank(pool, List.of());
+        assertThat(result.modelStatus().state()).isEqualTo("INVALID");
+        assertThat(result.strategy()).isEqualTo("content-v2");
+        verifyNoInteractions(training);
     }
 
     @Test void unsafeFiniteParametersCannotActivateOrServeInvalidScores() throws Exception {

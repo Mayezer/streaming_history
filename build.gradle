@@ -99,7 +99,7 @@ tasks.register('trainingTest', Exec) {
 
 tasks.register('modelParityFixture', Exec) {
     description = 'Gera fixture fictícia e previsões Ridge Python para verificar a inferência Java.'
-    inputs.files('training/train.py', 'training/automatic.py', 'training/parity_fixture.py', 'training/fixtures/experiment.json', 'training/requirements.txt')
+    inputs.files('training/policy.json', 'training/train.py', 'training/automatic.py', 'training/parity_fixture.py', 'training/fixtures/experiment.json', 'training/requirements.txt')
     outputs.file(layout.buildDirectory.file('model-parity.json'))
     commandLine providers.gradleProperty('trainingPython').getOrElse('.venv-training/bin/python'),
             'training/parity_fixture.py', layout.buildDirectory.file('model-parity.json').get().asFile.absolutePath
@@ -135,7 +135,10 @@ tasks.register('frontendResources', Sync) {
     into layout.buildDirectory.dir('generated/frontend/static/ui')
 }
 
-tasks.named('processResources') { dependsOn 'frontendResources' }
+tasks.named('processResources') {
+    dependsOn 'frontendResources'
+    from('training/policy.json') { into 'recommendations' }
+}
 
 tasks.register('frontendTest', Exec) {
     dependsOn 'frontendBuild'

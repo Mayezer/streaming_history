@@ -133,7 +133,7 @@ class FrontendAssessmentIntegrationTest {
         var renewed = forms.preferences(id, false, CSRF);
         assertThat(renewed.interestId()).isNotEqualTo(marked.interestId());
         problem(409, () -> candidates.undoInterest(id, initial.strategy(), marked.interestId()));
-        problem(409, () -> candidates.markInterest(id, "ridge-v2-0123456789abcdef", false));
+        problem(409, () -> candidates.markInterest(id, "ridge-v4-0123456789abcdef", false));
         assertThat(forms.preferences(id, false, CSRF).interestId()).isEqualTo(renewed.interestId());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM personal_rating", Long.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM viewing_event", Long.class)).isZero();
@@ -227,10 +227,10 @@ class FrontendAssessmentIntegrationTest {
     @Test void realHttpPreferencesAndRecommendationRatingPreserveSpecificEffects() throws Exception {
         String id = seed(1).getFirst().id(), base = "/api/frontend/recommendations/" + id;
         var client = client(); String token = token(client, base + "/preferences");
-        assertThat(post(client, base + "/interest", token, "strategy=content-v1&rewatch=false").statusCode()).isEqualTo(200);
-        UUID interest = candidates.interests("content-v1").get(id).id();
-        assertThat(post(client, base + "/interest/delete", token, "strategy=content-v1&interestId=" + interest).statusCode()).isEqualTo(200);
-        assertThat(post(client, base + "/interest/delete", token, "strategy=content-v1&interestId=" + interest).statusCode()).isEqualTo(409);
+        assertThat(post(client, base + "/interest", token, "strategy=content-v2&rewatch=false").statusCode()).isEqualTo(200);
+        UUID interest = candidates.interests("content-v2").get(id).id();
+        assertThat(post(client, base + "/interest/delete", token, "strategy=content-v2&interestId=" + interest).statusCode()).isEqualTo(200);
+        assertThat(post(client, base + "/interest/delete", token, "strategy=content-v2&interestId=" + interest).statusCode()).isEqualTo(409);
         assertThat(post(client, base + "/feedback", token, "version=0").statusCode()).isEqualTo(200);
         var feedback = forms.feedback(0, CSRF).items().getFirst();
         assertThat(post(client, "/api/frontend/movies/" + feedback.movieId() + "/feedback/delete", token, "version=1").statusCode()).isEqualTo(200);

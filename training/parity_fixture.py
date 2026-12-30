@@ -5,7 +5,6 @@ from pathlib import Path
 import sys
 
 import numpy as np
-from sklearn.linear_model import Ridge
 
 import train
 import automatic
@@ -31,8 +30,9 @@ def write(destination):
     data, catalog, people = train.validate(prepared)
     vocabulary = artifact["features"]["vocabulary"]
     ids = data["split"]["train"]
-    model = Ridge(alpha=artifact["parameters"]["alpha"], fit_intercept=True, solver="svd").fit(
-        train.matrix(ids, catalog, vocabulary), [people[key]["scoreTenths"] / 10 for key in ids])
+    x = train.matrix(ids, catalog, vocabulary)
+    y = np.array([people[key]["scoreTenths"] / 10 for key in ids])
+    model = train.fit_grouped(x, y, vocabulary, artifact["parameters"]["alpha"])
     np.testing.assert_array_equal(model.coef_, artifact["parameters"]["coefficients"])
     assert model.intercept_ == artifact["parameters"]["intercept"]
     serving = automatic.train_automatic(prepared["dataset"], "fixture", file_sha)
@@ -40,13 +40,8 @@ def write(destination):
     calibrated = train.train(changed, "fixture", train.digest(train.encoded(changed)), calibrate=True)
     cap = calibrated["selection"]["directorCap"]
     assert cap is not None
-    # Independent, unmerged prediction from the original Ridge and the selected offset.
-    x = train.matrix(ids, catalog, vocabulary)
-    y = np.array([people[key]["scoreTenths"] / 10 for key in ids])
-    base = Ridge(alpha=calibrated["parameters"]["alpha"], solver="svd").fit(x, y)
-    directors = np.array([name.startswith("director:") for name in vocabulary])
-    delta = np.clip(base.coef_[directors], -cap, cap) - base.coef_[directors]
-    offset = np.median(y - base.predict(x) - x[:, directors] @ delta)
+    base = train.fit_grouped(x, y, vocabulary, calibrated["parameters"]["alpha"])
+    adjusted = train.calibrate_bias(base, x, y, cap)
     cases = list(catalog.values()) + [
         {"genres": [], "directors": []},
         {"genres": ["Q9999999999999999999"], "directors": ["Q9999999999999999999"]},
@@ -57,17 +52,24 @@ def write(destination):
     for case in cases:
         row = train.matrix(["Q1"], {"Q1": case}, vocabulary)
         case["expected"] = float(model.predict(row)[0])
-        case["calibratedExpected"] = float(base.predict(row)[0] + row[0, directors] @ delta + offset)
+        case["calibratedExpected"] = float(adjusted.predict(row)[0])
     output = Path(destination)
     output.parent.mkdir(parents=True, exist_ok=True)
     serving_ids = serving["split"]["train"]
     serving_vocabulary = serving["features"]["vocabulary"]
-    serving_model = Ridge(alpha=1.0, fit_intercept=True, solver="svd").fit(
-        train.matrix(serving_ids, catalog, serving_vocabulary), [people[key]["scoreTenths"] / 10 for key in serving_ids])
+    serving_model = train.fit_grouped(train.matrix(serving_ids, catalog, serving_vocabulary),
+                                      np.array([people[key]["scoreTenths"] / 10 for key in serving_ids]), serving_vocabulary, 1.)
     serving_cases = [{"genres": case["genres"], "directors": case["directors"],
                       "expected": float(serving_model.predict(train.matrix(["Q1"], {"Q1": case}, serving_vocabulary))[0])}
                      for case in cases]
-    output.write_bytes(train.encoded({"model": artifact, "cases": cases, "calibratedModel": calibrated,
+    typed = deepcopy(prepared)
+    for m in typed["dataset"]["inputs"]["catalog"]:
+        if m["externalId"] in ("Q7", "Q3", "Q11"):
+            m["genres"].append("Q12336042" if m["externalId"] == "Q11" else "Q853630")
+            m["directors"].append("Q301")
+    typed["dataset"]["snapshotSha256"] = train.digest(train.encoded(typed["dataset"]["inputs"]))
+    typed_model = train.train(typed, "fixture", train.digest(train.encoded(typed)))
+    output.write_bytes(train.encoded({"model": artifact, "typedModel": typed_model, "cases": cases, "calibratedModel": calibrated,
                                      "automaticModel": serving, "automaticCases": serving_cases}) + b"\n")
 
 

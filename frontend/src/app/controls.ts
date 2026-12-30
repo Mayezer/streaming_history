@@ -12,7 +12,7 @@ export interface ModelForm {
 export interface TrainingForm {
   retainedFilms: number; excludedCountries: number; pendingCountries: number;
   coverage: {personalMovies: number; rated: number; zeroRatings: number; unratedViewed: number; ratedWithoutIdentity: number;
-    ratedWithoutMetadata: number; ratedWithoutFeatures: number; missingGenres: number; missingDirectors: number;
+    ratedWithoutMetadata: number; ratedWithoutFeatures: number; missingGenres: number; missingTypes: number; missingDirectors: number;
     staleMetadata: number; eligibleLabels: number; poolMovies: number; eligibleCandidates: number; ratingDistribution: Record<string, number>};
   unresolvedImports: number; trainCount: number; validationCount: number; testCount: number; blockers: string[];
   protocol: string; limitations: string[]; generatedAt: string; csrf: Csrf;
@@ -21,8 +21,8 @@ export interface Comparison {
   activeStrategy: string; model: ControlModel | null;
   pool: Recommendations['pool'];
   strategies: {label: string; version: string; mode: string; sharedWithContent: number; genres: number; directors: number;
-    withoutGenres: number; withoutDirectors: number;
-    items: {id: string; title: string | null; year: number | null; score: number; revision: string; fetchedAt: string; expiresAt: string; stale: boolean}[]}[];
+    diversity: Recommendations['diversity']; withoutGenres: number; withoutDirectors: number;
+    items: {id: string; title: string | null; year: number | null; score: number; rawPosition: number; revision: string; fetchedAt: string; expiresAt: string; stale: boolean}[]}[];
 }
 interface ExportScope { partial: true; retained: number; excluded: number; pending: number }
 export interface DataForm {

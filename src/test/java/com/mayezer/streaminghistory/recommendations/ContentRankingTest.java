@@ -13,6 +13,7 @@ import static com.mayezer.streaminghistory.recommendations.CandidateData.*;
 import static org.assertj.core.api.Assertions.*;
 
 class ContentRankingTest {
+    static final double GENRE = 0.65 * (1.0 / 1.5);
     static final Instant NOW = Instant.parse("2026-12-21T12:00:00Z");
     static final LocalDate TODAY = LocalDate.of(2026, 12, 21);
     static final Named SCIENCE = new Named("Q900010", "Ficção científica");
@@ -60,11 +61,11 @@ class ContentRankingTest {
         var result = ContentRanking.rank(pool(candidate), List.of(evidence(science("Q900020"), 100),
                 evidence(science("Q900021"), 0), evidence(film("Q900022", List.of(), List.of(DIRECTOR)), 100)))
                 .items().getFirst();
-        assertThat(result.contributions()).hasSize(3);
+        assertThat(result.contributions()).hasSize(2);
         assertThat(result.contributions().stream().mapToDouble(Contribution::value).sum()).isEqualTo(result.score());
         assertThat(result.contributions()).filteredOn(c -> c.block().equals("gênero"))
                 .allSatisfy(c -> assertThat(c.feature()).isEqualTo(candidateGenre));
-        assertThat(result.contributions()).extracting(Contribution::value).containsExactlyInAnyOrder(0.6, -0.6, 0.4);
+        assertThat(result.contributions()).extracting(Contribution::value).containsExactlyInAnyOrder(GENRE / 2, -GENRE / 2);
         assertThatThrownBy(() -> result.contributions().clear()).isInstanceOf(UnsupportedOperationException.class);
         assertThatThrownBy(() -> result.contributions().get(-1)).isInstanceOf(IndexOutOfBoundsException.class);
         assertThatThrownBy(() -> result.contributions().get(3)).isInstanceOf(IndexOutOfBoundsException.class);
@@ -88,7 +89,7 @@ class ContentRankingTest {
         assertThat(ids(personal)).containsExactly("Q900003", "Q900001");
         assertThat(personal.pool()).isSameAs(general.pool());
         assertThat(personal.mode()).isEqualTo(Mode.PERSONALIZED);
-        assertThat(personal.strategy()).isEqualTo("content-v1");
+        assertThat(personal.strategy()).isEqualTo("content-v2");
         assertThat(personal.items().getFirst().reasons()).singleElement().satisfies(reason -> {
             assertThat(reason.feature()).isEqualTo(SCIENCE);
             assertThat(reason.scoreTenths()).isEqualTo(95);
@@ -124,7 +125,7 @@ class ContentRankingTest {
         var repeated = new Evidence(UUID.randomUUID(), source, 100, Collections.nCopies(100, TODAY));
         var many = new Evidence(repeated.movieId(), source, 100, Collections.nCopies(1000, TODAY));
         assertThat(first(repeated).score()).isGreaterThan(first(evidence(source, 100, TODAY)).score());
-        assertThat(first(many).score()).isEqualTo(first(repeated).score()).isCloseTo(0.9, within(1e-12));
+        assertThat(first(many).score()).isEqualTo(first(repeated).score()).isCloseTo(0.65, within(1e-12));
         var negative = new Evidence(repeated.movieId(), source, 0, repeated.dates());
         assertThat(first(negative).score()).isEqualTo(-first(repeated).score());
         assertThat(first(negative).reasons()).isEmpty();
@@ -145,7 +146,7 @@ class ContentRankingTest {
 
     @Test void isolatedRatingIsUsableWithoutFabricatingAViewingOrDate() {
         var result = first(evidence(science("Q900020"), 100));
-        assertThat(result.score()).isEqualTo(0.6);
+        assertThat(result.score()).isEqualTo(GENRE);
         assertThat(result.reasons()).singleElement().satisfies(reason -> {
             assertThat(reason.viewings()).isZero();
             assertThat(reason.repetition()).isOne();
@@ -157,14 +158,14 @@ class ContentRankingTest {
         var source = film("Q900020", List.of(SCIENCE, DRAMA, SCIENCE), List.of(DIRECTOR));
         var candidate = film("Q900001", List.of(SCIENCE, DRAMA, DRAMA), List.of(DIRECTOR, DIRECTOR));
         var result = ContentRanking.rank(pool(candidate), List.of(evidence(source, 100))).items().getFirst();
-        assertThat(result.score()).isCloseTo(0.7, within(1e-12));
+        assertThat(result.score()).isCloseTo(GENRE / 2 * 20 / 19, within(1e-12));
         assertThat(result.contributions()).hasSize(3);
         assertThat(result.contributions().stream().mapToDouble(Contribution::value).sum()).isEqualTo(result.score());
         assertThat(result.contributions()).filteredOn(c -> c.block().equals("gênero"))
-                .allSatisfy(c -> assertThat(c.value()).isEqualTo(0.15));
-        assertThat(first(evidence(film("Q900020", List.of(SCIENCE, DRAMA), List.of()), 100)).score()).isEqualTo(0.3);
+                .allSatisfy(c -> assertThat(c.value()).isEqualTo(GENRE / 4));
+        assertThat(first(evidence(film("Q900020", List.of(SCIENCE, DRAMA), List.of()), 100)).score()).isEqualTo(GENRE / 2);
         assertThat(ContentRanking.rank(pool(candidate), List.of(evidence(science("Q900020"), 100)))
-                .items().getFirst().score()).isEqualTo(0.3);
+                .items().getFirst().score()).isEqualTo(GENRE / 2);
     }
 
     @Test void missingMetadataAndEqualLabelsDoNotCreateSharedFeatures() {
@@ -199,8 +200,8 @@ class ContentRankingTest {
             assertThat(result.contributions()).contains(c);
             assertThat(c.value()).isPositive();
         });
-        assertThat(result.reasons()).extracting(Contribution::value).containsExactly(0.6, 0.48, 0.4);
-        assertThat(result.score()).isCloseTo(1.72, within(1e-12));
+        assertThat(result.reasons()).extracting(Contribution::value).containsExactly(GENRE / 4, .65 * .8 * (1.0 / 1.5) / 4, .65 * .6 * (1.0 / 1.5) / 4);
+        assertThat(result.score()).isCloseTo(GENRE * 2.2 / 4 * 20 / 19, within(1e-12));
     }
 
     @Test void noPoolNoSignalsAndTiesHaveExplicitDeterministicResults() {
@@ -215,5 +216,40 @@ class ContentRankingTest {
         var reversed = pool(science("Q900001"), science("Q900003"));
         assertThat(ContentRanking.rank(reversed, List.of(negative, positive)).items()).isEqualTo(ranking.items());
         assertThat(ranking.items()).allSatisfy(s -> assertThat(s.score()).isFinite());
+    }
+
+    @Test void subgenresAreDistinctAndDirectorCannotCreateOrReverseAffinity() {
+        var type = new Named("Q853630", "Slasher");
+        var alias = new Named("Q12336042", "Slasher");
+        var film = film("Q1", List.of(SCIENCE, type, alias), List.of(DIRECTOR));
+        var history = new java.util.ArrayList<Evidence>();
+        history.add(evidence(film, 100));
+        for (int i = 10; i < 200; i++) history.add(evidence(film("Q" + i, List.of(), List.of(DIRECTOR)), 0));
+        var full = ContentRanking.rank(pool(film), history).items().getFirst();
+        assertThat(full.contributions()).filteredOn(c -> c.block().equals("tipo")).singleElement()
+                .satisfies(c -> assertThat(c.value()).isCloseTo(.30 / 1.5, within(1e-12)));
+        assertThat(full.score()).isCloseTo(.95 / 1.5 - .05 * 189 / 191 / 1.5, within(1e-12));
+        var only = film("Q3", List.of(), List.of(DIRECTOR));
+        assertThat(ContentRanking.rank(pool(only), history).items().getFirst().score()).isZero();
+        var weak = film("Q4", List.of(type), List.of(DIRECTOR));
+        assertThat(ContentRanking.rank(pool(weak), history).items().getFirst().score())
+                .isCloseTo(.30 / 1.5 * 18 / 19, within(1e-12));
+    }
+
+    @Test void diversityChecksEveryCodirectorAndPreservesTheTailOnlyAfterTen() {
+        var co = new Named("Q123", "Co");
+        var films = new java.util.ArrayList<Film>();
+        for (int i = 10; i < 14; i++) films.add(film("Q" + i, List.of(), List.of(co, DIRECTOR, DIRECTOR)));
+        films.add(film("Q14", List.of(), List.of(co)));
+        var shortList = DirectorDiversity.apply(ContentRanking.rank(pool(films.toArray(Film[]::new)), List.of()));
+        assertThat(ids(shortList)).containsExactly("Q10", "Q11");
+        assertThat(shortList.diversity().withheld()).isEqualTo(3);
+        for (int i = 15; i < 42; i++) films.add(science("Q" + i));
+        var result = DirectorDiversity.apply(ContentRanking.rank(pool(films.toArray(Film[]::new)), List.of()));
+        assertThat(ids(result)).hasSize(32).doesNotHaveDuplicates()
+                .startsWith("Q10", "Q11", "Q15", "Q16", "Q17", "Q18", "Q19", "Q20", "Q21", "Q22", "Q12", "Q13", "Q14", "Q23");
+        assertThat(result.diversity().moved()).isEqualTo(8);
+        assertThat(result.diversity().maxPerDirector()).isEqualTo(2);
+        assertThat(result.items().get(2).rawPosition()).isEqualTo(6);
     }
 }

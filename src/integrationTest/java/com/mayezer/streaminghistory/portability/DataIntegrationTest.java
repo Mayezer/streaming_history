@@ -100,7 +100,7 @@ class DataIntegrationTest {
     private byte[] legacyArchive() {
         var root = snapshot();
         root.remove("scope");
-        root.put("format", LEGACY_FORMAT);
+        root.put("format", LEGACY_FORMAT).put("schema_version", 12);
         for (var table : TABLES) {
             var rows = root.withObject("data").putArray(table.name());
             jdbc.query("SELECT row_to_json(t)::text FROM " + table.name() + " t",
@@ -132,6 +132,23 @@ class DataIntegrationTest {
         var suppressed = reconciliation.review(again, item(again, 3).id(), null, 0, 0).receipts().items();
         assertThat(suppressed).singleElement().satisfies(r -> assertThat(r.receipt().suppressed()).isTrue());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM viewing_event", Integer.class)).isEqualTo(5);
+    }
+
+    @Test void bothSchemasRestoreInterestsWithoutRewritingHistoricalStrategies() {
+        seed();
+        var old = snapshot().put("schema_version", 12);
+        clean();
+        service.restore(JSON.writeValueAsBytes(old));
+        for (String strategy : List.of("content-v2", "ridge-v3-0123456789abcdef", "ridge-v4-0123456789abcdef")) {
+            jdbc.update("INSERT INTO recommendation_interest(id,strategy,external_id,score) VALUES (?,?,'Q990001',0.4)",
+                    UUID.randomUUID(), strategy);
+        }
+        var archive = snapshot();
+        assertThat(archive.at("/schema_version").asInt()).isEqualTo(13);
+        assertThat(archive.at("/counts/recommendation_interest").asInt()).isEqualTo(4);
+        clean();
+        service.restore(JSON.writeValueAsBytes(archive));
+        assertThat(snapshot().path("data")).isEqualTo(archive.path("data"));
     }
 
     @Test void mixedBatchesKeepOnlyActivePermittedLinksAndRestoreWithoutPrivateContext() {

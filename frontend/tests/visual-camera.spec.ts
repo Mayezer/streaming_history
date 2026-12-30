@@ -2,14 +2,15 @@ import { expect, test } from '@playwright/test';
 import type { Recommendations } from '../src/app/recommendations';
 
 const items: Recommendations['items'] = [1, 2, 3].map(i => ({
-  id: `Q99900${i}`, localId: null, title: `Projeção fictícia ${i}`, ratingLabel: 'Sem avaliação', score: i / 10,
+  totals: [], rawPosition: i, id: `Q99900${i}`, localId: null, title: `Projeção fictícia ${i}`, ratingLabel: 'Sem avaliação', score: i / 10,
   interested: false, reasons: [], modelReasons: [],
   metadata: { sourceTitle: null, year: 2026, runtimeMinutes: 90, description: null, genres: [], directors: [], revision: 1,
     fetchedAt: '2026-12-27T12:00:00Z', expiresAt: '2027-01-01T12:00:00Z', stale: false },
   availability: { enabled: false, warning: null, identityKnown: true, known: false, stale: false, offers: [], fetchedAt: null, expiresAt: null, attemptedAt: null },
 }));
-const report: Recommendations = { rewatch: false, mode: 'GENERAL', strategy: 'content-v1', model: null,
+const report: Recommendations = { rewatch: false, mode: 'GENERAL', strategy: 'content-v2', model: null,
   learning: { enabled: false, state: 'DISABLED', message: '', updatedAt: null },
+  diversity: { version: 'director-2-in-10-v1', moved: 0, withheld: 0, maxPerDirector: 1, types: 0, withoutTypes: 2 },
   pool: { total: 3, minimumYear: 1985, countryExclusions: {}, yearExclusions: {}, eligible: 3, unresolved: 0, stale: false, generatedAt: '2026-12-27T12:00:00Z', refresh: null },
   number: 0, total: 3, hasNext: false, interestCount: 0, catalogEnabled: false, refreshRunning: false, items };
 

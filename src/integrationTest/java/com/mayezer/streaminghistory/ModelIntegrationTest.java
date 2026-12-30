@@ -124,7 +124,7 @@ class ModelIntegrationTest {
         ratings.save(movies.getFirst(), "10", ratings.rating(movies.getFirst()).version());
         var stale = frontendDiscovery.recommendations(false, 0);
         assertThat(stale.model().state()).isEqualTo("STALE"); assertThat(stale.model().inUse()).isFalse();
-        assertThat(stale.strategy()).isEqualTo("content-v1");
+        assertThat(stale.strategy()).isEqualTo("content-v2");
         assertThat(repository.active().orElseThrow().artifact()).isEqualTo(stored.artifact());
         assertThat(repository.active().orElseThrow().activatedAt()).isEqualTo(stored.activatedAt());
     }
@@ -185,9 +185,9 @@ class ModelIntegrationTest {
             assertThat(result.strategies()).isEqualTo(before.strategies());
             var next = candidates.comparison();
             assertThat(next.modelStatus().state()).isEqualTo("STALE");
-            assertThat(next.activeStrategy()).isEqualTo("content-v1");
+            assertThat(next.activeStrategy()).isEqualTo("content-v2");
             assertThat(next.strategies()).extracting(RecommendationComparison.Strategy::version)
-                    .containsExactly("content-v1", "general-id-v1");
+                    .containsExactly("content-v2", "general-id-v1");
         }
     }
 
@@ -248,7 +248,7 @@ class ModelIntegrationTest {
         assertThat(models.automaticStatus().state()).isEqualTo("READY");
         var first = models.status();
         assertThat(first.state()).isEqualTo("ACTIVE");
-        assertThat(first.version()).startsWith("ridge-v2-");
+        assertThat(first.version()).startsWith("ridge-v4-");
         assertThat(first.trainingCount()).isEqualTo(10);
         assertThat(first.validation()).isNull();
         assertThat(first.test()).isNull();
@@ -285,14 +285,14 @@ class ModelIntegrationTest {
         automaticWorker(broken).update();
         assertThat(models.automaticStatus().state()).isEqualTo("FAILED");
         assertThat(repository.active().orElseThrow().artifact()).isEqualTo(previous.artifact());
-        assertThat(candidates.recommendations().strategy()).startsWith("ridge-v1-");
+        assertThat(candidates.recommendations().strategy()).startsWith("ridge-v3-");
         var completed = automaticTrainer.train(training.snapshot());
         ratings.save(movies.getFirst(), "9,5", ratings.rating(movies.getFirst()).version());
         assertThatThrownBy(() -> models.activateAutomatically(completed.bytes(), completed.checksum())).isInstanceOf(HistoryProblem.class);
         assertThat(repository.active().orElseThrow().artifact()).isEqualTo(previous.artifact());
         automaticWorker(automaticTrainer).update();
         assertThat(models.status().state()).isEqualTo("ACTIVE");
-        assertThat(models.status().version()).startsWith("ridge-v2-");
+        assertThat(models.status().version()).startsWith("ridge-v4-");
         var latest = automaticTrainer.train(training.snapshot());
         models.deactivate();
         assertThatThrownBy(() -> models.activateAutomatically(latest.bytes(), latest.checksum())).isInstanceOf(HistoryProblem.class);
@@ -312,9 +312,9 @@ class ModelIntegrationTest {
             assertThat(previous).isGreaterThanOrEqualTo(current);
         }
         assertThat(recommendationRatings.form("Q11").rating().scoreTenths()).isEqualTo(100);
-        candidates.markInterest("Q11", "content-v1", true);
-        assertThat(candidates.interests("content-v1")).containsKey("Q11");
-        assertThatThrownBy(() -> candidates.markInterest("Q11", "content-v1")).isInstanceOf(HistoryProblem.class);
+        candidates.markInterest("Q11", "content-v2", true);
+        assertThat(candidates.interests("content-v2")).containsKey("Q11");
+        assertThatThrownBy(() -> candidates.markInterest("Q11", "content-v2")).isInstanceOf(HistoryProblem.class);
     }
 
     @Test void interestPersistsWithoutChangingScoresTrainingInputsOrTheActiveModel() throws Exception {
@@ -362,10 +362,10 @@ class ModelIntegrationTest {
         models.deactivate();
         assertThat(candidates.interests(candidates.recommendations().strategy())).isEmpty();
         assertThatThrownBy(() -> candidates.markInterest("Q11", strategy)).isInstanceOf(HistoryProblem.class);
-        candidates.markInterest("Q11", "content-v1");
+        candidates.markInterest("Q11", "content-v2");
         activate();
         assertThat(candidates.interests(candidates.recommendations().strategy())).hasSize(1).containsValue(current);
-        assertThat(candidates.interests("content-v1")).hasSize(1);
+        assertThat(candidates.interests("content-v2")).hasSize(1);
     }
 
     @Test void concurrentInterestClicksCountOnlyOnceAndNeverCreateAPersonalMovie() throws Exception {
@@ -448,7 +448,7 @@ class ModelIntegrationTest {
             var tables = List.of("movie", "personal_rating", "recommendation_model");
             var before = tables.stream().map(t -> jdbc.queryForList("SELECT to_jsonb(r)::text FROM " + schema + "." + t + " r", String.class)).toList();
             var flyway = Flyway.configure().dataSource(url, user, password).defaultSchema(schema).schemas(schema).load();
-            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(3);
+            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(4);
             assertThat(flyway.migrate().migrationsExecuted).isZero();
             assertThat(tables.stream().map(t -> jdbc.queryForList("SELECT to_jsonb(r)::text FROM " + schema + "." + t + " r", String.class)).toList()).isEqualTo(before);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + ".recommendation_interest", Integer.class)).isZero();
@@ -474,7 +474,7 @@ class ModelIntegrationTest {
         assertThat(new ModelService(new ModelRepository(jdbc), training).status().state()).isEqualTo("ACTIVE");
         var result = candidates.recommendations();
         var expected = JSON.readTree(artifact).path("candidateComparison").path("ridge");
-        assertThat(result.strategy()).startsWith("ridge-v1-");
+        assertThat(result.strategy()).startsWith("ridge-v3-");
         assertThat(result.items()).extracting(s -> s.candidate().snapshot().film().id())
                 .containsExactly(expected.get(0).path("externalId").asText(), expected.get(1).path("externalId").asText(), expected.get(2).path("externalId").asText());
         for (int i = 0; i < result.items().size(); i++) assertThat(result.items().get(i).score()).isCloseTo(expected.get(i).path("score").asDouble(), within(1e-9));
@@ -493,7 +493,7 @@ class ModelIntegrationTest {
         assertThat(repository.active().orElseThrow().activatedAt()).isEqualTo(before.activatedAt());
         var inputs = training.snapshot().inputs();
         models.deactivate();
-        assertThat(candidates.recommendations().strategy()).isEqualTo("content-v1");
+        assertThat(candidates.recommendations().strategy()).isEqualTo("content-v2");
         assertThat(training.snapshot().inputs()).isEqualTo(inputs);
     }
 
@@ -512,7 +512,7 @@ class ModelIntegrationTest {
         activate();
         ratings.save(movies.getFirst(), "10", ratings.rating(movies.getFirst()).version());
         assertThat(candidates.recommendations().modelStatus().state()).isEqualTo("STALE");
-        assertThat(candidates.recommendations().strategy()).isEqualTo("content-v1");
+        assertThat(candidates.recommendations().strategy()).isEqualTo("content-v2");
         // Repor o input fictício original permite testar cada causa isoladamente com os mesmos pesos.
         jdbc.update("UPDATE personal_rating SET score_tenths = 50, updated_at = ? WHERE movie_id = ?", Timestamp.from(data.inputs().personal().getFirst().ratingUpdatedAt()), movies.getFirst());
         assertThat(models.status().state()).isEqualTo("ACTIVE");
@@ -543,7 +543,7 @@ class ModelIntegrationTest {
     @Test void corruptStoredModelFallsBackWithoutMutatingPersonalRows() throws Exception {
         activate(); var before = personalRows();
         jdbc.update("UPDATE recommendation_model SET artifact = ?", "{}".getBytes(StandardCharsets.UTF_8));
-        assertThat(candidates.recommendations().strategy()).isEqualTo("content-v1");
+        assertThat(candidates.recommendations().strategy()).isEqualTo("content-v2");
         assertThat(models.status().state()).isEqualTo("INVALID");
         assertThat(personalRows()).isEqualTo(before);
     }
@@ -599,7 +599,7 @@ class ModelIntegrationTest {
             jdbc.update("INSERT INTO " + schema + ".personal_rating(movie_id,score_tenths,version) VALUES (?,0,0)", movie);
             var before = jdbc.queryForList("SELECT * FROM " + schema + ".personal_rating");
             var flyway = Flyway.configure().dataSource(url, user, password).defaultSchema(schema).schemas(schema).load();
-            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(4);
+            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(5);
             assertThat(flyway.migrate().migrationsExecuted).isZero();
             assertThat(jdbc.queryForList("SELECT * FROM " + schema + ".personal_rating")).isEqualTo(before);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + ".recommendation_model", Integer.class)).isZero();
@@ -628,7 +628,7 @@ class ModelIntegrationTest {
         assertThat(personalRows()).isEqualTo(before); assertThat(repository.active().orElseThrow().artifact()).isEqualTo(stored.artifact());
         ratings.save(movies.getFirst(), "0", ratings.rating(movies.getFirst()).version());
         assertThat(controls.model(csrf).model().state()).isEqualTo("STALE"); assertThat(controls.model(csrf).model().inUse()).isFalse();
-        assertThat(controls.comparison().activeStrategy()).isEqualTo("content-v1");
+        assertThat(controls.comparison().activeStrategy()).isEqualTo("content-v2");
     }
 
     @Test void angularControlReadsUseOneReadOnlyRepeatableSnapshotEvenDuringConcurrentEdits() throws Exception {
@@ -678,7 +678,7 @@ class ModelIntegrationTest {
         ratings.save(movies.getFirst(), "0", ratings.rating(movies.getFirst()).version());
         assertThat(controls.model(csrf).model().state()).isEqualTo("UPDATING"); assertThat(controls.model(csrf).model().inUse()).isTrue();
         jdbc.update("UPDATE recommendation_model SET artifact = ?", "{}".getBytes(StandardCharsets.UTF_8));
-        assertThat(controls.model(csrf).model().state()).isEqualTo("INVALID"); assertThat(controls.comparison().activeStrategy()).isEqualTo("content-v1");
+        assertThat(controls.model(csrf).model().state()).isEqualTo("INVALID"); assertThat(controls.comparison().activeStrategy()).isEqualTo("content-v2");
     }
 
     @Test void angularHttpMultipartActivationAndSnapshotKeepExactFilesAndReadFreshInputs() throws Exception {

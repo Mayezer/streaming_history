@@ -46,7 +46,7 @@ public class CandidateService {
     public Pool pool() { return repository.pool(); }
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Ranking recommendations() {
-        return models.rank(repository.pool(), repository.evidence());
+        return DirectorDiversity.apply(models.rank(repository.pool(), repository.evidence()));
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -63,7 +63,7 @@ public class CandidateService {
                 .comparingInt((Suggestion s) -> s.candidate().scoreTenths() == null ? -1 : s.candidate().scoreTenths()).reversed()
                 .thenComparing(java.util.Comparator.comparingDouble(Suggestion::score).reversed())
                 .thenComparing(s -> s.candidate().snapshot().film().id())).toList();
-        return new Ranking(ranking.pool(), items, ranking.mode(), ranking.strategy(), ranking.modelStatus());
+        return DirectorDiversity.apply(new Ranking(ranking.pool(), items, ranking.mode(), ranking.strategy(), ranking.modelStatus()));
     }
 
     public AutomaticStatus automaticStatus() { return models.automaticStatus(); }
@@ -101,7 +101,7 @@ public class CandidateService {
 
     private static void validateInterest(String externalId, String strategy) {
         if (externalId == null || !externalId.matches("Q[1-9][0-9]{0,14}")
-                || strategy == null || !strategy.matches("content-v1|ridge-v[12]-[0-9a-f]{16}")) {
+                || strategy == null || !strategy.matches("content-v[12]|ridge-v[1-4]-[0-9a-f]{16}")) {
             throw new HistoryProblem(400, "Filme ou versão de recomendações inválidos.");
         }
     }

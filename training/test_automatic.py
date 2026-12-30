@@ -24,7 +24,7 @@ class AutomaticTrainingTest(unittest.TestCase):
         self.assertEqual(model["metrics"], {"validation": None, "test": None})
         self.assertEqual(model["parameters"]["alpha"], 1.0)
         self.assertEqual(model["dataKind"], "fixture")
-        self.assertTrue(model["modelVersion"].startswith("ridge-v2-"))
+        self.assertTrue(model["modelVersion"].startswith("ridge-v4-"))
 
     def test_changing_a_previously_heldout_rating_changes_the_fitted_weights(self):
         data = self.data()
@@ -42,6 +42,13 @@ class AutomaticTrainingTest(unittest.TestCase):
         person["scoreTenths"] = None
         model = self.fit(data)
         self.assertNotIn(person["externalId"], model["split"]["train"])
+
+    def test_director_only_ratings_are_excluded_and_never_fit_alone(self):
+        data = self.data()
+        for m in data["inputs"]["catalog"]:
+            m["genres"] = []
+        with self.assertRaises(ValueError):
+            self.fit(data)
 
     def test_zero_and_constant_ratings_are_valid_and_unknown_dates_stay_unknown(self):
         data = self.data()

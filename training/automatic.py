@@ -1,16 +1,13 @@
 """Modelo de uso: Ridge fixo ajustado a todas as notas utilizáveis, sem avaliação de teste."""
 
 import argparse
-import json
-import math
-import re
 import sys
 from pathlib import Path
 
 import numpy as np
-from sklearn.linear_model import Ridge
 
-from train import DATASET_FORMAT, encoded, digest, features, load, matrix, require, save, validated_catalog
+from train import (DATASET_FORMAT, FEATURE_VERSION, POLICY, digest, encoded, features, fit_grouped,
+                   load, matrix, require, save, validated_catalog)
 
 
 def train_automatic(data, data_kind, input_sha):
@@ -20,9 +17,6 @@ def train_automatic(data, data_kind, input_sha):
     inputs = data["inputs"]
     require(digest(encoded(inputs)) == data["snapshotSha256"])
     catalog = validated_catalog(inputs)
-    for key, metadata in catalog.items():
-        require(re.fullmatch(r"Q[1-9][0-9]{0,18}", key) is not None)
-        require(all(re.fullmatch(r"Q[1-9][0-9]{0,18}", value) for block in ("genres", "directors") for value in metadata[block]))
     people = {}
     for person in inputs["personal"]:
         score = person["scoreTenths"]
@@ -32,31 +26,29 @@ def train_automatic(data, data_kind, input_sha):
             require(key not in people)
             people[key] = person
     ids = sorted(key for key, p in people.items()
-                 if p["scoreTenths"] is not None and key in catalog and features(catalog[key]))
+                 if p["scoreTenths"] is not None and key in catalog and catalog[key]["genres"])
     require(bool(ids))
     vocabulary = sorted(set().union(*(features(catalog[key]) for key in ids)))
     targets = np.array([people[key]["scoreTenths"] / 10.0 for key in ids])
-    # Alpha 1 foi escolhido no experimento offline; atualizações não reutilizam o teste para ajuste.
-    fitted = Ridge(alpha=1.0, fit_intercept=True, solver="svd").fit(matrix(ids, catalog, vocabulary), targets)
-    require(np.isfinite(fitted.coef_).all() and math.isfinite(fitted.intercept_))
+    fitted = fit_grouped(matrix(ids, catalog, vocabulary), targets, vocabulary, 1.0)
     model = {
-        "format": "recommender-model/v2", "strategy": "ridge-v2", "active": False, "dataKind": data_kind,
+        "format": "recommender-model/v4", "strategy": "ridge-v4", "active": False, "dataKind": data_kind,
         "snapshotSha256": data["snapshotSha256"], "experimentFileSha256": input_sha,
         "snapshotGeneratedAt": data["generatedAt"], "split": {"train": ids, "validation": [], "test": []},
         "permission": data["permission"], "coverage": data["coverage"],
-        "features": {"version": "genre-director-v1", "vocabulary": vocabulary,
+        "features": {"version": FEATURE_VERSION, "vocabulary": vocabulary, "policy": POLICY,
                      "normalization": "unique known IDs per block / known count; unknown IDs ignored", "fitPartition": "all-rated"},
         "parameters": {"alpha": 1.0, "solver": "svd", "fitIntercept": True, "sampleWeight": "uniform",
                        "seed": None, "seedReason": "deterministic SVD solver; no random sampling",
                        "coefficients": fitted.coef_.tolist(), "intercept": float(fitted.intercept_),
-                       "prediction": "unclipped linear score, not a personal rating or probability"},
-        "selection": {"criterion": "fixed alpha from the offline experiment; no live test tuning"},
+                       "prediction": "bounded grouped affinity v2"},
+        "selection": {"criterion": "fixed serving alpha; no live test tuning"},
         "metrics": {"validation": None, "test": None}, "candidateComparison": {},
-        "environment": {"trainingCodeSha256": digest(Path(__file__).read_bytes())},
+        "environment": {"trainingCodeSha256": digest(Path(__file__).read_bytes() + Path(__file__).with_name("train.py").read_bytes())},
         "limitations": ["All usable current ratings fit this serving model; no independent test metric is claimed.",
                         "Interest and viewing without a rating are not satisfaction labels.",
                         "Unknown features contribute zero; scores are not calibrated probabilities."]}
-    model["modelVersion"] = "ridge-v2-" + digest(encoded(model))[:16]
+    model["modelVersion"] = "ridge-v4-" + digest(encoded(model))[:16]
     encoded(model)
     return model
 

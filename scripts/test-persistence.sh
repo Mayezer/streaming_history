@@ -54,6 +54,7 @@ check_volume "$first_container"
 "${psql[@]}" < src/main/resources/db/migration/V10__create_recommendation_interest.sql
 "${psql[@]}" < src/main/resources/db/migration/V11__allow_viewings_without_known_date.sql
 "${psql[@]}" < src/main/resources/db/migration/V12__create_automatic_learning.sql
+"${psql[@]}" < src/main/resources/db/migration/V13__allow_genre_led_strategies.sql
 "${psql[@]}" <<'SQL'
 BEGIN;
 INSERT INTO movie (id, user_title, user_year) VALUES

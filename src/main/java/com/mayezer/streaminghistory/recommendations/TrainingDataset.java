@@ -21,14 +21,14 @@ import tools.jackson.databind.json.JsonMapper;
 public final class TrainingDataset {
     private TrainingDataset() {}
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    public static final String FORMAT = "recommender-dataset/v3";
+    public static final String FORMAT = "recommender-dataset/v4";
     public static final String PROTOCOL = "film-split-v1";
 
     public record Personal(UUID movieId, String externalId, Integer scoreTenths, Instant ratingUpdatedAt,
             List<LocalDate> dates, boolean notInterested) {}
     public record Metadata(String externalId, long revision, Instant fetchedAt, Instant expiresAt,
             List<String> genres, List<String> directors, Integer confirmedYear, ProductionCountries productionCountries) {
-        boolean hasFeatures() { return !genres.isEmpty() || !directors.isEmpty(); }
+        boolean hasFeatures() { return !genres.isEmpty(); }
     }
     public record Omissions(long excluded, long pending, long ratedWithoutIdentity, long ratedWithoutMetadata) {}
     public record Inputs(List<Personal> personal, List<Metadata> catalog, List<String> poolIds, long unresolvedImports,
@@ -40,7 +40,7 @@ public final class TrainingDataset {
     public record Split(List<String> train, List<String> validation, List<String> test) {}
     public record Coverage(int personalMovies, long rated, long zeroRatings, long unratedViewed,
             long ratedWithoutIdentity, long ratedWithoutMetadata, long ratedWithoutFeatures,
-            long missingGenres, long missingDirectors, long staleMetadata, int eligibleLabels,
+            long missingGenres, long missingTypes, long missingDirectors, long staleMetadata, int eligibleLabels,
             int poolMovies, long eligibleCandidates, Map<Integer, Long> ratingDistribution) {}
     public record Permission(String provider, String license, String policyUrl, String licenseUrl,
             LocalDate checkedOn, String personalUse, List<String> excludedSources) {}
@@ -87,7 +87,7 @@ public final class TrainingDataset {
                 List.copyOf(ordered.subList(trainEnd + heldOut, ordered.size())));
         var blockers = new ArrayList<String>();
         if (rated.isEmpty()) blockers.add("Nenhuma nota explícita: consumo e desinteresse não fornecem rótulos de satisfação.");
-        if (eligible.isEmpty()) blockers.add("Nenhuma obra avaliada possui identidade, metadados e características utilizáveis.");
+        if (eligible.isEmpty()) blockers.add("Nenhuma obra avaliada tem gênero ou tipo utilizável. A direção sozinha não basta.");
         if (split.train().isEmpty() || split.validation().isEmpty() || split.test().isEmpty()) {
             blockers.add("Não é possível manter treino, validação e teste não vazios e separados por obra.");
         }
@@ -100,7 +100,9 @@ public final class TrainingDataset {
         var coverage = new Coverage(personal.size(), rated.size(), rated.stream().filter(p -> p.scoreTenths() == 0).count(),
                 personal.stream().filter(p -> p.scoreTenths() == null && !p.dates().isEmpty()).count(),
                 omissions.ratedWithoutIdentity(), omissions.ratedWithoutMetadata(), rated.size() - eligible.size(),
-                catalog.stream().filter(m -> m.genres().isEmpty()).count(), catalog.stream().filter(m -> m.directors().isEmpty()).count(),
+                catalog.stream().filter(m -> m.genres().stream().noneMatch(id -> PreferencePolicy.CURRENT.key(id).startsWith("genre:"))).count(),
+                catalog.stream().filter(m -> m.genres().stream().noneMatch(id -> PreferencePolicy.CURRENT.key(id).startsWith("type:"))).count(),
+                catalog.stream().filter(m -> m.directors().isEmpty()).count(),
                 catalog.stream().filter(m -> !m.expiresAt().isAfter(now)).count(), eligible.size(), inputs.poolIds().size(),
                 poolIds.stream().filter(id -> !excluded.contains(id)).count(),
                 rated.stream().collect(Collectors.groupingBy(Personal::scoreTenths, TreeMap::new, Collectors.counting())));
@@ -110,11 +112,11 @@ public final class TrainingDataset {
                 List.of("STREAMING_AVAILABILITY", "TMDB", "imagens", "artigos", "CSV bruto", "segredos"));
         var protocol = new Protocol(PROTOCOL,
                 "Obras ordenadas por SHA-256 de film-split-v1:<Wikidata ID>; validação/teste recebem piso(n/5), ao menos uma se n>=3; restante treino.",
-                "genre:<ID> e director:<ID>; sem UUID, título, disponibilidade ou nota como feature.",
+                "genre:<ID>, type:<ID> e director:<ID> (genre-type-director-v2); sem UUID, título, disponibilidade ou nota como feature.",
                 "Nota pessoal atual em décimos / 10.0; zero válido, ausência excluída do supervisionado.",
                 "Vocabulário somente do treino; IDs únicos, cada bloco dividido pela quantidade de IDs conhecidos; categorias desconhecidas ignoradas.",
-                "Uniforme por obra; sessões não duplicam exemplos. Datas preservadas para comparação com content-v1.",
-                "Em M3A.2: escolher hiperparâmetros na validação, testar uma vez; MAE contra média do treino. Comparar content-v1 e ordem geral no mesmo recorte sem usar labels retidos no perfil.",
+                "Uniforme por obra; sessões não duplicam exemplos. Datas preservadas para comparação com content-v2.",
+                "Escolher hiperparâmetros na validação, testar uma vez; MAE contra média do treino. Comparar content-v2 e ordem geral no mesmo recorte sem usar labels retidos no perfil.",
                 List.of("Somente nota atual: updatedAt não prova a disponibilidade histórica da nota; sem avaliação temporal retrospectiva.",
                         "Catálogo e pool atuais congelados, sem reconstruir a cobertura passada.",
                         "Sem bloqueio estrutural ainda exige revisão de quantidade, cobertura e representatividade; não garante qualidade.",

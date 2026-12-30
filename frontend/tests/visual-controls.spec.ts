@@ -4,27 +4,27 @@ import type { Comparison, ModelForm, TrainingForm } from '../src/app/controls';
 const csrf = { headerName: 'X-CSRF-TOKEN', token: 'fictional-visual-controls' };
 const generatedAt = '2026-12-20T13:00:00Z';
 const model: ModelForm = {
-  model: { state: 'ACTIVE', message: 'Modelo fictício ativo. Pesos fixos.', version: 'ridge-v1-fictional', activatedAt: generatedAt,
+  model: { state: 'ACTIVE', message: 'Modelo fictício ativo. Pesos fixos.', version: 'ridge-v3-fictional', activatedAt: generatedAt,
     trainingCount: 6, validation: { count: 2, mae: 0, meanMae: 1.5 }, test: { count: 2, mae: 2.25, meanMae: 2.5 }, inUse: true },
   learning: { enabled: false, state: 'DISABLED', message: 'Aprendizado automático desativado.', version: null, updatedAt: null }, generatedAt, csrf,
 };
 const training: TrainingForm = {retainedFilms: 24, excludedCountries: 3, pendingCountries: 2,
   coverage: { personalMovies: 14, rated: 10, zeroRatings: 1, unratedViewed: 4, ratedWithoutIdentity: 1,
-    ratedWithoutMetadata: 1, ratedWithoutFeatures: 1, missingGenres: 2, missingDirectors: 3, staleMetadata: 2,
+    ratedWithoutMetadata: 1, ratedWithoutFeatures: 1, missingGenres: 2, missingTypes: 12, missingDirectors: 3, staleMetadata: 2,
     eligibleLabels: 7, poolMovies: 12, eligibleCandidates: 3, ratingDistribution: { '100': 1, '0': 1, '90': 5, '50': 3 } },
   unresolvedImports: 2, trainCount: 5, validationCount: 1, testCount: 1, blockers: ['Notas insuficientes para um recorte representativo.'],
   protocol: 'film-split-v1', limitations: ['Somente notas atuais; sem avaliação temporal retrospectiva.'], generatedAt, csrf,
 };
 const items = [
-  { id: 'Q12', title: 'O encontro fictício', year: 2026, score: 0, revision: '9007199254740993', fetchedAt: generatedAt, expiresAt: generatedAt, stale: false },
-  { id: 'Q11', title: 'O encontro fictício', year: 1985, score: 2.5, revision: '9007199254740997', fetchedAt: generatedAt, expiresAt: generatedAt, stale: true },
+  { id: 'Q12', rawPosition: 2, title: 'O encontro fictício', year: 2026, score: 0, revision: '9007199254740993', fetchedAt: generatedAt, expiresAt: generatedAt, stale: false },
+  { id: 'Q11', rawPosition: 1, title: 'O encontro fictício', year: 1985, score: 2.5, revision: '9007199254740997', fetchedAt: generatedAt, expiresAt: generatedAt, stale: true },
 ];
 const comparison: Comparison = {
   activeStrategy: model.model.version!, model: model.model,
   pool: { total: 12, minimumYear: 1985, countryExclusions: {}, yearExclusions: {}, eligible: 2, unresolved: 2, refresh: { attemptedAt: generatedAt, succeededAt: generatedAt, failed: true }, stale: true, generatedAt },
   strategies: ['Modelo em uso', 'Afinidade por conteúdo', 'Seleção geral por identificador'].map((label, i) => ({
-    label, version: [model.model.version!, 'content-v1', 'general-id-v1'][i]!, mode: i === 0 ? 'TRAINED' : 'GENERAL',
-    sharedWithContent: 2, genres: 2, directors: 1, withoutGenres: 0, withoutDirectors: 1, items: i === 0 ? items : [...items].reverse(),
+    label, version: [model.model.version!, 'content-v2', 'general-id-v1'][i]!, mode: i === 0 ? 'TRAINED' : 'GENERAL',
+    diversity: { version: 'director-2-in-10-v1', moved: 0, withheld: 0, maxPerDirector: 1, types: 0, withoutTypes: 2 }, sharedWithContent: 2, genres: 2, directors: 1, withoutGenres: 0, withoutDirectors: 1, items: i === 0 ? items : [...items].reverse(),
   })),
 };
 const widths = [320, 390, 768, 1024, 1440, 1920];
@@ -71,7 +71,7 @@ for (const mode of ['model', 'training', 'comparison']) test(`${mode} keeps labe
       else expect(state.y + state.height).toBeLessThanOrEqual(lens.y);
       await expect(page.getByRole('checkbox', { name: 'Confirmo o uso das minhas notas', exact: false })).not.toBeChecked();
     } else if (mode === 'training') {
-      await expect(page.locator('.training-facts dd')).toHaveText(['14', '10', '1', '4', '1', '1', '1', '7', '2 / 3', '2', '12 / 3', '2']);
+      await expect(page.locator('.training-facts dd')).toHaveText(['14', '10', '1', '4', '1', '1', '1', '7', '2 / 12 / 3', '2', '12 / 3', '2']);
       await expect(page.locator('.training-split dd')).toHaveText(['5', '1', '1']);
       await page.getByText('Distribuição das notas atuais', { exact: true }).click();
       await expect(page.locator('.control-details tbody th')).toHaveText(['0,0', '5,0', '9,0', '10,0']);
@@ -110,7 +110,7 @@ for (const mode of ['model', 'training', 'comparison']) test(`${mode} keeps labe
 
 test('long literal titles and versions preserve identities with unavailable fonts and covers', async ({ page }) => {
   const literal = '<script>Obra fictícia</script> ' + 'título extenso '.repeat(18);
-  const version = 'ridge-v1-' + 'a'.repeat(220);
+  const version = 'ridge-v3-' + 'a'.repeat(220);
   const c = { ...comparison, activeStrategy: version, strategies: comparison.strategies.map(s => ({ ...s, items: [{ ...items[0], title: literal, year: null }] })) };
   const observed = await setup(page, { model: { ...model, model: { ...model.model, version } }, comparison: c });
   await page.route('**/*.woff2', route => route.abort()); await page.route('**/images/clapperboard.svg', route => route.abort());

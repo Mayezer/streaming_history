@@ -25,7 +25,7 @@ public class FrontendControlService {
     public Training training(FrontendMovie.Csrf csrf) {
         var data = training.snapshot(); var c = data.coverage();
         return new Training(new Coverage(c.personalMovies(), c.rated(), c.zeroRatings(), c.unratedViewed(),
-                c.ratedWithoutIdentity(), c.ratedWithoutMetadata(), c.ratedWithoutFeatures(), c.missingGenres(),
+                c.ratedWithoutIdentity(), c.ratedWithoutMetadata(), c.ratedWithoutFeatures(), c.missingGenres(), c.missingTypes(),
                 c.missingDirectors(), c.staleMetadata(), c.eligibleLabels(), c.poolMovies(), c.eligibleCandidates(),
                 c.ratingDistribution()), data.inputs().omissions().excluded(), data.inputs().omissions().pending(),
                 data.inputs().catalog().size(), data.inputs().unresolvedImports(), data.split().train().size(),
@@ -38,9 +38,9 @@ public class FrontendControlService {
         return new Comparison(data.activeStrategy(), model(data.modelStatus()), pool, data.strategies().stream().map(s ->
             new Strategy(s.label(), s.version(), s.mode().name(), s.items().stream().map(item -> {
                 var snapshot = item.candidate().snapshot(); var f = snapshot.film();
-                return new Item(f.id(), f.title(), f.year(), item.score(), Long.toString(f.revision()), snapshot.fetchedAt(),
+                return new Item(f.id(), f.title(), f.year(), item.score(), item.rawPosition(), Long.toString(f.revision()), snapshot.fetchedAt(),
                         snapshot.expiresAt(), !snapshot.expiresAt().isAfter(p.generatedAt()));
-            }).toList(), s.sharedWithContent(), s.genres(), s.directors(), s.withoutGenres(), s.withoutDirectors())).toList());
+            }).toList(), s.sharedWithContent(), s.genres(), s.directors(), s.withoutGenres(), s.withoutDirectors(), s.diversity())).toList());
     }
     private static Model model(CandidateData.ModelStatus s) {
         return s == null ? null : new Model(s.state(), s.message(), s.version(), s.activatedAt(), s.trainingCount(),

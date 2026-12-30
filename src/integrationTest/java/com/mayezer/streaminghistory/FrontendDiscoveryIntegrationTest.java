@@ -102,7 +102,7 @@ class FrontendDiscoveryIntegrationTest {
         local(films.get(0), "0", false);
         local(films.get(1), null, true);
         candidates.dismiss(films.get(2).id(), 0L);
-        repository.saveInterest(films.get(3).id(), "content-v1", 0);
+        repository.saveInterest(films.get(3).id(), "content-v2", 0);
         var before = rows();
         parity(false, 0); parity(true, 0);
         var report = frontend.recommendations(false, 0);
@@ -216,6 +216,33 @@ class FrontendDiscoveryIntegrationTest {
         verifyNoInteractions(wikidata);
     }
 
+    @Test void diversifiesTheEntireListBeforePaginationComparisonAndRewatch() {
+        var films = IntStream.rangeClosed(10, 39).mapToObj(n -> {
+            var base = film(n, true);
+            var direction = n < 32 ? List.of(new Named("Q900", "Direção"), new Named("Q901", "Codireção"))
+                    : List.<Named>of();
+            return new Film(base.id(), base.title(), null, 2000, null, null, base.genres(), direction,
+                    base.revision(), base.productionCountries());
+        }).toList();
+        repository.replace(films, Instant.now());
+        var page = frontend.recommendations(false, 0);
+        assertThat(page.diversity().maxPerDirector()).isEqualTo(2);
+        assertThat(page.diversity().moved()).isEqualTo(8);
+        assertThat(page.items().get(2).rawPosition()).isEqualTo(23);
+        assertThat(page.items().get(10).rawPosition()).isEqualTo(3);
+        assertThat(page.total()).isEqualTo(30);
+        var rest = frontend.recommendations(false, 1);
+        assertThat(rest.items()).hasSize(5).doesNotContainAnyElementsOf(page.items());
+        assertThat(rest.diversity()).isEqualTo(page.diversity());
+        assertThat(candidates.comparison().strategies()).allSatisfy(strategy ->
+                assertThat(strategy.diversity()).isEqualTo(page.diversity()));
+        for (var film : films.subList(0, 22)) local(film, "10", true);
+        var rewatch = frontend.recommendations(true, 0);
+        assertThat(rewatch.total()).isEqualTo(2);
+        assertThat(rewatch.diversity().withheld()).isEqualTo(20);
+        assertThat(rewatch.pool().eligible()).isEqualTo(22);
+    }
+
     @Test void discoveryPagesPreserveTheFullRankingAfterExclusionsAndHandleChanges() {
         var films = IntStream.rangeClosed(1, 54).mapToObj(i -> film(i, i % 2 == 0)).toList();
         repository.replace(films, Instant.now());
@@ -315,7 +342,7 @@ class FrontendDiscoveryIntegrationTest {
             var request = executor.submit(() -> frontend.recommendations(false, 0));
             try {
                 assertThat(read.await(10, TimeUnit.SECONDS)).isTrue();
-                repository.saveInterest(film.id(), "content-v1", 0);
+                repository.saveInterest(film.id(), "content-v2", 0);
                 var now = Instant.now();
                 availability.save(film.id(), new Entry(new Result("tt1234567", List.of()), now, now.plusSeconds(3600), now, null));
             } finally { resume.countDown(); }

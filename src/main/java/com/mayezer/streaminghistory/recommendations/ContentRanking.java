@@ -16,10 +16,11 @@ import com.mayezer.streaminghistory.catalog.CatalogData.Named;
 import static com.mayezer.streaminghistory.recommendations.CandidateData.*;
 
 final class ContentRanking {
+    private static final PreferencePolicy POLICY = PreferencePolicy.CURRENT;
     private ContentRanking() {}
     private record Feature(String block, String id) {}
 
-    private record Match(String block, Named feature, List<Contribution> sources, int divisor) {}
+    private record Match(String block, Named feature, List<Contribution> sources, double factor) {}
 
     /** Immutable view of shared profile terms; avoid retaining a copy for every candidate. */
     private static final class Contributions extends AbstractList<Contribution> implements RandomAccess {
@@ -37,7 +38,7 @@ final class ContentRanking {
                     Contribution source = match.sources().get(index);
                     return new Contribution(match.block(), match.feature(), source.movieId(), source.title(),
                             source.scoreTenths(), source.viewings(), source.signal(), source.repetition(),
-                            source.recency(), source.value() / match.divisor());
+                            source.recency(), source.value() * match.factor());
                 }
                 index -= match.sources().size();
             }
@@ -46,7 +47,7 @@ final class ContentRanking {
         double score() {
             // Same term order and DoubleStream.sum as the materialized list, including negative terms.
             return matches.stream().flatMapToDouble(match -> match.sources().stream()
-                    .mapToDouble(source -> source.value() / match.divisor())).sum();
+                    .mapToDouble(source -> source.value() * match.factor())).sum();
         }
     }
 
@@ -63,15 +64,25 @@ final class ContentRanking {
             double recency = item.dates().stream().filter(java.util.Objects::nonNull).mapToDouble(date ->
                     0.5 + 0.5 * Math.exp(-Math.max(0, ChronoUnit.DAYS.between(date, today)) / 365.0))
                     .average().orElse(1);
-            add(profile, item, "gênero", item.film().genres(), 0.6, signal, repetition, recency);
-            add(profile, item, "direção", item.film().directors(), 0.4, signal, repetition, recency);
+            add(profile, item, "gênero", POLICY.genres(item.film().genres(), false), "genre", signal, repetition, recency);
+            add(profile, item, "tipo", POLICY.genres(item.film().genres(), true), "type", signal, repetition, recency);
+            add(profile, item, "direção", item.film().directors(), "director", signal, repetition, recency);
         }
         profile.replaceAll((feature, contributions) -> List.copyOf(contributions));
         List<Suggestion> suggestions = new ArrayList<>();
         for (Candidate candidate : pool.items()) {
             List<Match> matches = new ArrayList<>();
-            match(profile, matches, "gênero", candidate.snapshot().film().genres());
-            match(profile, matches, "direção", candidate.snapshot().film().directors());
+            var film = candidate.snapshot().film();
+            match(profile, matches, "gênero", POLICY.genres(film.genres(), false));
+            match(profile, matches, "tipo", POLICY.genres(film.genres(), true));
+            if (!matches.isEmpty()) {
+                var direction = new ArrayList<Match>();
+                match(profile, direction, "direção", film.directors());
+                if (!direction.isEmpty()) {
+                    double scale = PreferencePolicy.directorScale(new Contributions(matches).score(), new Contributions(direction).score());
+                    if (scale > 0) for (var m : direction) matches.add(new Match(m.block(), m.feature(), m.sources(), m.factor() * scale));
+                }
+            }
             var contributions = new Contributions(matches);
             suggestions.add(new Suggestion(candidate, contributions.score(), contributions));
         }
@@ -80,14 +91,15 @@ final class ContentRanking {
         Mode mode = suggestions.isEmpty() ? Mode.EMPTY
                 : suggestions.stream().anyMatch(s -> s.score() > 0) ? Mode.PERSONALIZED
                 : suggestions.stream().anyMatch(s -> !s.contributions().isEmpty()) ? Mode.INSUFFICIENT : Mode.GENERAL;
-        return new Ranking(pool, List.copyOf(suggestions), mode, "content-v1");
+        return new Ranking(pool, List.copyOf(suggestions), mode, "content-v2");
     }
 
     private static void add(Map<Feature, List<Contribution>> profile, Evidence evidence, String block,
-            List<Named> features, double weight, double signal, double repetition, double recency) {
+            List<Named> features, String group, double signal, double repetition, double recency) {
         var known = unique(features);
         if (signal == 0) return;
-        double value = weight * signal * repetition * recency / Math.max(1, known.size());
+        // Repetition saturates at 1.5. Averaging by support keeps every block within its budget.
+        double value = POLICY.weights().get(group) * signal * (repetition / 1.5) * recency / Math.max(1, known.size());
         for (Named feature : known.values()) {
             var contribution = new Contribution(block, feature, evidence.movieId(), evidence.film().title(),
                     evidence.scoreTenths(), evidence.dates().size(), signal, repetition, recency, value);
@@ -100,7 +112,7 @@ final class ContentRanking {
         var known = unique(features);
         for (Named feature : known.values()) {
             var sources = profile.getOrDefault(new Feature(block, feature.id()), List.of());
-            if (!sources.isEmpty()) matches.add(new Match(block, feature, sources, known.size()));
+            if (!sources.isEmpty()) matches.add(new Match(block, feature, sources, 1.0 / known.size() / sources.size()));
         }
     }
 

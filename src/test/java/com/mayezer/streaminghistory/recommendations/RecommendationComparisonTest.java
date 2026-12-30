@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.*;
 
 class RecommendationComparisonTest {
     static final Instant NOW = Instant.parse("2026-12-25T12:00:00Z");
-    static final String VERSION = "ridge-v1-0123456789abcdef";
+    static final String VERSION = "ridge-v3-0123456789abcdef";
 
     static Pool pool(int size) {
         var items = IntStream.rangeClosed(1, size).mapToObj(n -> {
@@ -31,7 +31,7 @@ class RecommendationComparisonTest {
     }
 
     static Ranking content(Pool pool) {
-        return new Ranking(pool, pool.items().stream().map(c -> new Suggestion(c, 0.5, List.of())).toList(), Mode.PERSONALIZED, "content-v1");
+        return new Ranking(pool, pool.items().stream().map(c -> new Suggestion(c, 0.5, List.of())).toList(), Mode.PERSONALIZED, "content-v2");
     }
 
     static Ranking trained(Pool pool, ModelStatus status) {
@@ -49,7 +49,7 @@ class RecommendationComparisonTest {
         assertThat(result.pool()).isSameAs(pool);
         assertThat(result.activeStrategy()).isEqualTo(VERSION);
         assertThat(result.strategies()).extracting(RecommendationComparison.Strategy::version)
-                .containsExactly(VERSION, "content-v1", "general-id-v1");
+                .containsExactly(VERSION, "content-v2", "general-id-v1");
         var model = result.strategies().getFirst();
         assertThat(model.items()).hasSize(10).extracting(s -> s.candidate().snapshot().film().id())
                 .containsExactly("Q12", "Q11", "Q10", "Q9", "Q8", "Q7", "Q6", "Q5", "Q4", "Q3");
@@ -89,7 +89,7 @@ class RecommendationComparisonTest {
             var result = RecommendationComparison.compare(current, baseline);
             assertThat(result.modelStatus()).isSameAs(status);
             assertThat(result.strategies()).extracting(RecommendationComparison.Strategy::version)
-                    .containsExactly("content-v1", "general-id-v1");
+                    .containsExactly("content-v2", "general-id-v1");
         }
     }
 

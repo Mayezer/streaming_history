@@ -1,7 +1,7 @@
 """Treino offline M3A.2; entrada validada pelo Gradle prepareTraining, sem banco/rede."""
 
 import argparse
-from copy import copy
+from dataclasses import dataclass
 import hashlib
 import importlib.metadata
 import json
@@ -16,8 +16,9 @@ from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_absolute_error
 
 ALPHAS = (0.1, 1.0, 10.0)
-FEATURE_VERSION = "genre-director-v1"
-DATASET_FORMAT = "recommender-dataset/v3"
+POLICY = json.loads(Path(__file__).with_name("policy.json").read_text(encoding="utf-8"))
+FEATURE_VERSION = POLICY["version"]
+DATASET_FORMAT = "recommender-dataset/v4"
 # A normalized director block averages known weights. A cap of 0.25 bounds
 # the score difference between any two sets of directors to 0.5 on 0–10.
 DIRECTOR_CAPS = (0.0, 0.25)
@@ -52,9 +53,27 @@ def load(path):
                       parse_constant=lambda _: require(False)), digest(raw)
 
 
+def blocks(metadata):
+    ids = {POLICY["aliases"].get(key, key) for key in metadata["genres"]}
+    types = ids.intersection(POLICY["types"])
+    return {"genre": ids - types, "type": types, "director": set(metadata["directors"])}
+
+
 def features(metadata):
-    return {f"{block}:{value}" for block, key in (("genre", "genres"), ("director", "directors"))
-            for value in metadata[key]}
+    return {f"{block}:{value}" for block, values in blocks(metadata).items() for value in values}
+
+
+def diversify(ids, catalog):
+    top, deferred, counts = [], [], {}
+    for key in ids:
+        directors = set(catalog[key]["directors"])
+        if len(top) == 10 or any(counts.get(d, 0) >= 2 for d in directors):
+            deferred.append(key)
+            continue
+        top.append(key)
+        for director in directors:
+            counts[director] = counts.get(director, 0) + 1
+    return top + deferred if len(top) == 10 else top
 
 
 def matrix(ids, catalog, vocabulary):
@@ -63,8 +82,8 @@ def matrix(ids, catalog, vocabulary):
     positions = {feature: index for index, feature in enumerate(vocabulary)}
     result = np.zeros((len(ids), len(vocabulary)), dtype=np.float64)
     for row, external_id in enumerate(ids):
-        for block, key in (("genre", "genres"), ("director", "directors")):
-            known = sorted({f"{block}:{value}" for value in catalog[external_id][key]} & positions.keys())
+        for block, values in blocks(catalog[external_id]).items():
+            known = sorted({f"{block}:{value}" for value in values} & positions.keys())
             for feature in known:
                 result[row, positions[feature]] = 1.0 / len(known)
     return result
@@ -73,7 +92,11 @@ def matrix(ids, catalog, vocabulary):
 def validated_catalog(inputs):
     catalog = {m["externalId"]: m for m in inputs["catalog"]}
     require(len(catalog) == len(inputs["catalog"]))
-    for metadata in catalog.values():
+    for key, metadata in catalog.items():
+        require(re.fullmatch(r"Q[1-9][0-9]{0,18}", key) is not None)
+        for block in ("genres", "directors"):
+            require(isinstance(metadata[block], list))
+            require(all(re.fullmatch(r"Q[1-9][0-9]{0,18}", value) for value in metadata[block]))
         countries = metadata.get("productionCountries")
         require(isinstance(countries, dict) and countries.get("complete") is True)
         ids = countries.get("ids")
@@ -86,8 +109,13 @@ def validated_catalog(inputs):
     return catalog
 
 
+def candidate_cohort(inputs, people):
+    excluded = {key for key, p in people.items() if p["scoreTenths"] is not None or p["dates"] or p["notInterested"]}
+    return sorted(set(inputs["poolIds"]) - excluded)
+
+
 def validate(prepared):
-    require(prepared["format"] == "recommender-experiment/v3")
+    require(prepared["format"] == "recommender-experiment/v4")
     data = prepared["dataset"]
     require(data["format"] == DATASET_FORMAT and data["protocol"]["version"] == "film-split-v1")
     require(data["permission"]["provider"] == "WIKIDATA" and data["permission"]["license"] == "CC0-1.0")
@@ -100,30 +128,59 @@ def validate(prepared):
         score = person["scoreTenths"]
         require(score is None or type(score) is int and 0 <= score <= 100)
     eligible = {key for key, p in people.items() if p["scoreTenths"] is not None
-                and key in catalog and features(catalog[key])}
+                and key in catalog and catalog[key]["genres"]}
     ordered = sorted(eligible, key=lambda key: digest(f"film-split-v1:{key}".encode()))
     held_out = max(1, len(ordered) // 5) if len(ordered) >= 3 else 0
     end = len(ordered) - 2 * held_out
     require(data["split"] == {"train": ordered[:end], "validation": ordered[end:end + held_out], "test": ordered[end + held_out:]})
     require(all(data["split"].values()))
     require(len({people[key]["scoreTenths"] for key in data["split"]["train"]}) > 1)
-    excluded = {key for key, p in people.items() if p["scoreTenths"] is not None or p["dates"] or p["notInterested"]}
-    candidates = sorted(set(inputs["poolIds"]) - excluded)
-    require(prepared["general"] == candidates)
-    scores = prepared["contentV1"]
-    require(sorted(item["externalId"] for item in scores) == candidates)
+    candidates = candidate_cohort(inputs, people)
+    require(prepared["general"] == diversify(candidates, catalog))
+    scores = prepared["contentV2"]
     require(all(type(item["score"]) in (int, float) and math.isfinite(item["score"]) for item in scores))
-    require(scores == sorted(scores, key=lambda item: (-item["score"], item["externalId"])))
+    ordered = [item["externalId"] for item in sorted(scores, key=lambda item: (-item["score"], item["externalId"]))]
+    require(len(ordered) == len(set(ordered)) and set(ordered).issubset(candidates))
+    ordered.extend(sorted(set(candidates) - set(ordered)))
+    require([item["externalId"] for item in scores] == diversify(ordered, catalog))
     return data, catalog, people
 
 
-def calibrate_bias(base, train_x, train_y, directors, cap):
-    """Freeze the Ridge fit, bound director weights and fit one MAE offset."""
-    model = copy(base)
-    model.coef_ = base.coef_.copy()
-    model.coef_[directors] = np.clip(model.coef_[directors], -cap, cap)
-    # The median residual minimizes absolute error for a fixed linear term.
-    model.intercept_ = float(np.median(train_y - train_x @ model.coef_))
+@dataclass
+class GroupedRidge:
+    alpha: float
+    coef_: np.ndarray
+    intercept_: float
+    directors: np.ndarray
+
+    def predict(self, x):
+        main = x[:, ~self.directors] @ self.coef_[~self.directors]
+        direction = x[:, self.directors] @ self.coef_[self.directors]
+        limit = np.abs(main) / 19
+        return self.intercept_ + main + np.clip(direction, -limit, limit)
+
+
+def fit_grouped(x, y, vocabulary, alpha):
+    weights = np.zeros(len(vocabulary))
+    mean = float(y.mean())
+    require(any(not name.startswith("director:") for name in vocabulary))
+    masks = {block: np.array([name.startswith(block + ":") for name in vocabulary])
+             for block in ("genre", "type", "director")}
+    for block, mask in masks.items():
+        if mask.any():
+            # Fit direction last, on the residual. It cannot alter either content fit.
+            target = y - x @ weights if block == "director" else y
+            fit = Ridge(alpha=alpha, solver="svd").fit(x[:, mask], target)
+            weights[mask] = np.clip(fit.coef_, -5, 5) * POLICY["weights"][block]
+    require(np.isfinite(weights).all() and math.isfinite(mean))
+    return GroupedRidge(alpha, weights, mean, masks["director"])
+
+
+def calibrate_bias(base, train_x, train_y, cap):
+    coefficients = base.coef_.copy()
+    coefficients[base.directors] = np.clip(coefficients[base.directors], -cap, cap)
+    model = GroupedRidge(base.alpha, coefficients, 0., base.directors)
+    model.intercept_ = float(np.median(train_y - model.predict(train_x)))
     return model
 
 
@@ -134,12 +191,12 @@ def select_ridge(train_x, train_y, validation_x, validation_y, vocabulary, calib
     caps = DIRECTOR_CAPS if directors.any() else (0.0,)
     best_key = baseline_key = None
     for alpha in ALPHAS:
-        base = Ridge(alpha=alpha, fit_intercept=True, solver="svd").fit(train_x, train_y)
+        base = fit_grouped(train_x, train_y, vocabulary, alpha)
         options = [None]
         if calibrate and np.any(base.coef_[~directors]):
             options.extend(caps)
         for cap in options:
-            candidate = base if cap is None else calibrate_bias(base, train_x, train_y, directors, cap)
+            candidate = base if cap is None else calibrate_bias(base, train_x, train_y, cap)
             mae = float(mean_absolute_error(validation_y, candidate.predict(validation_x)))
             trial = {"alpha": alpha, "validationMae": mae}
             if calibrate:
@@ -156,7 +213,7 @@ def select_ridge(train_x, train_y, validation_x, validation_y, vocabulary, calib
                  "fitPartition": "train; no refit after selection", "trainingMean": float(train_y.mean())}
     if calibrate:
         selection.update({
-            "criterion": "validation MAE, then unmodified Ridge, smaller alpha, smaller director cap",
+            "criterion": "validation MAE, then uncalibrated grouped Ridge, smaller alpha, smaller director cap",
             "calibration": "median-residual-v1" if selected_cap is not None else None,
             "directorCap": selected_cap, "biasDelta": bias_delta, "baselineAlpha": baseline.alpha,
             "trainingMedian": float(np.median(train_y)),
@@ -176,7 +233,8 @@ def train(prepared, data_kind, input_sha256, *, calibrate=False):
     validation_y = [people[key]["scoreTenths"] / 10.0 for key in split["validation"]]
     model, baseline, selection = select_ridge(train_x, train_y, validation_x, validation_y, vocabulary, calibrate)
     training_mean = selection["trainingMean"]
-    metrics = {"benchmarks": {}} if calibrate else {}
+    metrics = {"benchmarks": {}}
+    genres = np.array([name.startswith("genre:") for name in vocabulary])
     for name in ("validation", "test"):
         ids = split[name]
         observed = [people[key]["scoreTenths"] / 10.0 for key in ids]
@@ -184,34 +242,36 @@ def train(prepared, data_kind, input_sha256, *, calibrate=False):
         predictions = model.predict(x)
         metrics[name] = {"count": len(ids), "ridgeMae": float(mean_absolute_error(observed, predictions)),
                          "trainingMeanMae": float(mean_absolute_error(observed, [training_mean] * len(ids)))}
-        if calibrate:
-            metrics["benchmarks"][name] = {
-                "originalRidgeMae": float(mean_absolute_error(observed, baseline.predict(x))),
-                "trainingMedianMae": float(mean_absolute_error(observed, [selection["trainingMedian"]] * len(ids))),
-            }
-    candidate_ids = prepared["general"]
+        metrics["benchmarks"][name] = {
+            "genreMae": float(mean_absolute_error(observed, training_mean + x[:, genres] @ baseline.coef_[genres])),
+            "genreTypeMae": float(mean_absolute_error(observed, training_mean + x[:, ~baseline.directors] @ baseline.coef_[~baseline.directors])),
+            "groupedMae": float(mean_absolute_error(observed, baseline.predict(x))),
+            "trainingMedianMae": float(mean_absolute_error(observed, [np.median(train_y)] * len(ids))),
+        }
+    candidate_ids = candidate_cohort(data["inputs"], people)
     candidate_predictions = model.predict(matrix(candidate_ids, catalog, vocabulary)) if candidate_ids else []
-    ridge_order = sorted([{"externalId": key, "score": float(value)}
-                          for key, value in zip(candidate_ids, candidate_predictions)],
-                         key=lambda item: (-item["score"], item["externalId"]))
+    scores = dict(zip(candidate_ids, candidate_predictions))
+    ordered = sorted(scores, key=lambda key: (-scores[key], key))
+    ridge_order = [{"externalId": key, "score": float(scores[key])} for key in diversify(ordered, catalog)]
     model_data = {
-        "format": "recommender-model/v1", "strategy": "ridge-v1", "active": False, "dataKind": data_kind,
+        "format": "recommender-model/v3", "strategy": "ridge-v3", "active": False, "dataKind": data_kind,
         "snapshotSha256": data["snapshotSha256"], "experimentFileSha256": input_sha256,
         "snapshotGeneratedAt": data["generatedAt"], "split": split,
         "permission": data["permission"], "coverage": data["coverage"],
-        "features": {"version": FEATURE_VERSION, "vocabulary": vocabulary,
+        "features": {"version": FEATURE_VERSION, "vocabulary": vocabulary, "policy": POLICY,
                      "normalization": "unique known IDs per block / known count; unknown IDs ignored",
                      "fitPartition": "train"},
         "parameters": {"alpha": model.alpha, "solver": "svd", "fitIntercept": True, "sampleWeight": "uniform",
                        "seed": None, "seedReason": "deterministic SVD solver; no random sampling",
                        "coefficients": model.coef_.tolist(), "intercept": float(model.intercept_),
-                       "prediction": "unclipped linear score, not a personal rating or probability"},
+                       "prediction": "bounded grouped affinity v2"},
         "selection": selection,
         "metrics": metrics,
         "candidateComparison": {"cohort": "confirmed release year >= 1985, excluding viewed, rated and dismissed films",
                                 "profile": "rated training works only; no held-out labels or unrated signal",
                                 "count": len(candidate_ids), "ridge": ridge_order,
-                                "contentV1": prepared["contentV1"], "general": candidate_ids,
+                                "contentV2": prepared["contentV2"], "general": prepared["general"],
+                                "diversity": POLICY["diversity"], "withheld": len(candidate_ids) - len(ridge_order),
                                 "qualityMetric": None},
         "environment": {"python": platform.python_version(),
                         "packages": {name: importlib.metadata.version(name) for name in
@@ -223,10 +283,10 @@ def train(prepared, data_kind, input_sha256, *, calibrate=False):
             "Current ratings/catalog do not establish historical availability; this is not temporal evaluation.",
             "MAE measures held-out rating estimation, not discovery quality; predictions are not clipped to 0-10.",
             "Candidate orders share exclusions but have no known relevance; no Precision/Recall or quality gain claimed.",
-            "Training uses uniform film weights; dates/repetitions enter only the content-v1 comparison.",
-            "Artifact is private and inactive; Java parity, activation and fallback belong to M3A.3."
+            "Training uses uniform film weights; dates/repetitions enter only the content-v2 comparison.",
+            "Private inactive artifact. Missing types have zero weight. Direction alone cannot raise affinity."
         ]}
-    model_data["modelVersion"] = "ridge-v1-" + digest(encoded(model_data))[:16]
+    model_data["modelVersion"] = "ridge-v3-" + digest(encoded(model_data))[:16]
     encoded(model_data)
     return model_data
 

@@ -339,7 +339,7 @@ class CandidateIntegrationTest {
         assertThat(service.recommendations().items()).noneMatch(item -> rated.equals(item.candidate().localId()));
         var result = service.rewatchRecommendations();
         assertThat(result.items().getFirst().candidate().localId()).isEqualTo(rated);
-        assertThat(result.items().getFirst().score()).isEqualTo(0.6);
+        assertThat(result.items().getFirst().score()).isEqualTo(0.65 * (1.0 / 1.5));
         assertThat(result.items().getFirst().reasons()).singleElement().satisfies(reason -> assertThat(reason.viewings()).isZero());
         assertThat(repository.evidence()).singleElement().satisfies(item -> assertThat(item.dates()).isEmpty());
         assertThat(history.summary(rated).total()).isZero();
