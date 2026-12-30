@@ -10,6 +10,7 @@ export interface ModelForm {
   generatedAt: string; csrf: Csrf;
 }
 export interface TrainingForm {
+  retainedFilms: number; excludedCountries: number; pendingCountries: number;
   coverage: {personalMovies: number; rated: number; zeroRatings: number; unratedViewed: number; ratedWithoutIdentity: number;
     ratedWithoutMetadata: number; ratedWithoutFeatures: number; missingGenres: number; missingDirectors: number;
     staleMetadata: number; eligibleLabels: number; poolMovies: number; eligibleCandidates: number; ratingDistribution: Record<string, number>};
@@ -23,8 +24,10 @@ export interface Comparison {
     withoutGenres: number; withoutDirectors: number;
     items: {id: string; title: string | null; year: number | null; score: number; revision: string; fetchedAt: string; expiresAt: string; stale: boolean}[]}[];
 }
+interface ExportScope { partial: true; retained: number; excluded: number; pending: number }
 export interface DataForm {
-  preview: {token: string; exportedAt: string; expiresAt: string; collections: {name: string; count: number}[]} | null;
+  scope: ExportScope | null;
+  preview: {scope: ExportScope | null; token: string; exportedAt: string; expiresAt: string; collections: {name: string; count: number}[]} | null;
   csrf: Csrf;
 }
 

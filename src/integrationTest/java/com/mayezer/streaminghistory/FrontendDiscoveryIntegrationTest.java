@@ -68,7 +68,7 @@ class FrontendDiscoveryIntegrationTest {
     }
     Film film(int i, boolean features, Integer year) {
         return new Film("Q999778" + i, "Homônimo fictício", null, year, null, null,
-                features ? List.of(new Named("Q123", "Gênero fictício")) : List.of(), List.of(), i);
+                features ? List.of(new Named("Q123", "Gênero fictício")) : List.of(), List.of(), i, new ProductionCountries(List.of("Q155"), true));
     }
     UUID local(Film film, String score, boolean viewing) {
         UUID id = catalog.associate(film.id(), null);
@@ -140,6 +140,44 @@ class FrontendDiscoveryIntegrationTest {
         candidates.dismiss(films.get(2).id(), 0L);
         assertThat(frontend.recommendations(false, 0).mode()).isEqualTo("EMPTY");
         parity(false, 0);
+    }
+
+    @Test void productionPolicyPrecedesRankingAndRemovesExcludedReasonsUntilVerifiedRefresh() {
+        var films = IntStream.rangeClosed(1, 30).mapToObj(i -> film(i, true)).toList();
+        repository.replace(films, Instant.now());
+        jdbc.update("""
+                UPDATE catalog_metadata SET document = jsonb_set(document, '{productionCountries,ids}', '["Q668"]')
+                WHERE external_id = ?""", films.get(0).id());
+        jdbc.update("""
+                UPDATE catalog_metadata SET document = jsonb_set(document, '{productionCountries,ids}', '["Q155","Q668"]')
+                WHERE external_id = ?""", films.get(1).id());
+        jdbc.update("UPDATE catalog_metadata SET document = document - 'productionCountries' WHERE external_id = ?", films.get(2).id());
+        jdbc.update("""
+                UPDATE catalog_metadata SET document = jsonb_set(document, '{productionCountries,complete}', 'false')
+                WHERE external_id = ?""", films.get(3).id());
+        var first = frontend.recommendations(false, 0);
+        assertThat(first.pool().countryExclusions()).isEqualTo(java.util.Map.of(
+                RecommendationEligibility.EXCLUDED_PRODUCTION_COUNTRY, 2, RecommendationEligibility.MISSING_COUNTRY, 1,
+                RecommendationEligibility.INCOMPLETE_COUNTRY, 1));
+        assertThat(first.total()).isEqualTo(26);
+        assertThat(first.items()).hasSize(25);
+        assertThat(frontend.recommendations(false, 1).items()).hasSize(1);
+        var blocked = films.subList(0, 4).stream().map(Film::id).toList();
+        assertThat(candidates.comparison().strategies()).allSatisfy(s ->
+                assertThat(s.items()).noneMatch(item -> blocked.contains(item.candidate().snapshot().film().id())));
+        var local = films.subList(0, 4).stream().map(f -> local(f, "10", true)).toList();
+        assertThat(frontend.recommendations(true, 0).pool().countryExclusions()).isEqualTo(first.pool().countryExclusions());
+        assertThat(frontend.recommendations(true, 0).items()).isEmpty();
+        assertThat(frontend.recommendations(false, 0).items()).allMatch(item -> item.reasons().isEmpty());
+        var now = Instant.now().plusSeconds(1);
+        catalog.save(new Snapshot(films.get(2), now, now.plusSeconds(3600)));
+        assertThat(frontend.recommendations(true, 0).items()).extracting(FrontendRecommendations.Item::id)
+                .containsExactly(films.get(2).id());
+        assertThat(local).allSatisfy(id -> {
+            assertThat(history.summary(id).total()).isOne();
+            assertThat(ratings.rating(id).scoreTenths()).isEqualTo(100);
+        });
+        verifyNoInteractions(wikidata);
     }
 
     @Test void originalReleaseYearGatesBothListsBeforePagingAndSurvivesHistoryAndMetadataChanges() {

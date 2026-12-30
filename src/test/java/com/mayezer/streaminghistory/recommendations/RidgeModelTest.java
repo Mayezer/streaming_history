@@ -25,7 +25,7 @@ class RidgeModelTest {
     static Film film(String id, List<String> genres, List<String> directors) {
         return new Film(id, "Fictício", null, 1985, null, null,
                 genres.stream().map(g -> new Named(g, "<gênero>")).toList(),
-                directors.stream().map(d -> new Named(d, "Direção fictícia")).toList(), 1);
+                directors.stream().map(d -> new Named(d, "Direção fictícia")).toList(), 1, new ProductionCountries(List.of("Q155"), true));
     }
     static List<String> strings(JsonNode node) {
         return java.util.stream.StreamSupport.stream(node.spliterator(), false).map(JsonNode::asText).toList();

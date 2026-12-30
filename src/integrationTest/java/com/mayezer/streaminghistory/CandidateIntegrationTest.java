@@ -69,7 +69,7 @@ class CandidateIntegrationTest {
     final List<UUID> movies = new ArrayList<>();
     final String scope = "candidates-" + UUID.randomUUID();
 
-    static Film film(int n) { return new Film("Q" + n, "Homônimo fictício", null, 2026, null, null, List.of(), List.of(), 1); }
+    static Film film(int n) { return new Film("Q" + n, "Homônimo fictício", null, 2026, null, null, List.of(), List.of(), 1, new ProductionCountries(List.of("Q155"), true)); }
 
     @TestConfiguration(proxyBeanMethods = false)
     static class Configuration {
@@ -123,7 +123,7 @@ class CandidateIntegrationTest {
     void allowRefresh() { jdbc.update("UPDATE candidate_refresh SET attempted_at = attempted_at - interval '2 minutes', succeeded_at = succeeded_at - interval '2 minutes'"); }
 
     void features(int n, Named genre) {
-        var film = new Film("Q" + n, "Fictício " + n, null, 2026, null, null, List.of(genre), List.of(), 2);
+        var film = new Film("Q" + n, "Fictício " + n, null, 2026, null, null, List.of(genre), List.of(), 2, new ProductionCountries(List.of("Q155"), true));
         Instant now = Instant.now();
         catalog.save(new Snapshot(film, now, now.plusSeconds(86400)));
     }
@@ -515,8 +515,8 @@ class CandidateIntegrationTest {
         service.refresh();
         var old = service.pool();
         var cache = catalog.snapshot("Q980001");
-        var changed = new Film("Q980001", "Novo título fictício", null, null, null, null, List.of(), List.of(), 2);
-        var invalid = new Film("invalid-id", "Inválido", null, null, null, null, List.of(), List.of(), 1);
+        var changed = new Film("Q980001", "Novo título fictício", null, null, null, null, List.of(), List.of(), 2, new ProductionCountries(List.of("Q155"), true));
+        var invalid = new Film("invalid-id", "Inválido", null, null, null, null, List.of(), List.of(), 1, new ProductionCountries(List.of("Q155"), true));
         assertThatThrownBy(() -> repository.replace(List.of(changed, invalid), Instant.now().plusSeconds(1)))
                 .isInstanceOf(DataIntegrityViolationException.class);
         assertThat(service.pool().items()).isEqualTo(old.items());

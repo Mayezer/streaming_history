@@ -24,7 +24,7 @@ class RecommendationComparisonTest {
                     : n == 2 ? List.of(new Named("Q200", "Mesmo nome"), new Named("Q201", "Mesmo nome"))
                     : n == 12 ? List.of(new Named("Q202", "Outro")) : List.<Named>of();
             var film = new Film("Q" + n, "<Filme homônimo>", null, 2026, null, null,
-                    n == 3 ? null : genres, n == 3 ? null : directors, 1);
+                    n == 3 ? null : genres, n == 3 ? null : directors, 1, new ProductionCountries(List.of("Q155"), true));
             return new Candidate(new Snapshot(film, NOW.minusSeconds(172800), NOW.minusSeconds(86400)), null, 0);
         }).toList();
         return new Pool(items, size, 2, new Refresh(NOW.minusSeconds(172800), NOW.minusSeconds(172800), "SOURCE_UNAVAILABLE"), NOW);

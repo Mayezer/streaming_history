@@ -10,8 +10,9 @@ const collections = [
   ['import_batch', 'Lotes de importação', 2], ['source_record', 'Recibos de procedência', 3],
   ['import_item', 'Registros de importação', 100000], ['recommendation_interest', 'Interesses', 0],
 ] as const;
+const scope = { partial: true, retained: 2, excluded: 3, pending: 1 } as const;
 const preview: NonNullable<DataForm['preview']> = {
-  token: 'opaque-fictional-token-not-for-display', exportedAt: '2026-12-20T23:59:15Z', expiresAt: '2026-12-21T00:09:15Z',
+  scope, token: 'opaque-fictional-token-not-for-display', exportedAt: '2026-12-20T23:59:15Z', expiresAt: '2026-12-21T00:09:15Z',
   collections: collections.map(([name, , count]) => ({ name, count })),
 };
 const widths = [320, 390, 768, 1024, 1440, 1920];
@@ -28,7 +29,7 @@ async function setup(page: Page, current: DataForm['preview'] = preview) {
     (window as any).violations = [];
     document.addEventListener('securitypolicyviolation', e => (window as any).violations.push(e.violatedDirective));
   });
-  await page.route('**/api/frontend/data', route => route.fulfill({ json: { preview: current, csrf } }));
+  await page.route('**/api/frontend/data', route => route.fulfill({ json: { preview: current, scope, csrf } }));
   return observed;
 }
 async function passive(page: Page, observed: Awaited<ReturnType<typeof setup>>, reads: number) {
@@ -60,8 +61,8 @@ for (const mode of ['export', 'preview']) test(`data ${mode} has readable conten
     await expect(page.getByRole('button', { name: 'Reler dados locais', exact: true })).toBeEnabled();
     await page.evaluate(() => document.fonts.ready); await fits(page);
     if (mode === 'export') {
-      await expect(page.getByRole('group', { name: 'Sua cópia privada' })).toContainText('JSON UTF-8 v1');
-      await expect(page.locator('.data-file-facts dd')).toHaveText(['JSON UTF-8 v1', '50 MB', '100 mil registros']);
+      await expect(page.getByRole('group', { name: 'Sua cópia privada' })).toContainText('JSON UTF-8 v2');
+      await expect(page.locator('.data-file-facts dd')).toHaveText(['JSON UTF-8 v2', '50 MB', '100 mil registros']);
       await expect(page.locator('.data-export')).toContainText('arquivos originais');
       await expect(page.locator('.data-backup')).toContainText('Um volume Docker não é backup.');
       await expect(page.getByLabel('Exportação JSON pessoal')).toHaveAttribute('aria-describedby', 'restore-file-help');
@@ -71,7 +72,9 @@ for (const mode of ['export', 'preview']) test(`data ${mode} has readable conten
       await expect(page.locator('.restore-counts tbody td')).toHaveText(collections.map(([, , count]) => String(count)));
       await expect(page.getByLabel('Confirmo a restauração')).not.toBeChecked();
       await expect(page.locator('.data-preview-state')).toContainText('não confirma que a instalação esteja vazia');
-      await expect(page.locator('.data-confirmation')).toContainText('retomada explícita');
+      await expect(page.locator('.data-preview-state')).toContainText('Exportação parcial v2');
+      await expect(page.locator('.data-preview-state')).toContainText('País de produção pendente · 1');
+      await expect(page.locator('.data-confirmation')).toContainText('recibos vinculados');
       await expect(page.locator('app-data')).not.toContainText(preview.token);
     }
     if (width >= 1440) {

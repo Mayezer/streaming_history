@@ -58,7 +58,7 @@ class DataIntegrationTest {
     void metadata() {
         Instant now = Instant.parse("2026-12-01T12:00:00Z");
         catalog.save(new Snapshot(new Film("Q990001", "Filme CC0 fictício", null, 2026, null, null,
-                List.of(new Named("Q10", "Gênero fictício")), List.of(), 1), now, now.plusSeconds(86400)));
+                List.of(new Named("Q10", "Gênero fictício")), List.of(), 1, new ProductionCountries(List.of("Q155"), true)), now, now.plusSeconds(86400)));
     }
     UUID seed() {
         jdbc.update("INSERT INTO movie(id, user_title, version) VALUES (?, 'Título pessoal fictício', 20)", MOVIE);
@@ -97,13 +97,28 @@ class DataIntegrationTest {
     }
     ObjectNode snapshot() { return read(service.export()); }
 
-    @Test void roundTripPreservesPersonalCollectionsAndLedgerAndResumesWithoutResurrection() {
-        UUID batch = seed(); byte[] bytes = service.export(); var expected = read(bytes);
+    private byte[] legacyArchive() {
+        var root = snapshot();
+        root.remove("scope");
+        root.put("format", LEGACY_FORMAT);
+        for (var table : TABLES) {
+            var rows = root.withObject("data").putArray(table.name());
+            jdbc.query("SELECT row_to_json(t)::text FROM " + table.name() + " t",
+                    (RowCallbackHandler) rs -> rows.add(JSON.readTree(rs.getString(1))));
+            root.withObject("counts").put(table.name(), rows.size());
+        }
+        ((ObjectNode) root.at("/data/catalog_metadata/0/document")).remove("productionCountries");
+        return JSON.writeValueAsBytes(root);
+    }
+
+    @Test void legacyRestorePreservesLedgerAndResumesWithoutResurrectionButCannotBypassCountryChecks() {
+        UUID batch = seed(); byte[] bytes = legacyArchive(); var expected = read(bytes);
         assertThat(new String(bytes, StandardCharsets.UTF_8)).doesNotContain("watch_availability", "recommendation_model", "recommendation_learning", "DB_PASSWORD");
         assertThat(expected.path("data").path("personal_rating").get(0).path("score_tenths").asInt()).isZero();
         clean(); service.restore(bytes);
-        ((ObjectNode) expected.path("data").path("import_batch").get(0)).put("state", "INTERRUPTED");
-        assertThat(snapshot().path("data")).isEqualTo(expected.path("data"));
+        assertThat(jdbc.queryForObject("SELECT state FROM import_batch", String.class)).isEqualTo("INTERRUPTED");
+        assertThat(snapshot().at("/scope/pending").asInt()).isOne();
+        assertThat(snapshot().at("/data/movie").size()).isZero();
         assertThat(upload(CSV)).isEqualTo(batch);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM viewing_event", Integer.class)).isEqualTo(5);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM source_record WHERE suppressed", Integer.class)).isOne();
@@ -117,6 +132,97 @@ class DataIntegrationTest {
         var suppressed = reconciliation.review(again, item(again, 3).id(), null, 0, 0).receipts().items();
         assertThat(suppressed).singleElement().satisfies(r -> assertThat(r.receipt().suppressed()).isTrue());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM viewing_event", Integer.class)).isEqualTo(5);
+    }
+
+    @Test void mixedBatchesKeepOnlyActivePermittedLinksAndRestoreWithoutPrivateContext() {
+        UUID batch = seed();
+        UUID excluded = UUID.randomUUID(), unlinked = UUID.randomUUID();
+        jdbc.update("INSERT INTO movie(id,user_title) VALUES (?, 'EXCLUDED_TITLE'), (?, 'PENDING_TITLE')", excluded, unlinked);
+        jdbc.update("""
+                INSERT INTO catalog_metadata
+                SELECT provider, 'Q990002', document || '{"id":"Q990002","title":"EXCLUDED_CATALOG",
+                    "productionCountries":{"ids":["Q155","Q668"],"complete":true}}', fetched_at, expires_at, schema_version
+                FROM catalog_metadata""");
+        jdbc.update("INSERT INTO movie_external_identity VALUES (?, 'WIKIDATA', 'MOVIE', 'Q990002')", excluded);
+        jdbc.update("INSERT INTO recommendation_interest(id,strategy,external_id,score) VALUES (?, 'content-v1','Q990002',0.7)", UUID.randomUUID());
+        jdbc.update("INSERT INTO personal_rating(movie_id,score_tenths,version) VALUES (?,100,0)", excluded);
+        jdbc.update("INSERT INTO recommendation_feedback(movie_id,kind,version) VALUES (?,'NOT_INTERESTED',1)", excluded);
+        var rejected = item(batch, 4);
+        reconciliation.decide(batch, rejected.id(), new ImportData.Decision(rejected.version(), ImportData.Action.NEW,
+                excluded, null, null, null, null, null, true, null, null, null, null));
+        jdbc.update("UPDATE import_batch SET last_error = 'EXCLUDED_ERROR'");
+        jdbc.update("UPDATE import_item SET original_title = 'EXCLUDED_RAW_TITLE', reason = 'EXCLUDED_REASON' WHERE row_number = 2");
+        jdbc.update("UPDATE catalog_metadata SET document = jsonb_set(document,'{year}','1984') WHERE external_id = 'Q990001'");
+        String originalHash = jdbc.queryForObject("SELECT file_sha256 FROM import_batch", String.class);
+        byte[] bytes = service.export();
+        assertThat(new String(bytes, StandardCharsets.UTF_8)).doesNotContain("EXCLUDED_", "Q990002", excluded.toString(),
+                unlinked.toString(), "PENDING_TITLE", "Filme suprimido", "Pendente", originalHash, "Q668", rejected.id().toString());
+        var root = read(bytes);
+        assertThat(root.path("format").asText()).isEqualTo(FORMAT);
+        assertThat(JSON.treeToValue(root.path("scope"), Scope.class)).isEqualTo(new Scope(true, 1, 1, 1));
+        for (var key : List.of("movie", "import_item", "source_record", "import_batch", "catalog_metadata",
+                "recommendation_feedback", "recommendation_interest", "personal_rating"))
+            assertThat(root.at("/counts/" + key).asInt()).as(key).isOne();
+        assertThat(root.at("/counts/viewing_event").asInt()).isEqualTo(5);
+        assertThat(root.at("/data/catalog_metadata/0/document/year").asInt()).isEqualTo(1984);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM movie", Integer.class)).isEqualTo(3);
+        clean();
+        service.restore(bytes);
+        assertThat(snapshot().path("data")).isEqualTo(root.path("data"));
+        UUID again = upload(CSV);
+        assertThat(again).isNotEqualTo(batch);
+        reconciliation.begin(again);
+        while (reconciliation.processNext(again)) { }
+        assertThat(item(again, 2).state()).isEqualTo(ImportData.State.PENDING_DUPLICATE);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM viewing_event", Integer.class)).isEqualTo(5);
+    }
+
+    @Test void standaloneInterestsAndCorrectedViewingCommandsFollowCurrentCountryEvidence() {
+        seed();
+        for (var id : List.of("Q990002", "Q990003", "Q990004")) {
+            jdbc.update("""
+                    INSERT INTO catalog_metadata SELECT provider, ?, jsonb_set(document, '{id}', to_jsonb(?::text)),
+                    fetched_at, expires_at, schema_version FROM catalog_metadata WHERE external_id = 'Q990001'""", id, id);
+            jdbc.update("INSERT INTO recommendation_interest(id,strategy,external_id,score) VALUES (?, 'content-v1',?,0.6)", UUID.randomUUID(), id);
+        }
+        jdbc.update("UPDATE catalog_metadata SET document = document - 'productionCountries' WHERE external_id = 'Q990003'");
+        jdbc.update("""
+                UPDATE catalog_metadata SET document = jsonb_set(document, '{productionCountries,ids}', '["Q668"]')
+                WHERE external_id = 'Q990004'""");
+        var unverified = UUID.randomUUID();
+        jdbc.update("INSERT INTO movie(id,user_title) VALUES (?, 'UNVERIFIED')", unverified);
+        jdbc.update("UPDATE viewing_command SET movie_id = ? WHERE viewing_event_id IN (SELECT id FROM viewing_event)", unverified);
+        var moved = jdbc.queryForObject("SELECT id FROM viewing_event WHERE command_id IS NOT NULL LIMIT 1", UUID.class);
+        jdbc.update("UPDATE viewing_event SET movie_id = ? WHERE id = ?", unverified, moved);
+        assertThat(service.scope()).isEqualTo(new Scope(true, 2, 1, 2));
+        var bytes = service.export();
+        assertThat(new String(bytes, StandardCharsets.UTF_8)).contains("Q990002")
+                .doesNotContain("Q990003", "Q990004", moved.toString(), unverified.toString());
+        var exported = read(bytes);
+        assertThat(exported.at("/counts/movie").asInt()).isOne();
+        assertThat(exported.at("/counts/recommendation_interest").asInt()).isEqualTo(2);
+        assertThat(exported.at("/counts/viewing_command").asInt()).isEqualTo(4);
+        clean();
+        service.restore(bytes);
+        assertThat(snapshot().path("data")).isEqualTo(exported.path("data"));
+    }
+
+    @Test void invalidCountryEvidenceAndOrphanedRowsAreRejectedBeforeRestoration() {
+        seed();
+        var root = snapshot();
+        clean();
+        for (var change : List.<java.util.function.Consumer<ObjectNode>>of(
+                r -> ((ObjectNode) r.at("/data/catalog_metadata/0/document")).remove("productionCountries"),
+                r -> ((ObjectNode) r.at("/data/catalog_metadata/0/document/productionCountries")).put("complete", false),
+                r -> ((ObjectNode) r.at("/data/catalog_metadata/0/document/productionCountries")).putArray("ids").add("Q155").add("Q668"),
+                r -> ((ObjectNode) r.path("scope")).put("retained", 2),
+                r -> { r.withObject("data").putArray("movie_external_identity"); r.withObject("counts").put("movie_external_identity", 0); },
+                r -> ((ObjectNode) r.at("/data/import_batch/0")).put("last_error", "PRIVATE"))) {
+            var bad = root.deepCopy();
+            change.accept(bad);
+            assertThatThrownBy(() -> service.restore(JSON.writeValueAsBytes(bad))).isInstanceOf(HistoryProblem.class);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM movie", Integer.class)).isZero();
+        }
     }
 
     @Test void exportOnlyIncludesAssociatedCc0MetadataAndDoesNotWriteOrCallExternalSources() {
@@ -221,7 +327,7 @@ class DataIntegrationTest {
                 assertThat(jdbc.queryForObject("SHOW transaction_read_only", String.class)).isEqualTo("on");
                 executor.submit(() -> jdbc.update("UPDATE personal_rating SET score_tenths = 100 WHERE movie_id = ?", MOVIE)).get(10, TimeUnit.SECONDS);
                 return invocation.callRealMethod();
-            }).doCallRealMethod().when(jdbc).query(contains("FROM platform ORDER BY"), any(RowCallbackHandler.class));
+            }).doCallRealMethod().when(jdbc).query(contains("FROM platform WHERE"), any(RowCallbackHandler.class), any(Object[].class));
             assertThat(snapshot().path("data")).isEqualTo(before.path("data"));
             assertThat(snapshot().path("data").path("personal_rating").get(0).path("score_tenths").asInt()).isEqualTo(100);
         }
@@ -232,6 +338,8 @@ class DataIntegrationTest {
         try (var client = HttpClient.newBuilder().cookieHandler(new CookieManager()).build()) {
             var download = angularGet(client, "/export");
             assertThat(download.statusCode()).isEqualTo(200);
+            assertThat(download.headers().firstValue("Content-Disposition").orElseThrow()).contains("export-v2.json");
+            assertThat(JSON.readTree(angularGet(client, "").body()).path("scope")).isEqualTo(JSON.readTree(download.body()).path("scope"));
             assertThat(download.headers().firstValue("Cache-Control")).hasValue("no-store");
             clean();
             var page = angularGet(client, "");
@@ -260,9 +368,10 @@ class DataIntegrationTest {
         var preview = angularPost(client, "/restore/validate", token, multipart, true);
         assertThat(preview.statusCode()).isEqualTo(200);
         assertThat(preview.body()).doesNotContain("source_fingerprint", "file_sha256", "user_title", "score_tenths");
+        assertThat(JSON.readTree(preview.body()).at("/preview/scope/partial").asBoolean()).isTrue();
         return JSON.readTree(preview.body()).path("preview").path("token").asText();
     }
-    @Test void angularRealHttpExportPreviewAndRestorePreserveAllCollectionsAndSuppressedOrigins() throws Exception {
+    @Test void angularRealHttpExportPreviewAndRestorePreserveFilteredCollections() throws Exception {
         seed(); var original = snapshot();
         try (var client = HttpClient.newBuilder().cookieHandler(new CookieManager()).build()) {
             var exported = angularGet(client, "/export"); assertThat(exported.statusCode()).isEqualTo(200);
@@ -274,7 +383,6 @@ class DataIntegrationTest {
             assertThat(angularPost(client, "/restore/confirm", token, "previewToken=" + preview, false).statusCode()).isEqualTo(422);
             var restored = angularPost(client, "/restore/confirm", token, "confirmed=true&previewToken=" + preview, false);
             assertThat(restored.statusCode()).isEqualTo(200);
-            ((ObjectNode) original.path("data").path("import_batch").get(0)).put("state", "INTERRUPTED");
             assertThat(snapshot().path("data")).isEqualTo(original.path("data"));
             assertThat(jdbc.queryForObject("SELECT enabled FROM recommendation_learning", Boolean.class)).isFalse();
             assertThat(jdbc.queryForObject("SELECT count(*) FROM recommendation_model", Integer.class)).isZero();

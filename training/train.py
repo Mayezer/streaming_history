@@ -8,6 +8,7 @@ import json
 import math
 from pathlib import Path
 import platform
+import re
 import sys
 
 import numpy as np
@@ -16,7 +17,7 @@ from sklearn.metrics import mean_absolute_error
 
 ALPHAS = (0.1, 1.0, 10.0)
 FEATURE_VERSION = "genre-director-v1"
-DATASET_FORMAT = "recommender-dataset/v2"
+DATASET_FORMAT = "recommender-dataset/v3"
 # A normalized director block averages known weights. A cap of 0.25 bounds
 # the score difference between any two sets of directors to 0.5 on 0–10.
 DIRECTOR_CAPS = (0.0, 0.25)
@@ -69,15 +70,30 @@ def matrix(ids, catalog, vocabulary):
     return result
 
 
+def validated_catalog(inputs):
+    catalog = {m["externalId"]: m for m in inputs["catalog"]}
+    require(len(catalog) == len(inputs["catalog"]))
+    for metadata in catalog.values():
+        countries = metadata.get("productionCountries")
+        require(isinstance(countries, dict) and countries.get("complete") is True)
+        ids = countries.get("ids")
+        require(isinstance(ids, list) and ids and "Q668" not in ids)
+        require(all(isinstance(key, str) and re.fullmatch(r"Q[1-9][0-9]{0,14}", key) for key in ids))
+    require(all(person["externalId"] in catalog for person in inputs["personal"]))
+    for key in inputs["poolIds"]:
+        year = catalog.get(key, {}).get("confirmedYear")
+        require(type(year) is int and 1985 <= year <= 9999)
+    return catalog
+
+
 def validate(prepared):
-    require(prepared["format"] == "recommender-experiment/v2")
+    require(prepared["format"] == "recommender-experiment/v3")
     data = prepared["dataset"]
     require(data["format"] == DATASET_FORMAT and data["protocol"]["version"] == "film-split-v1")
     require(data["permission"]["provider"] == "WIKIDATA" and data["permission"]["license"] == "CC0-1.0")
     require(not data["blockers"] and digest(encoded(data["inputs"])) == data["snapshotSha256"])
     inputs = data["inputs"]
-    catalog = {m["externalId"]: m for m in inputs["catalog"]}
-    require(len(catalog) == len(inputs["catalog"]))
+    catalog = validated_catalog(inputs)
     people = {p["externalId"]: p for p in inputs["personal"] if p["externalId"] is not None}
     require(len(people) == sum(p["externalId"] is not None for p in inputs["personal"]))
     for person in inputs["personal"]:
@@ -92,9 +108,6 @@ def validate(prepared):
     require(all(data["split"].values()))
     require(len({people[key]["scoreTenths"] for key in data["split"]["train"]}) > 1)
     excluded = {key for key, p in people.items() if p["scoreTenths"] is not None or p["dates"] or p["notInterested"]}
-    for key in inputs["poolIds"]:
-        year = catalog.get(key, {}).get("confirmedYear")
-        require(type(year) is int and 1985 <= year <= 9999)
     candidates = sorted(set(inputs["poolIds"]) - excluded)
     require(prepared["general"] == candidates)
     scores = prepared["contentV1"]

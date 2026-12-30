@@ -15,21 +15,28 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import com.mayezer.streaminghistory.catalog.CatalogData.ProductionCountries;
 import tools.jackson.databind.json.JsonMapper;
 
 public final class TrainingDataset {
     private TrainingDataset() {}
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    public static final String FORMAT = "recommender-dataset/v2";
+    public static final String FORMAT = "recommender-dataset/v3";
     public static final String PROTOCOL = "film-split-v1";
 
     public record Personal(UUID movieId, String externalId, Integer scoreTenths, Instant ratingUpdatedAt,
             List<LocalDate> dates, boolean notInterested) {}
     public record Metadata(String externalId, long revision, Instant fetchedAt, Instant expiresAt,
-            List<String> genres, List<String> directors, Integer confirmedYear) {
+            List<String> genres, List<String> directors, Integer confirmedYear, ProductionCountries productionCountries) {
         boolean hasFeatures() { return !genres.isEmpty() || !directors.isEmpty(); }
     }
-    public record Inputs(List<Personal> personal, List<Metadata> catalog, List<String> poolIds, long unresolvedImports) {}
+    public record Omissions(long excluded, long pending, long ratedWithoutIdentity, long ratedWithoutMetadata) {}
+    public record Inputs(List<Personal> personal, List<Metadata> catalog, List<String> poolIds, long unresolvedImports,
+            Omissions omissions) {
+        public Inputs(List<Personal> personal, List<Metadata> catalog, List<String> poolIds, long unresolvedImports) {
+            this(personal, catalog, poolIds, unresolvedImports, new Omissions(0, 0, 0, 0));
+        }
+    }
     public record Split(List<String> train, List<String> validation, List<String> test) {}
     public record Coverage(int personalMovies, long rated, long zeroRatings, long unratedViewed,
             long ratedWithoutIdentity, long ratedWithoutMetadata, long ratedWithoutFeatures,
@@ -45,21 +52,32 @@ public final class TrainingDataset {
     }
 
     static Dataset prepare(Inputs source, Instant now) {
-        var personal = source.personal().stream().map(p -> new Personal(p.movieId(), p.externalId(),
-                p.scoreTenths(), p.ratingUpdatedAt(), p.dates().stream().sorted(Comparator.nullsFirst(Comparator.naturalOrder())).toList(), p.notInterested()))
-                .sorted(Comparator.comparing(Personal::movieId)).toList();
-        var catalog = source.catalog().stream().map(m -> new Metadata(m.externalId(), m.revision(),
+        var countries = source.catalog().stream().collect(Collectors.toMap(Metadata::externalId,
+                m -> RecommendationEligibility.country(m.productionCountries())));
+        var catalog = source.catalog().stream().filter(m -> countries.get(m.externalId()) == RecommendationEligibility.ELIGIBLE)
+                .map(m -> new Metadata(m.externalId(), m.revision(),
                 m.fetchedAt(), m.expiresAt(), m.genres().stream().distinct().sorted().toList(),
-                m.directors().stream().distinct().sorted().toList(), m.confirmedYear()))
+                m.directors().stream().distinct().sorted().toList(), m.confirmedYear(), m.productionCountries()))
                 .sorted(Comparator.comparing(Metadata::externalId)).toList();
         var metadata = catalog.stream().collect(Collectors.toMap(Metadata::externalId, Function.identity()));
+        var personal = source.personal().stream().filter(p -> metadata.containsKey(p.externalId()))
+                .map(p -> new Personal(p.movieId(), p.externalId(), p.scoreTenths(), p.ratingUpdatedAt(),
+                        p.dates().stream().sorted(Comparator.nullsFirst(Comparator.naturalOrder())).toList(), p.notInterested()))
+                .sorted(Comparator.comparing(Personal::movieId)).toList();
         var poolIds = source.poolIds().stream().distinct().filter(id -> metadata.containsKey(id)
                 && RecommendationEligibility.assess(metadata.get(id).confirmedYear(), null) == RecommendationEligibility.ELIGIBLE)
                 .sorted().toList();
-        var inputs = new Inputs(personal, catalog, poolIds, source.unresolvedImports());
+        // Revalidating a filtered snapshot must preserve its anonymous omission totals.
+        var omitted = source.omissions();
+        long blocked = countries.values().stream().filter(d -> d == RecommendationEligibility.EXCLUDED_PRODUCTION_COUNTRY).count();
+        var unlinked = source.personal().stream().filter(p -> !countries.containsKey(p.externalId())).toList();
+        var omissions = new Omissions(omitted.excluded() + blocked,
+                omitted.pending() + countries.size() - catalog.size() - blocked + unlinked.size(),
+                omitted.ratedWithoutIdentity() + unlinked.stream().filter(p -> p.scoreTenths() != null && p.externalId() == null).count(),
+                omitted.ratedWithoutMetadata() + unlinked.stream().filter(p -> p.scoreTenths() != null && p.externalId() != null).count());
+        var inputs = new Inputs(personal, catalog, poolIds, source.unresolvedImports(), omissions);
         var rated = personal.stream().filter(p -> p.scoreTenths() != null).toList();
-        var eligible = rated.stream().filter(p -> metadata.containsKey(p.externalId())
-                && metadata.get(p.externalId()).hasFeatures()).toList();
+        var eligible = rated.stream().filter(p -> metadata.get(p.externalId()).hasFeatures()).toList();
         var ordered = eligible.stream().map(Personal::externalId)
                 .sorted(Comparator.comparing(id -> sha256(PROTOCOL + ":" + id))).toList();
         int heldOut = ordered.size() < 3 ? 0 : Math.max(1, ordered.size() / 5);
@@ -81,9 +99,7 @@ public final class TrainingDataset {
                 .map(Personal::externalId).filter(java.util.Objects::nonNull).collect(Collectors.toSet());
         var coverage = new Coverage(personal.size(), rated.size(), rated.stream().filter(p -> p.scoreTenths() == 0).count(),
                 personal.stream().filter(p -> p.scoreTenths() == null && !p.dates().isEmpty()).count(),
-                rated.stream().filter(p -> p.externalId() == null).count(),
-                rated.stream().filter(p -> p.externalId() != null && !metadata.containsKey(p.externalId())).count(),
-                rated.stream().filter(p -> metadata.containsKey(p.externalId()) && !metadata.get(p.externalId()).hasFeatures()).count(),
+                omissions.ratedWithoutIdentity(), omissions.ratedWithoutMetadata(), rated.size() - eligible.size(),
                 catalog.stream().filter(m -> m.genres().isEmpty()).count(), catalog.stream().filter(m -> m.directors().isEmpty()).count(),
                 catalog.stream().filter(m -> !m.expiresAt().isAfter(now)).count(), eligible.size(), inputs.poolIds().size(),
                 poolIds.stream().filter(id -> !excluded.contains(id)).count(),

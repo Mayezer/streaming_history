@@ -48,6 +48,8 @@ class WikidataBulkClientTest {
 
     @Test void mapsOnlyVerifiedMovieIdentityAndKnownCc0FeaturesWithExistingParser() {
         var rows = rows();
+        rows.add(row("P495", ENTITY + "Q155", null));
+        rows.add(row("P495", ENTITY + "Q668", null));
         var genre = row("P136", ENTITY + "Q900002", null);
         genre.put("label", Map.of("value", "Ficção fictícia", "xml:lang", "pt")); rows.add(genre);
         rows.add(row("P57", ENTITY + "Q900003", null));
@@ -57,6 +59,7 @@ class WikidataBulkClientTest {
         assertThat(result).singleElement().satisfies(film -> {
             assertThat(film.id()).isEqualTo("Q900001"); assertThat(film.title()).isEqualTo("Título brasileiro");
             assertThat(film.year()).isEqualTo(2026); assertThat(film.revision()).isEqualTo(17);
+            assertThat(film.productionCountries()).isEqualTo(new CatalogData.ProductionCountries(List.of("Q155", "Q668"), true));
             assertThat(film.genres()).containsExactly(new CatalogData.Named("Q900002", "Ficção fictícia"));
             assertThat(film.directors()).containsExactly(new CatalogData.Named("Q900003", "Q900003"));
             assertThat(film.runtimeMinutes()).isNull(); assertThat(film.description()).isNull();
@@ -79,7 +82,7 @@ class WikidataBulkClientTest {
         server.expect(request -> {
             String query = java.net.URLDecoder.decode(request.getURI().getRawQuery(), java.nio.charset.StandardCharsets.UTF_8);
             assertThat(query).contains("VALUES ?item { wd:Q900001 }", "P4947", "schema:version",
-                    "p:P577 ?release", "wikibase:DeprecatedRank").doesNotContain("wdt:P577");
+                    "p:P577 ?release", "p:P495 ?origin", "wikibase:DeprecatedRank").doesNotContain("wdt:P577", "wdt:P495");
             assertThat(query).doesNotContain("P345", "P166", "personal", "password", "api_key");
         }).andExpect(header("Accept", "application/sparql-results+json"))
                 .andRespond(withSuccess(JSON.writeValueAsString(response(rows())), MediaType.APPLICATION_JSON));
@@ -91,10 +94,12 @@ class WikidataBulkClientTest {
         for (var binding : List.of(Map.of("type", "bnode", "value", "fictional-node"),
                 Map.of("type", "uri", "value", "http://www.wikidata.org/.well-known/genid/fictional-node"))) {
             var rows = rows();
-            for (String field : List.of("P57", "P136")) {
+            rows.add(row("P495", ENTITY + "Q155", null));
+            for (String field : List.of("P57", "P136", "P495")) {
                 var unknown = row(field, "", null); unknown.put("value", binding); rows.add(unknown);
             }
             assertThat(WikidataBulkClient.parse(response(rows), MATCH)).singleElement().satisfies(film -> {
+                assertThat(film.productionCountries().complete()).isFalse();
                 assertThat(film.directors()).isEmpty(); assertThat(film.genres()).isEmpty();
             });
             var unknownId = row("P4947", "", null); unknownId.put("value", binding); rows.add(unknownId);

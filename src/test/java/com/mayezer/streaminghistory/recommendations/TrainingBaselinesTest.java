@@ -6,19 +6,37 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.Test;
+import com.mayezer.streaminghistory.catalog.CatalogData.ProductionCountries;
 import tools.jackson.databind.json.JsonMapper;
 import static com.mayezer.streaminghistory.recommendations.TrainingDataset.*;
 import static com.mayezer.streaminghistory.recommendations.TrainingDatasetTest.*;
 import static org.assertj.core.api.Assertions.*;
 
 class TrainingBaselinesTest {
+    @Test void filteredExperimentsExcludeEntireWorksAndKeepAnonymousCounts() {
+        var source = fixture(10);
+        var catalog = new ArrayList<>(source.catalog());
+        var blocked = new ProductionCountries(List.of("Q155", "Q668"), true);
+        catalog.add(new Metadata("Q991", 1, NOW, NOW.plusSeconds(86400), List.of("Q551"), List.of(), 2000, blocked));
+        catalog.add(new Metadata("Q992", 1, NOW, NOW.plusSeconds(86400), List.of("Q552"), List.of(), 2000, null));
+        catalog.add(metadata(101));
+        var personal = new ArrayList<>(source.personal());
+        personal.add(personal(991, 100, List.of(TrainingDatasetTest.DATE), false));
+        var dataset = TrainingDataset.prepare(new Inputs(personal, catalog, List.of("Q991", "Q992", "Q101"), 0), NOW);
+        var experiment = TrainingBaselines.prepare(dataset);
+        assertThat(experiment.general()).containsExactly("Q101");
+        assertThat(dataset.inputs().omissions()).isEqualTo(new Omissions(1, 1, 0, 0));
+        assertThat(JsonMapper.builder().build().writeValueAsString(experiment))
+                .doesNotContain("Q991", "Q992", "Q551", "Q552", "Q668", new java.util.UUID(0, 991).toString());
+    }
+
     @Test void yearLimitsCandidateListsButDoesNotChangeRatedEvidenceOrSplits() {
         var input = fixture(10);
         var catalog = new ArrayList<>(input.catalog());
-        catalog.set(0, new Metadata("Q1", 1, NOW, NOW.plusSeconds(86400), List.of("Q10"), List.of(), 1984));
-        catalog.add(new Metadata("Q100", 1, NOW, NOW.plusSeconds(86400), List.of("Q10"), List.of(), 1984));
+        catalog.set(0, new Metadata("Q1", 1, NOW, NOW.plusSeconds(86400), List.of("Q10"), List.of(), 1984, COUNTRIES));
+        catalog.add(new Metadata("Q100", 1, NOW, NOW.plusSeconds(86400), List.of("Q10"), List.of(), 1984, COUNTRIES));
         catalog.add(metadata(101));
-        catalog.add(new Metadata("Q102", 1, NOW, NOW.plusSeconds(86400), List.of("Q10"), List.of(), null));
+        catalog.add(new Metadata("Q102", 1, NOW, NOW.plusSeconds(86400), List.of("Q10"), List.of(), null, COUNTRIES));
         var data = TrainingDataset.prepare(new Inputs(input.personal(), catalog, List.of("Q1", "Q100", "Q101", "Q102"), 0), NOW);
         assertThat(data.split()).isEqualTo(TrainingDataset.prepare(input, NOW).split());
         assertThat(data.coverage().eligibleLabels()).isEqualTo(10);

@@ -25,16 +25,24 @@ public final class CandidateData {
     public record Feedback(UUID movieId, String title, Integer year, long version, Instant updatedAt) {}
     public record Interest(UUID id, String externalId, double score, Instant createdAt) {}
     public record Refresh(Instant attemptedAt, Instant succeededAt, String errorCode) {}
-    public record Selection(List<Candidate> items, Map<RecommendationEligibility, Integer> yearExclusions) {
+    public record Selection(List<Candidate> items, Map<RecommendationEligibility, Integer> yearExclusions,
+            Map<RecommendationEligibility, Integer> countryExclusions) {
         static Selection select(List<Candidate> candidates) {
             var items = new ArrayList<Candidate>();
             var excluded = new EnumMap<RecommendationEligibility, Integer>(RecommendationEligibility.class);
+            var countries = new EnumMap<RecommendationEligibility, Integer>(RecommendationEligibility.class);
             for (var candidate : candidates) {
-                var decision = RecommendationEligibility.assess(candidate.snapshot().film().year(), candidate.personalYear());
+                var film = candidate.snapshot().film();
+                var origin = RecommendationEligibility.country(film.productionCountries());
+                if (origin != RecommendationEligibility.ELIGIBLE) {
+                    countries.merge(origin, 1, Integer::sum);
+                    continue;
+                }
+                var decision = RecommendationEligibility.assess(film.year(), candidate.personalYear());
                 if (decision == RecommendationEligibility.ELIGIBLE) items.add(candidate);
                 else excluded.merge(decision, 1, Integer::sum);
             }
-            return new Selection(List.copyOf(items), Map.copyOf(excluded));
+            return new Selection(List.copyOf(items), Map.copyOf(excluded), Map.copyOf(countries));
         }
     }
     public record Pool(Selection selection, int total, long unresolved, Refresh refresh, Instant generatedAt) {

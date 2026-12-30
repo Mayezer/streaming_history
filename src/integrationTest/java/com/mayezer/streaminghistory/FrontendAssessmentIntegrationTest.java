@@ -54,7 +54,7 @@ class FrontendAssessmentIntegrationTest {
     }
     List<Film> seed(int count) {
         var films = java.util.stream.IntStream.rangeClosed(1, count).mapToObj(i -> new Film("Q999886" + i,
-                "Homônimo fictício", null, 1985, null, null, List.of(), List.of(), i)).toList();
+                "Homônimo fictício", null, 1985, null, null, List.of(), List.of(), i, new ProductionCountries(List.of("Q155"), true))).toList();
         repository.replace(films, Instant.now()); return films;
     }
     void problem(int status, Runnable action) {

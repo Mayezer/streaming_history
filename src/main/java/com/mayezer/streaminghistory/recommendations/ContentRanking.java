@@ -57,6 +57,7 @@ final class ContentRanking {
         LocalDate today = pool.generatedAt().atZone(ZoneOffset.UTC).toLocalDate();
         Map<Feature, List<Contribution>> profile = new LinkedHashMap<>();
         for (Evidence item : evidence.stream().sorted(Comparator.comparing(Evidence::movieId)).toList()) {
+            if (RecommendationEligibility.country(item.film().productionCountries()) != RecommendationEligibility.ELIGIBLE) continue;
             double signal = item.scoreTenths() == null ? unratedSignal : (item.scoreTenths() - 50) / 50.0;
             double repetition = 1 + 0.25 * Math.min(Math.log1p(item.dates().size()), 2);
             double recency = item.dates().stream().filter(java.util.Objects::nonNull).mapToDouble(date ->

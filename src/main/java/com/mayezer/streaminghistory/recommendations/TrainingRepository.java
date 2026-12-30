@@ -44,7 +44,7 @@ public class TrainingRepository {
             return new Metadata(film.id(), film.revision(), rs.getTimestamp("fetched_at").toInstant(),
                     rs.getTimestamp("expires_at").toInstant(), film.genres().stream().map(g -> g.id()).toList(),
                     film.directors().stream().map(d -> d.id()).toList(),
-                    decision.status == RecommendationEligibility.Status.PENDING_METADATA ? null : film.year());
+                    decision.status == RecommendationEligibility.Status.PENDING_METADATA ? null : film.year(), film.productionCountries());
         });
         var pool = jdbc.queryForList("SELECT external_id FROM candidate_pool WHERE provider = 'WIKIDATA' ORDER BY external_id", String.class);
         long unresolved = jdbc.queryForObject("SELECT count(*) FROM import_item WHERE state IN ('WAITING', 'PENDING_MATCH', 'PENDING_DUPLICATE', 'CONFLICT')", Long.class);

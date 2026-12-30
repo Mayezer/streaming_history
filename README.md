@@ -4,7 +4,9 @@ Streaming History is a local movie diary and recommendation app by **Mayezer San
 
 [Run locally](#run-locally) · [Recommendation rules](#recommendation-rules) · [Verification](#verification-and-performance) · [Recovery](#backup-and-recovery) · [Project map](#project-map-and-documentation)
 
-**Current increment — EVO-R01.** Recommendations require a confirmed original release year of **1985 or later**. The cutoff applies across the application and offline comparisons. Your earlier viewing history and ratings remain available.
+**EVO-R02 · Recommendation eligibility and partial exports.** Recommendations require a confirmed original release in **1985 or later**. Suggestions, personal JSON downloads and training files share the same production-country checks. Films with unresolved countries stay pending. All viewing history and ratings remain in the local database.
+
+**Upgrading an existing library?** Older catalog records lack country data. Refresh their Wikidata metadata before relying on coverage counts. Keep a [full PostgreSQL backup](#backup-and-recovery) for recovery of the entire installation.
 
 ## Features
 
@@ -16,27 +18,33 @@ Streaming History is a local movie diary and recommendation app by **Mayezer San
 - **Brazil availability:** optional, on-demand provider lookup with source, modality, dates and coverage limits.
 - **Local recommendations:** deterministic baseline or versioned Ridge model with Python/Java prediction parity; automatic learning requires explicit consent.
 - **Statistics:** period filters and annual/genre distributions with exact text tables.
-- **Data control:** private personal export, restoration preview and atomic restoration into an empty destination after explicit confirmation.
+- **Data control:** partial JSON export, read-only preview and atomic restoration of v1 and v2 archives into an empty installation after confirmation.
 
 ## Recommendation rules
 
-The server checks eligibility before it scores films, chooses the top ten or builds a page. The home suggestion and spotlight use the same discovery ranking. A retained model, an unavailable provider or an empty list cannot relax the cutoff.
+The server applies the same eligibility checks before scoring, selecting highlights, comparing strategies or paging through results. The home suggestion follows the discovery ranking. The rules also apply while a model is updating or unavailable.
 
-| Film | Discovery | Rewatch | History and personal export |
-|---|---|---|---|
-| Released in 1984, including a later reissue | Excluded | Excluded | Preserved |
-| Released in 1985 or later | Eligible if in the pool, unseen, unrated and undismissed | Eligible if watched or rated and undismissed | Preserved |
-| Missing catalog year or conflicting personal year | Pending | Pending | Preserved |
+| Film evidence | Suggestions | Personal JSON and training evidence |
+|---|---|---|
+| Production countries outside the [eligibility policy](src/main/java/com/mayezer/streaminghistory/recommendations/RecommendationEligibility.java) | Excluded | Excluded |
+| Production countries missing, incomplete or disputed | Pending | Omitted until resolved |
+| Country checks passed, released before 1985 | Excluded, even after a later reissue | Retained |
+| Country checks passed, year missing or disputed | Pending | Retained |
+| Country checks passed, released in 1985 or later | Eligible under the list rules | Retained |
 
-The app uses the earliest non-deprecated Wikidata release statement precise to at least the year. New catalog reads include earlier dates even when a later statement has preferred rank. Previously cached records retain their stored year until explicitly refreshed. A local year alone cannot confirm a release. **Descobrir filmes**, **Rever filmes** and **Comparar estratégias** explain the cutoff and show exclusion counts.
+**Discovery** draws from the local pool and excludes watched, rated and dismissed films. **Rewatch** uses watched or rated films and excludes dismissals. The lists and **Comparar estratégias** show reasons and counts when films are left out.
+
+- **Country.** Catalog reads consider all non-deprecated [Wikidata country-of-origin statements](https://www.wikidata.org/wiki/Property:P495), including every country involved in a coproduction. Language, cast, names and availability in Brazil play no part in this decision.
+- **Year.** The earliest non-deprecated release statement precise to at least a year determines the original release. A local year alone cannot confirm it. A disagreement with the catalog waits for review.
+- **Corrections.** Link an unassociated film to its reviewed Wikidata identity or refresh the linked record. The next local read uses the saved evidence. Ordinary ranking and export requests never fetch missing metadata.
 
 A score estimates affinity. It never changes a personal rating. Zero is a valid rating and an unrated film stays unrated. Registering a film or changing a local reaction creates no session. **Já assisti — dar nota** records the first viewing when needed and preserves an unknown date if omitted.
 
 ### Training compatibility
 
-Use a fresh private snapshot from **Dados para treino** and regenerate the experiment with the current tools. The v2 dataset records the confirmed year and limits the candidate pool. The v2 experiment compares the same candidates in Java and Python. Older rated films still supply learning evidence. Year is an eligibility rule and does not enter the Ridge features.
+Download a fresh snapshot from **Dados para treino** and regenerate the experiment with the current tools. The v3 dataset filters personal records, catalog entries, candidate IDs and labels by country before computing the split and fingerprint. The v3 experiment uses the same candidate cohort in Java and Python. A confirmed year from 1985 onward is required for candidates. Earlier permitted ratings remain useful. Year and country are eligibility checks, separate from Ridge features.
 
-The new input fingerprint can mark an existing manual model stale. The application then uses the content baseline until a newly trained model is reviewed and activated. Automatic refits require saved consent and keep the last valid model available under the same year rule. The personal recovery file remains v1.
+Earlier datasets and experiments lack the required evidence. Existing manual models can become stale and fall back to the content baseline. Automatic refits require saved consent. A retained model can only rank the current eligible films.
 
 ## Interface and navigation
 
@@ -166,9 +174,19 @@ The persistence script checks disposable container recreation and database dump/
 
 From `frontend/`, `npm run measure --silent` measures the production build with fictional data, seven fresh Chromium contexts per 390/1440 px width, 4× CPU slowdown, reduced motion and loopback HTTP without network throttling. It reports readiness, observed paints, layout shifts, long tasks and separate raw/gzip/Brotli sizes for scripts/styles, fonts and illustration. It does not establish field Core Web Vitals, P95, INP or physical-device performance. Initial JS/CSS budgets remain 500 kB warning and 650 kB error.
 
-**EVO-R01 verification passed all 988 tests.** The run covered 424 Java unit and MVC tests, 216 PostgreSQL and HTTP tests, 23 Python training tests, 12 catalog collector tests and 313 Chromium cases. All 41 packaged UI files matched the production build. Tests use fictional records. Browser coverage includes keyboard navigation, narrow screens, reduced motion, errors and empty lists. Keep live-provider checks separate from deterministic CI.
+### EVO-R02 verification
 
-The local EVO-R01 verification report is in `docs/verifications-plane/verification-evo-r01/review.md`. It covers the 1984/1985 boundary, missing and conflicting years, retained models, both downloads and the packaged application. Historical measurements and visual audits remain in their original reports.
+The local regression passed **999 tests** with fictional data.
+
+| Suite | Passed |
+|---|---:|
+| Java unit and MVC | 427 |
+| PostgreSQL and HTTP integration | 221 |
+| Python training and parity preparation | 25 |
+| Catalog collector | 12 |
+| Chromium | 314 |
+
+All 41 UI assets in the executable JAR matched the production build. The packaged review covered four viewport widths, both lists, highlights, comparison, history, both downloads and the v2 preview. The database persistence and dump/restore rehearsal also passed. The local report is in `docs/verifications-plane/verification-evo-r02/review.md`. Live-provider checks and personal recommendation quality remain outside this regression.
 
 ## Optional offline calibration
 
@@ -184,11 +202,19 @@ Omit `--calibrate` for the original protocol. Both paths write inactive models. 
 
 ## Backup and recovery
 
-**Controle de dados** exports versioned private JSON, preserving identities, viewing precision, ratings, feedback, import decisions and active/suppressed provenance. It excludes availability caches, discovery pools, models, datasets, credentials and learning consent. Limits: 50,000,000 bytes and 100,000 records per collection.
+**Controle de dados** produces a private, **partial** `streaming-history-export-v2.json` file. Check the included, excluded and pending totals before downloading. Each linked film or distinct interest-only identity counts once. A local film without a verified association remains pending.
 
-Restoration uses a read-only preview, ten-minute session expiry, retained bytes and explicit confirmation. The destination must be empty, including caches. The transaction rechecks emptiness and restores all collections together; an occupied destination returns 409. It never overwrites the current installation. Models and learning use their separate reviewed workflows.
+| Recovery option | What it preserves |
+|---|---|
+| Personal JSON v2 | Retained film identities, linked metadata, sessions and time precision, reactions, interests, dismissals and active import receipts for the retained sessions |
+| Existing personal JSON v1 | Readable through the same preview and confirmation workflow. Current rules apply after restoration. |
+| Full PostgreSQL dump | All stored films, unfiltered history, complete import and suppression records, schema, caches, learning settings and model |
 
-A full PostgreSQL backup also preserves schema, caches, learning settings and the stored model. Create a new private dump from the project root:
+The portable file omits unresolved import rows and suppressed origins. It rebuilds batch summaries from retained items, substitutes current film titles for raw import text and assigns a separate batch fingerprint. Reimporting the source CSV can open a new batch. Check overlaps before confirming any new sessions. Use the database dump to preserve the entire import ledger.
+
+Validate the personal JSON in a separate installation with an empty database, including caches. The server retains the validated bytes for ten minutes, rechecks emptiness and restores all collections in one transaction after confirmation. An occupied destination returns HTTP 409. Limits are 50,000,000 bytes and 100,000 records per collection. Models, learning consent, discovery pools, availability caches, datasets and credentials stay outside the portable file.
+
+Create a new private PostgreSQL dump from the project root:
 
 ```bash
 umask 077
@@ -217,9 +243,9 @@ Verify the command's exit status. Rehearse restoration into a newly created data
 | `.github/workflows/` | CI and tested tag-based releases |
 | `docs/` | Complete English project documentation and retained historical planning/verification records |
 
-The local documentation is in English. Start with `docs/README.md` and the new `docs/PROJECT-OVERVIEW.md` for the end-to-end workflows. The complete reference lives in `docs/PROJECT.md`. See `docs/API.md` for HTTP contracts, `docs/REQUIREMENTS.md` for acceptance criteria, `docs/UI-MOTION.md` for interface behavior and `docs/BACKUP.md` for recovery. The evidence index is `docs/verifications-plane/README.md`. These files remain local under the existing Git exclusion for `docs/`. This README is the public guide.
+The local documentation is in English. Start with `docs/README.md` and `docs/PROJECT-OVERVIEW.md` for the end-to-end workflows. The complete reference lives in `docs/PROJECT.md`. See `docs/API.md` for HTTP contracts, `docs/REQUIREMENTS.md` for acceptance criteria, `docs/UI-MOTION.md` for interface behavior and `docs/BACKUP.md` for recovery. The evidence index is `docs/verifications-plane/README.md`. These files remain local under the existing Git exclusion for `docs/`. This README is the public guide.
 
-Before planning, implementing or reviewing a new increment, read `docs/INCREMENT-RULES.md` and `docs/AGENTS.md`. The `docs/EVOLUTION.md` roadmap marks EVO-R01 complete and tracks the remaining work on eligibility, preferences, training, catalog coverage, exports and media.
+Before planning, implementing or reviewing a new increment, read `docs/INCREMENT-RULES.md` and `docs/AGENTS.md`. The `docs/EVOLUTION.md` roadmap records the EVO-R01 and EVO-R02 rules and tracks the remaining work on preferences, ranking, training, catalog coverage and media.
 
 ## Delivery and scope
 

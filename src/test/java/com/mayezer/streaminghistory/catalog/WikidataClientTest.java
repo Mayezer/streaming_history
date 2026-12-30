@@ -35,6 +35,19 @@ class WikidataClientTest {
     }
     static String response(String extras) { return "{\"entities\":{\"Q900001\":" + entity(extras) + "}}"; }
 
+    @Test void productionCountriesIncludeCoproducersAndRejectPartialEvidence() {
+        String br = value("{\"id\":\"Q155\"}").replace("normal", "preferred");
+        String india = value("{\"id\":\"Q668\"}");
+        var film = WikidataClient.film(JSON.readTree(entity(",\"P495\":[" + br + "," + india + "," + br + "]")), JSON.createObjectNode());
+        assertThat(film.productionCountries()).isEqualTo(new CatalogData.ProductionCountries(List.of("Q155", "Q668"), true));
+        for (String unresolved : List.of("{\"mainsnak\":{\"snaktype\":\"somevalue\"}}", "{}", value("{\"id\":\"invalid\"}"))) {
+            var partial = WikidataClient.film(JSON.readTree(entity(",\"P495\":[" + br + "," + unresolved + ","
+                    + india.replace("normal", "deprecated") + "]")), JSON.createObjectNode());
+            assertThat(partial.productionCountries()).isEqualTo(new CatalogData.ProductionCountries(List.of("Q155"), false));
+        }
+        assertThat(WikidataClient.film(JSON.readTree(entity("")), JSON.createObjectNode()).productionCountries().complete()).isFalse();
+    }
+
     @Test void availabilityIdentityUsesOnlyOneVerifiedNonDeprecatedImdbClaim() {
         server.expect(request -> assertThat(java.net.URLDecoder.decode(request.getURI().getRawQuery(), java.nio.charset.StandardCharsets.UTF_8))
                 .contains("ids=Q900001", "props=claims", "redirects=no"))

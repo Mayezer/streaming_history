@@ -5,10 +5,11 @@ const csrf = {headerName: 'X-CSRF-TOKEN', token: 'fictional-controls-token'};
 const model: ModelForm = {model: {state: 'ACTIVE', message: 'Modelo treinado ativo. Pesos fixos.', version: 'ridge-v1-0123456789abcdef', activatedAt: '2026-12-20T12:30:15Z', trainingCount: 6,
   validation: {count: 2, mae: 1.25, meanMae: 1.5}, test: {count: 2, mae: 2.25, meanMae: 2.5}, inUse: true},
   learning: {enabled: false, state: 'DISABLED', message: 'Aprendizado automático desativado.', version: null, updatedAt: null}, generatedAt: '2026-12-20T13:00:00Z', csrf};
-const training: TrainingForm = {coverage: {personalMovies: 14, rated: 10, zeroRatings: 1, unratedViewed: 4, ratedWithoutIdentity: 1, ratedWithoutMetadata: 1, ratedWithoutFeatures: 1, missingGenres: 2, missingDirectors: 3, staleMetadata: 2, eligibleLabels: 7, poolMovies: 12, eligibleCandidates: 3, ratingDistribution: {'0': 1, '50': 3, '90': 5, '100': 1}},
+const training: TrainingForm = {retainedFilms: 24, excludedCountries: 3, pendingCountries: 2,
+  coverage: {personalMovies: 14, rated: 10, zeroRatings: 1, unratedViewed: 4, ratedWithoutIdentity: 1, ratedWithoutMetadata: 1, ratedWithoutFeatures: 1, missingGenres: 2, missingDirectors: 3, staleMetadata: 2, eligibleLabels: 7, poolMovies: 12, eligibleCandidates: 3, ratingDistribution: {'0': 1, '50': 3, '90': 5, '100': 1}},
   unresolvedImports: 2, trainCount: 5, validationCount: 1, testCount: 1, blockers: [], protocol: 'film-split-v1', limitations: ['Somente nota atual, sem avaliação temporal retrospectiva.'], generatedAt: model.generatedAt, csrf};
 const items = [{id: 'Q11', title: '<script>Encontro fictício</script>', year: 1985, score: 2.5, revision: '9007199254740993', fetchedAt: model.generatedAt, expiresAt: '2026-12-21T13:00:00Z', stale: true}, {id: 'Q12', title: 'Encontro fictício', year: 2026, score: 0, revision: '7', fetchedAt: model.generatedAt, expiresAt: '2026-12-21T13:00:00Z', stale: false}];
-const comparison: Comparison = {activeStrategy: model.model.version!, model: model.model, pool: {total: 12, minimumYear: 1985, yearExclusions: { BEFORE_MIN_YEAR: 2, MISSING_YEAR: 1, CONFLICTING_METADATA: 1 }, eligible: 2, unresolved: 2, refresh: {attemptedAt: model.generatedAt, succeededAt: model.generatedAt, failed: true}, stale: true, generatedAt: model.generatedAt},
+const comparison: Comparison = {activeStrategy: model.model.version!, model: model.model, pool: {total: 12, minimumYear: 1985, countryExclusions: { EXCLUDED_PRODUCTION_COUNTRY: 2 }, yearExclusions: { BEFORE_MIN_YEAR: 2, MISSING_YEAR: 1, CONFLICTING_METADATA: 1 }, eligible: 2, unresolved: 2, refresh: {attemptedAt: model.generatedAt, succeededAt: model.generatedAt, failed: true}, stale: true, generatedAt: model.generatedAt},
   strategies: ['Modelo em uso', 'Afinidade por conteúdo', 'Seleção geral por identificador'].map((label, i) => ({label, version: [model.model.version!, 'content-v1', 'general-id-v1'][i]!, mode: i === 0 ? 'TRAINED' : 'GENERAL', items: i === 0 ? [...items].reverse() : items, sharedWithContent: 2, genres: 2, directors: 1, withoutGenres: 0, withoutDirectors: 1}))};
 async function setup(page: Page, m = model, t = training, c = comparison): Promise<void> {
   await page.route('**/api/frontend/recommendations/**', route => {
@@ -99,9 +100,10 @@ test('coverage distinguishes zero missing labels blockers and downloads a fresh 
   await setup(page, model, {...training, blockers: ['Notas insuficientes para separar as obras.']}); let calls = 0;
   await page.route('**/api/frontend/recommendations/training/snapshot', route => {
     calls++; expect(route.request().headers()['x-csrf-token']).toBe(csrf.token);
-    return route.fulfill({json: {format: 'recommender-dataset/v2', fixture: 'fresh-private'}, headers: {'Content-Disposition': 'attachment; filename="recommender-dataset-' + 'a'.repeat(64) + '.json"'}});
+    return route.fulfill({json: {format: 'recommender-dataset/v3', fixture: 'fresh-private'}, headers: {'Content-Disposition': 'attachment; filename="recommender-dataset-' + 'a'.repeat(64) + '.json"'}});
   });
   await page.goto('/app/recommendations/training'); await expect(page.locator('main')).toContainText('Treino pessoal bloqueado');
+  await expect(page.locator('.training-coverage')).toContainText('Excluídos por participação da Índia · 3');
   await page.getByText('Distribuição das notas atuais', {exact: true}).click(); await expect(page.locator('.control-details tbody th')).toHaveText(['0,0', '5,0', '9,0', '10,0']);
   await page.screenshot({path: 'test-results/controls-training-desktop.png', fullPage: true, animations: 'disabled'});
   expect(calls).toBe(0); const pending = page.waitForEvent('download'); await page.getByRole('button', {name: 'Baixar snapshot privado'}).click();
@@ -113,6 +115,7 @@ test('comparison preserves Java order identities exact revisions and descriptive
   await setup(page); await page.goto('/app/recommendations/comparison');
   await expect(page.locator('.control-state')).toContainText('lançamento original confirmado a partir de 1985');
   await expect(page.locator('.control-state')).toContainText('1 filme sem ano confirmado');
+  await expect(page.locator('.control-state')).toContainText('2 filmes excluídos por esse critério');
   await expect(page.locator('.comparison-strategy').first().locator('li h3')).toHaveText(['Encontro fictício (2026)', '<script>Encontro fictício</script> (1985)']);
   await expect(page.locator('.comparison-strategy').first()).toContainText('9007199254740993');
   await expect(page.locator('.comparison-strategy').last()).not.toContainText('Score desta estratégia');

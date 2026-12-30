@@ -16,14 +16,15 @@ public record FrontendRecommendations(boolean rewatch, String mode, String strat
     public record Learning(boolean enabled, String state, String message, Instant updatedAt) {}
     public record Refresh(Instant attemptedAt, Instant succeededAt, boolean failed) {}
     public record Pool(int total, int eligible, long unresolved, Refresh refresh, boolean stale, Instant generatedAt,
-            int minimumYear, Map<RecommendationEligibility, Integer> yearExclusions) {
+            int minimumYear, Map<RecommendationEligibility, Integer> yearExclusions,
+            Map<RecommendationEligibility, Integer> countryExclusions) {
         static Pool from(CandidateData.Pool pool) {
             var refresh = pool.refresh();
             var state = refresh == null ? null : new Refresh(refresh.attemptedAt(), refresh.succeededAt(), refresh.errorCode() != null);
             boolean stale = refresh != null && refresh.succeededAt() != null
                     && !refresh.succeededAt().plusSeconds(86400).isAfter(pool.generatedAt());
             return new Pool(pool.total(), pool.items().size(), pool.unresolved(), state, stale, pool.generatedAt(),
-                    RecommendationEligibility.MIN_YEAR, pool.selection().yearExclusions());
+                    RecommendationEligibility.MIN_YEAR, pool.selection().yearExclusions(), pool.selection().countryExclusions());
         }
     }
     public record Feature(String id, String label) {}

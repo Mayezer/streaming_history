@@ -13,7 +13,7 @@ import static com.mayezer.streaminghistory.portability.PortableData.*;
 
 class PortableDataTest {
     static ObjectNode empty() {
-        var root = JSON.createObjectNode(); root.put("format", FORMAT); root.put("application_version", "test");
+        var root = JSON.createObjectNode(); root.put("format", LEGACY_FORMAT); root.put("application_version", "test");
         root.put("schema_version", 12); root.put("exported_at", "2026-12-23T12:00:00Z");
         var counts = root.putObject("counts"); var data = root.putObject("data");
         for (var t : TABLES) { counts.put(t.name(), 0); data.putArray(t.name()); }
@@ -37,7 +37,7 @@ class PortableDataTest {
                 new byte[0], new byte[] {(byte) 0xc3, 0x28},
                 (json + " {}").getBytes(StandardCharsets.UTF_8),
                 json.replace("\"format\":", "\"format\":\"duplicate\",\"format\":").getBytes(StandardCharsets.UTF_8),
-                json.replace(FORMAT, "streaming-history-export/v99").getBytes(StandardCharsets.UTF_8) })
+                json.replace(LEGACY_FORMAT, "streaming-history-export/v99").getBytes(StandardCharsets.UTF_8) })
             assertThatThrownBy(() -> read(raw)).isInstanceOf(HistoryProblem.class);
         for (Consumer<ObjectNode> change : java.util.List.<Consumer<ObjectNode>>of(
                 r -> r.put("secret", "no"), r -> r.remove("counts"),

@@ -14,9 +14,12 @@ import tools.jackson.databind.node.ObjectNode;
 
 import com.mayezer.streaminghistory.catalog.CatalogData.Film;
 import com.mayezer.streaminghistory.history.HistoryProblem;
+import com.mayezer.streaminghistory.recommendations.RecommendationEligibility;
 
 public final class PortableData {
-    public static final String FORMAT = "streaming-history-export/v1";
+    public static final String LEGACY_FORMAT = "streaming-history-export/v1";
+    public static final String FORMAT = "streaming-history-export/v2";
+    public record Scope(boolean partial, long retained, long excluded, long pending) {}
     public static final int MAX_BYTES = 50_000_000;
     static final int SCHEMA = 12;
     static final JsonMapper JSON = JsonMapper.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
@@ -50,8 +53,11 @@ public final class PortableData {
         try {
             String text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(raw)).toString();
             var root = JSON.readTree(text);
-            fields(root, List.of("format", "application_version", "schema_version", "exported_at", "counts", "data"));
-            require(FORMAT.equals(root.path("format").asText()) && root.path("format").isString());
+            boolean filtered = FORMAT.equals(root.path("format").asString(""));
+            require(filtered || LEGACY_FORMAT.equals(root.path("format").asString("")));
+            var header = new ArrayList<>(List.of("format", "application_version", "schema_version", "exported_at", "counts", "data"));
+            if (filtered) header.add("scope");
+            fields(root, header);
             value(root.path("application_version"), "title");
             require(root.path("schema_version").isIntegralNumber() && root.path("schema_version").canConvertToInt() && root.path("schema_version").asInt() == SCHEMA);
             value(root.path("exported_at"), "instant");
@@ -64,13 +70,16 @@ public final class PortableData {
                 for (var row : rows) {
                     fields(row, table.names());
                     for (String column : table.columns().split(" ")) {
-                        var parts = column.split(":"); value(row.path(parts[0]), parts[1]);
+                        var parts = column.split(":");
+                        if (parts[1].equals("film")) film(row.path(parts[0]), filtered);
+                        else value(row.path(parts[0]), parts[1]);
                     }
                     semantics(table.name(), row);
                 }
                 unique(rows, table.key());
             }
             relations(root.path("data"));
+            if (filtered) validateScope(root.path("scope"), root.path("data"));
             return (ObjectNode) root;
         } catch (Exception failure) {
             throw new HistoryProblem(422, "Exportação inválida ou incompatível. Confira versão, tipos, datas, contagens, duplicidades e referências.");
@@ -103,7 +112,6 @@ public final class PortableData {
             }
             case "boolean" -> require(node.isBoolean());
             case "finite" -> require(node.isNumber() && Double.isFinite(node.asDouble()));
-            case "film" -> film(node);
             default -> {
                 require(node.isString()); String s = node.asText(); require(s.indexOf('\0') < 0);
                 switch (type) {
@@ -137,8 +145,20 @@ public final class PortableData {
         }
     }
 
-    private static void film(JsonNode node) {
-        fields(node, List.of("id", "title", "sourceTitle", "year", "runtimeMinutes", "description", "genres", "directors", "revision"));
+    private static void film(JsonNode node, boolean filtered) {
+        var names = new ArrayList<>(List.of("id", "title", "sourceTitle", "year", "runtimeMinutes", "description", "genres", "directors", "revision"));
+        if (filtered) {
+            names.add("productionCountries");
+            var origin = node.path("productionCountries");
+            fields(origin, List.of("ids", "complete"));
+            require(origin.path("ids").isArray() && origin.path("complete").isBoolean());
+            var ids = new HashSet<String>();
+            for (var id : origin.path("ids")) {
+                value(id, "qid");
+                require(ids.add(id.asText()));
+            }
+        }
+        fields(node, names);
         value(node.path("id"), "qid"); value(node.path("title"), "title");
         require(node.path("title").asText().codePointCount(0, node.path("title").asText().length()) <= 1000);
         value(node.path("sourceTitle"), "?text"); value(node.path("description"), "?text");
@@ -150,7 +170,33 @@ public final class PortableData {
                 fields(item, List.of("id", "label")); value(item.path("id"), "qid"); value(item.path("label"), "title");
             }
         }
-        JSON.treeToValue(node, Film.class);
+        var film = JSON.treeToValue(node, Film.class);
+        if (filtered) require(RecommendationEligibility.country(film.productionCountries()) == RecommendationEligibility.ELIGIBLE);
+    }
+
+    private static void validateScope(JsonNode scope, JsonNode data) {
+        fields(scope, List.of("partial", "retained", "excluded", "pending"));
+        require(scope.path("partial").isBoolean() && scope.path("partial").asBoolean());
+        for (String field : List.of("retained", "excluded", "pending")) value(scope.path(field), "version");
+        require(scope.path("retained").asLong() == data.path("catalog_metadata").size());
+        reference(data, "movie", "id", "movie_external_identity", "movie_id");
+        reference(data, "movie_external_identity", "external_id", "catalog_metadata", "external_id");
+        var linked = new HashSet<>(index(data.path("movie_external_identity"), "external_id").keySet());
+        linked.addAll(index(data.path("recommendation_interest"), "external_id").keySet());
+        require(linked.size() == data.path("catalog_metadata").size());
+        reference(data, "platform", "id", "viewing_event", "platform_id");
+        reference(data, "import_scope", "code", "source_record", "source_scope");
+        reference(data, "import_batch", "id", "import_item", "batch_id");
+        for (var row : data.path("import_batch"))
+            require(row.path("state").asText().equals("COMPLETED") && row.path("last_error").isNull()
+                    && row.path("parser_version").asText().equals("filtered-v2")
+                    && row.path("normalization_version").asText().equals("netflix-original/1")
+                    && row.path("file_sha256").asText().equals(sha256(("filtered-v2:" + row.path("id").asText()).getBytes(StandardCharsets.UTF_8))));
+        for (var row : data.path("import_item"))
+            require(!row.path("source_record_id").isNull() && row.path("reason").isNull()
+                    && row.path("original_title").equals(row.path("search_title"))
+                    && row.path("original_date_text").equals(row.path("observed_date")));
+        for (var row : data.path("source_record")) require(!row.path("suppressed").asBoolean());
     }
 
     private static void semantics(String table, JsonNode row) {

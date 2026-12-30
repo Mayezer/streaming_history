@@ -59,7 +59,7 @@ class AutomaticSchedulingIntegrationTest {
         for (int i = 0; i < IDS.size(); i++) {
             String id = IDS.get(i);
             catalog.save(new Snapshot(new Film(id, "Fictício de agendamento", null, 2026, null, null,
-                    List.of(new Named("Q997200", "Gênero fictício")), List.of(new Named("Q" + (997300 + i), "Direção fictícia")), 1),
+                    List.of(new Named("Q997200", "Gênero fictício")), List.of(new Named("Q" + (997300 + i), "Direção fictícia")), 1, new ProductionCountries(List.of("Q155"), true)),
                     now, now.plusSeconds(86400)));
             UUID movie = catalog.associate(id, null); movies.add(movie);
             ratings.save(movie, Integer.toString(2 + i * 3), 0L);

@@ -27,7 +27,8 @@ public class FrontendControlService {
         return new Training(new Coverage(c.personalMovies(), c.rated(), c.zeroRatings(), c.unratedViewed(),
                 c.ratedWithoutIdentity(), c.ratedWithoutMetadata(), c.ratedWithoutFeatures(), c.missingGenres(),
                 c.missingDirectors(), c.staleMetadata(), c.eligibleLabels(), c.poolMovies(), c.eligibleCandidates(),
-                c.ratingDistribution()), data.inputs().unresolvedImports(), data.split().train().size(),
+                c.ratingDistribution()), data.inputs().omissions().excluded(), data.inputs().omissions().pending(),
+                data.inputs().catalog().size(), data.inputs().unresolvedImports(), data.split().train().size(),
                 data.split().validation().size(), data.split().test().size(), data.blockers(), data.protocol().version(),
                 data.protocol().limitations(), data.generatedAt(), csrf);
     }

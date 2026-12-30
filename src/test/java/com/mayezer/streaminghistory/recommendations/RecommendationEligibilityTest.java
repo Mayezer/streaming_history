@@ -1,10 +1,22 @@
 package com.mayezer.streaminghistory.recommendations;
 
+import java.util.List;
+import com.mayezer.streaminghistory.catalog.CatalogData.ProductionCountries;
 import org.junit.jupiter.api.Test;
 import static com.mayezer.streaminghistory.recommendations.RecommendationEligibility.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class RecommendationEligibilityTest {
+    @Test void missingIncompleteAndIndianProductionEvidenceCannotQualify() {
+        assertThat(country(null)).isEqualTo(MISSING_COUNTRY);
+        assertThat(country(new ProductionCountries(List.of(), true))).isEqualTo(MISSING_COUNTRY);
+        assertThat(country(new ProductionCountries(List.of("Q155"), false))).isEqualTo(INCOMPLETE_COUNTRY);
+        assertThat(country(new ProductionCountries(List.of("IN"), true))).isEqualTo(INCOMPLETE_COUNTRY);
+        assertThat(country(new ProductionCountries(List.of("Q668"), true))).isEqualTo(EXCLUDED_PRODUCTION_COUNTRY);
+        assertThat(country(new ProductionCountries(List.of("Q155", "Q668"), false))).isEqualTo(EXCLUDED_PRODUCTION_COUNTRY);
+        assertThat(country(new ProductionCountries(List.of("Q155", "Q30"), true))).isEqualTo(ELIGIBLE);
+    }
+
     @Test void originalYearIsInclusiveAndPersonalDatesCannotOverrideTheCatalog() {
         assertThat(assess(1984, null)).isEqualTo(BEFORE_MIN_YEAR);
         assertThat(BEFORE_MIN_YEAR.status).isEqualTo(Status.BLOCKED);

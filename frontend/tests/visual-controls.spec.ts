@@ -8,7 +8,7 @@ const model: ModelForm = {
     trainingCount: 6, validation: { count: 2, mae: 0, meanMae: 1.5 }, test: { count: 2, mae: 2.25, meanMae: 2.5 }, inUse: true },
   learning: { enabled: false, state: 'DISABLED', message: 'Aprendizado automático desativado.', version: null, updatedAt: null }, generatedAt, csrf,
 };
-const training: TrainingForm = {
+const training: TrainingForm = {retainedFilms: 24, excludedCountries: 3, pendingCountries: 2,
   coverage: { personalMovies: 14, rated: 10, zeroRatings: 1, unratedViewed: 4, ratedWithoutIdentity: 1,
     ratedWithoutMetadata: 1, ratedWithoutFeatures: 1, missingGenres: 2, missingDirectors: 3, staleMetadata: 2,
     eligibleLabels: 7, poolMovies: 12, eligibleCandidates: 3, ratingDistribution: { '100': 1, '0': 1, '90': 5, '50': 3 } },
@@ -21,7 +21,7 @@ const items = [
 ];
 const comparison: Comparison = {
   activeStrategy: model.model.version!, model: model.model,
-  pool: { total: 12, minimumYear: 1985, yearExclusions: {}, eligible: 2, unresolved: 2, refresh: { attemptedAt: generatedAt, succeededAt: generatedAt, failed: true }, stale: true, generatedAt },
+  pool: { total: 12, minimumYear: 1985, countryExclusions: {}, yearExclusions: {}, eligible: 2, unresolved: 2, refresh: { attemptedAt: generatedAt, succeededAt: generatedAt, failed: true }, stale: true, generatedAt },
   strategies: ['Modelo em uso', 'Afinidade por conteúdo', 'Seleção geral por identificador'].map((label, i) => ({
     label, version: [model.model.version!, 'content-v1', 'general-id-v1'][i]!, mode: i === 0 ? 'TRAINED' : 'GENERAL',
     sharedWithContent: 2, genres: 2, directors: 1, withoutGenres: 0, withoutDirectors: 1, items: i === 0 ? items : [...items].reverse(),

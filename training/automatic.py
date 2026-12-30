@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 from sklearn.linear_model import Ridge
 
-from train import DATASET_FORMAT, encoded, digest, features, load, matrix, require, save
+from train import DATASET_FORMAT, encoded, digest, features, load, matrix, require, save, validated_catalog
 
 
 def train_automatic(data, data_kind, input_sha):
@@ -19,8 +19,7 @@ def train_automatic(data, data_kind, input_sha):
     require(data["permission"]["provider"] == "WIKIDATA" and data["permission"]["license"] == "CC0-1.0")
     inputs = data["inputs"]
     require(digest(encoded(inputs)) == data["snapshotSha256"])
-    catalog = {m["externalId"]: m for m in inputs["catalog"]}
-    require(len(catalog) == len(inputs["catalog"]))
+    catalog = validated_catalog(inputs)
     for key, metadata in catalog.items():
         require(re.fullmatch(r"Q[1-9][0-9]{0,18}", key) is not None)
         require(all(re.fullmatch(r"Q[1-9][0-9]{0,18}", value) for block in ("genres", "directors") for value in metadata[block]))

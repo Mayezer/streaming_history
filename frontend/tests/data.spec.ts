@@ -2,10 +2,11 @@ import { test, expect, Page } from '@playwright/test';
 import { DataForm } from '../src/app/controls';
 import { readFile } from 'node:fs/promises';
 const csrf = {headerName: 'X-CSRF-TOKEN', token: 'fictional-data-token'};
-const preview: NonNullable<DataForm['preview']> = {token: 'current-preview-fictional-uuid', exportedAt: '2026-12-20T12:30:15Z', expiresAt: '2026-12-20T12:40:15Z', collections: [{name: 'movie', count: 2}, {name: 'viewing_event', count: 7}, {name: 'personal_rating', count: 1}, {name: 'source_record', count: 3}]};
+const scope = {partial: true, retained: 2, excluded: 1, pending: 3} as const;
+const preview: NonNullable<DataForm['preview']> = {scope, token: 'current-preview-fictional-uuid', exportedAt: '2026-12-20T12:30:15Z', expiresAt: '2026-12-20T12:40:15Z', collections: [{name: 'movie', count: 2}, {name: 'viewing_event', count: 7}, {name: 'personal_rating', count: 1}, {name: 'source_record', count: 3}]};
 const upload = {name: 'private.json', mimeType: 'application/json', buffer: Buffer.from('{"fictional":"private-export"}')};
 async function setup(page: Page, current: DataForm['preview'] = null): Promise<void> {
-  await page.route('**/api/frontend/data', route => route.fulfill({json: {preview: current, csrf}}));
+  await page.route('**/api/frontend/data', route => route.fulfill({json: {preview: current, scope, csrf}}));
 }
 
 test('data opening reload and preview only read local session without mutations and respect CSP', async ({page}) => {
@@ -22,18 +23,29 @@ test('data opening reload and preview only read local session without mutations 
   await page.screenshot({path: 'test-results/data-preview-desktop.png', fullPage: true, animations: 'disabled'});
 });
 
+test('legacy restoration distinguishes unfiltered files from the current download', async ({page}) => {
+  await setup(page, {...preview, scope: null}); await page.goto('/app/data/restore');
+  await expect(page.locator('.data-preview-state')).toContainText('Arquivo v1 anterior ao filtro por país');
+  await expect(page.locator('.data-confirmation')).toContainText('retomada explícita');
+});
+
 test('personal export downloads exact private bytes only after explicit action', async ({page}) => {
   await setup(page); let calls = 0;
-  await page.route('**/api/frontend/data/export', route => {calls++; return route.fulfill({json: {format: 'streaming-history-export/v1', fictional: 'zero-and-precisions'}});});
-  await page.goto('/app/data'); expect(calls).toBe(0); const pending = page.waitForEvent('download'); await page.getByRole('button', {name: 'Baixar exportação pessoal'}).click();
-  const downloaded = await pending; expect(downloaded.suggestedFilename()).toBe('streaming-history-export-v1.json');
+  await page.route('**/api/frontend/data/export', route => {calls++; return route.fulfill({json: {format: 'streaming-history-export/v2', fictional: 'zero-and-precisions'}});});
+  await page.goto('/app/data'); expect(calls).toBe(0);
+  await expect(page.locator('.data-export')).toContainText('Esta cópia é parcial.');
+  await expect(page.locator('.data-export')).toContainText('Filmes incluídos · 2');
+  await expect(page.locator('.data-export')).toContainText('Excluídos por participação da Índia · 1');
+  await expect(page.locator('.data-export')).toContainText('País de produção pendente · 3');
+  const pending = page.waitForEvent('download'); await page.getByRole('button', {name: 'Baixar exportação pessoal'}).click();
+  const downloaded = await pending; expect(downloaded.suggestedFilename()).toBe('streaming-history-export-v2.json');
   expect(JSON.parse(await readFile((await downloaded.path())!, 'utf8')).fictional).toBe('zero-and-precisions'); expect(calls).toBe(1);
   await expect(page.locator('.form-feedback')).toContainText('Download solicitado');
 });
 
 test('multipart validation uses session CSRF and opens current preview without restoring', async ({page}) => {
   let current: DataForm['preview'] = null, calls = 0; await setup(page);
-  await page.route('**/api/frontend/data', route => route.fulfill({json: {preview: current, csrf}}));
+  await page.route('**/api/frontend/data', route => route.fulfill({json: {preview: current, scope, csrf}}));
   await page.route('**/api/frontend/data/restore/validate', route => {
     calls++; expect(route.request().headers()['x-csrf-token']).toBe(csrf.token); expect(route.request().url()).not.toContain('csrf'); expect(route.request().postData()).toContain('private-export');
     current = preview; return route.fulfill({json: {preview, csrf}});

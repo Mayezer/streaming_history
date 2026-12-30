@@ -78,7 +78,7 @@ class FrontendWebTest {
     @Test void discoveryAndRewatchExposePrivateJsonAndPreservePageBinding() throws Exception {
         var result = new FrontendRecommendations(true, "EMPTY", "content-v1", null,
                 new FrontendRecommendations.Learning(false, "DISABLED", "Desativado", null),
-                new FrontendRecommendations.Pool(0, 0, 0, null, false, Instant.EPOCH, 1985, java.util.Map.of()),
+                new FrontendRecommendations.Pool(0, 0, 0, null, false, Instant.EPOCH, 1985, java.util.Map.of(), java.util.Map.of()),
                 List.of(), 1, 0, false, 0, false, false);
         when(discovery.recommendations(true, 1)).thenReturn(result);
         when(discovery.recommendations(false, 0)).thenReturn(result);

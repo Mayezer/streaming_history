@@ -28,7 +28,7 @@ class FrontendDataWebTest {
     @MockitoBean DataService data;
     final JsonMapper json = new JsonMapper();
     byte[] empty() {
-        var root = json.createObjectNode().put("format", PortableData.FORMAT).put("application_version", "fixture")
+        var root = json.createObjectNode().put("format", PortableData.LEGACY_FORMAT).put("application_version", "fixture")
                 .put("schema_version", 12).put("exported_at", "2026-12-20T12:30:15Z");
         var counts = root.putObject("counts"); var rows = root.putObject("data");
         for (String name : List.of("movie", "platform", "catalog_metadata", "movie_external_identity", "viewing_command", "viewing_event", "personal_rating", "recommendation_feedback", "import_scope", "import_batch", "source_record", "import_item", "recommendation_interest")) {counts.put(name, 0); rows.putArray(name);}
@@ -106,7 +106,8 @@ class FrontendDataWebTest {
         };
         mvc.perform(multipart(BASE + "/restore/validate").file(broken).session(session).with(csrf()))
                 .andExpect(status().isPayloadTooLarge()).andExpect(jsonPath("$.message").value(containsString("50 MB")));
-        mvc.perform(get(BASE).session(session)).andExpect(jsonPath("$.preview").isEmpty()); verifyNoInteractions(data);
+        mvc.perform(get(BASE).session(session)).andExpect(jsonPath("$.preview").isEmpty());
+        verify(data).scope(); verifyNoMoreInteractions(data);
     }
 
 }

@@ -10,19 +10,19 @@ import com.mayezer.streaminghistory.portability.*;
 @RestController
 @RequestMapping("/api/frontend/data")
 public class FrontendDataController {
-    public record Form(DataPreviews.Summary preview, FrontendMovie.Csrf csrf) {}
+    public record Form(DataPreviews.Summary preview, PortableData.Scope scope, FrontendMovie.Csrf csrf) {}
     private final DataService data;
     public FrontendDataController(DataService data) { this.data = data; }
     @GetMapping
-    Form form(HttpSession session, CsrfToken token) { return new Form(DataPreviews.current(session), csrf(token)); }
+    Form form(HttpSession session, CsrfToken token) { return new Form(DataPreviews.current(session), data.scope(), csrf(token)); }
     @GetMapping("/export")
     ResponseEntity<byte[]> export() {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_JSON)
-                .header("Content-Disposition", "attachment; filename=\"streaming-history-export-v1.json\"").body(data.export());
+                .header("Content-Disposition", "attachment; filename=\"streaming-history-export-v2.json\"").body(data.export());
     }
     @PostMapping(value = "/restore/validate", consumes = "multipart/form-data")
     Form validate(@RequestParam MultipartFile file, HttpSession session, CsrfToken token) {
-        return new Form(DataPreviews.validate(file, session), csrf(token));
+        return new Form(DataPreviews.validate(file, session), null, csrf(token));
     }
     @PostMapping(value = "/restore/confirm", consumes = "application/x-www-form-urlencoded")
     FrontendControls.Saved confirm(@RequestParam String previewToken, @RequestParam(defaultValue = "false") boolean confirmed,

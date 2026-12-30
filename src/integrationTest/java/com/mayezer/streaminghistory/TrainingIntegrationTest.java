@@ -63,7 +63,7 @@ class TrainingIntegrationTest {
 
     void metadata(int n, long revision, String genre) {
         var film = new Film("Q" + n, "PRIVATE_CATALOG_TITLE", null, 2026, null, "PRIVATE_DESCRIPTION",
-                genre == null ? List.of() : List.of(new Named(genre, "PRIVATE_LABEL")), List.of(), revision);
+                genre == null ? List.of() : List.of(new Named(genre, "PRIVATE_LABEL")), List.of(), revision, new ProductionCountries(List.of("Q155"), true));
         catalog.save(new Snapshot(film, NOW.plusSeconds(revision), NOW.plusSeconds(86400 + revision)));
     }
     UUID movie(int n, String rating) {
@@ -88,7 +88,8 @@ class TrainingIntegrationTest {
         var tables = List.of("movie", "viewing_event", "viewing_command", "personal_rating", "recommendation_feedback", "catalog_metadata", "candidate_pool");
         var before = tables.stream().map(t -> jdbc.queryForList("SELECT * FROM " + t)).toList();
         var data = training.snapshot();
-        assertThat(data.coverage().rated()).isEqualTo(3);
+        assertThat(data.coverage().rated()).isOne();
+        assertThat(data.inputs().omissions().pending()).isEqualTo(2);
         assertThat(data.coverage().eligibleLabels()).isOne();
         assertThat(data.coverage().ratedWithoutIdentity()).isOne();
         assertThat(data.coverage().ratedWithoutMetadata()).isOne();
@@ -160,6 +161,14 @@ class TrainingIntegrationTest {
         jdbc.update("UPDATE catalog_metadata SET document = jsonb_set(document, '{year}', 'null') WHERE external_id = 'Q960003'");
         jdbc.update("UPDATE movie SET user_year = 1984 WHERE id = ?", movie(960004, null));
         jdbc.update("INSERT INTO candidate_pool SELECT provider, external_id FROM catalog_metadata WHERE external_id BETWEEN 'Q960001' AND 'Q960004'");
+        metadata(960005, 1, "Q12345"); metadata(960006, 1, "Q12346");
+        var excluded = movie(960005, "9");
+        var pending = movie(960006, "10");
+        jdbc.update("""
+                UPDATE catalog_metadata SET document = jsonb_set(document, '{productionCountries,ids}', '["Q155","Q668"]')
+                WHERE external_id = 'Q960005'""");
+        jdbc.update("UPDATE catalog_metadata SET document = document - 'productionCountries' WHERE external_id = 'Q960006'");
+        jdbc.update("INSERT INTO candidate_pool SELECT provider, external_id FROM catalog_metadata WHERE external_id IN ('Q960005','Q960006')");
         var client = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
         URI page = URI.create("http://127.0.0.1:" + port + "/api/frontend/recommendations/training");
         var response = client.send(HttpRequest.newBuilder(page).GET().build(), HttpResponse.BodyHandlers.ofString());
@@ -173,12 +182,15 @@ class TrainingIntegrationTest {
         assertThat(download.headers().firstValue("Content-Disposition").orElseThrow()).startsWith("attachment; filename=\"recommender-dataset-");
         assertThat(download.headers().firstValue("Cache-Control").orElseThrow()).isEqualTo("no-store");
         var json = JsonMapper.builder().build().readTree(download.body());
-        assertThat(json.path("format").asText()).isEqualTo("recommender-dataset/v2");
+        assertThat(json.path("format").asText()).isEqualTo("recommender-dataset/v3");
         assertThat(json.path("inputs").path("poolIds").toString()).isEqualTo("[\"Q960002\"]");
         assertThat(json.path("coverage").path("eligibleCandidates").asInt()).isOne();
         assertThat(json.path("coverage").path("eligibleLabels").asInt()).isOne();
         assertThat(json.path("coverage").path("zeroRatings").asInt()).isOne();
         assertThat(json.path("inputs").path("catalog").get(0).path("confirmedYear").asInt()).isEqualTo(1984);
-        assertThat(download.body()).doesNotContain("PRIVATE_");
+        assertThat(download.body()).doesNotContain("PRIVATE_", "Q960005", "Q960006", "Q12345", "Q12346",
+                excluded.toString(), pending.toString());
+        assertThat(json.at("/inputs/omissions/excluded").asInt()).isOne();
+        assertThat(json.at("/inputs/omissions/pending").asInt()).isOne();
     }
 }

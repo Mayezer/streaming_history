@@ -238,6 +238,14 @@ class TrainingTest(unittest.TestCase):
             self.assertEqual(1, repeated.returncode)
             self.assertEqual(payload, (destination / "model.json").read_bytes())
 
+    def test_blocked_or_unverified_production_countries_invalidate_the_experiment(self):
+        for countries in (None, {"ids": ["Q155", "Q668"], "complete": True},
+                          {"ids": ["Q155"], "complete": False}, {"ids": [], "complete": True}):
+            self.prepared["dataset"]["inputs"]["catalog"][0]["productionCountries"] = countries
+            self.update_hash(self.prepared)
+            with self.subTest(countries=countries), self.assertRaises(ValueError):
+                self.run_training()
+
     def test_only_confirmed_years_from_1985_are_accepted_in_frozen_candidate_lists(self):
         candidate = next(m for m in self.prepared["dataset"]["inputs"]["catalog"] if m["externalId"] == "Q11")
         for year in (None, 1984, "1985", 1985.5, 10000):

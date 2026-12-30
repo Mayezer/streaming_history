@@ -28,7 +28,7 @@ public final class TrainingBaselines {
         Set<String> identities = new HashSet<>();
         for (var p : inputs.personal()) {
             require(p.movieId() != null && movies.add(p.movieId()));
-            require(p.externalId() == null || validId(p.externalId()) && identities.add(p.externalId()));
+            require(validId(p.externalId()) && identities.add(p.externalId()));
             require(p.scoreTenths() == null || p.scoreTenths() >= 0 && p.scoreTenths() <= 100);
         }
         identities.clear();
@@ -38,6 +38,10 @@ public final class TrainingBaselines {
                     && m.directors().stream().allMatch(TrainingBaselines::validId));
         }
         require(inputs.poolIds().stream().allMatch(TrainingBaselines::validId) && inputs.unresolvedImports() >= 0);
+        var omitted = inputs.omissions();
+        require(omitted != null);
+        require(omitted.excluded() >= 0 && omitted.pending() >= 0 && omitted.ratedWithoutIdentity() >= 0
+                && omitted.ratedWithoutMetadata() >= 0 && omitted.ratedWithoutIdentity() <= omitted.pending() - omitted.ratedWithoutMetadata());
         require(TrainingDataset.prepare(inputs, data.generatedAt()).equals(data));
         if (data.blocked()) throw new IllegalArgumentException("Treino bloqueado: consulte a cobertura e os recortes do snapshot.");
 
@@ -54,7 +58,7 @@ public final class TrainingBaselines {
                 .map(s -> new Score(s.candidate().snapshot().film().id(), s.score())).toList();
         var general = ContentRanking.rank(pool, List.of()).items().stream()
                 .map(s -> s.candidate().snapshot().film().id()).toList();
-        return new Prepared("recommender-experiment/v2", data, scores, general);
+        return new Prepared("recommender-experiment/v3", data, scores, general);
     }
 
     private static boolean validId(String value) { return value != null && value.matches("Q[1-9][0-9]{0,18}"); }
@@ -64,7 +68,7 @@ public final class TrainingBaselines {
     private static Film film(Metadata m) {
         return new Film(m.externalId(), m.externalId(), null, m.confirmedYear(), null, null,
                 m.genres().stream().map(id -> new Named(id, id)).toList(),
-                m.directors().stream().map(id -> new Named(id, id)).toList(), m.revision());
+                m.directors().stream().map(id -> new Named(id, id)).toList(), m.revision(), m.productionCountries());
     }
 
     static void export(Path source, Path destination) throws java.io.IOException {

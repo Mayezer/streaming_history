@@ -58,6 +58,7 @@ public final class WikidataBulkClient {
                 PREFIX wd: <http://www.wikidata.org/entity/>
                 PREFIX wdt: <http://www.wikidata.org/prop/direct/>
                 PREFIX p: <http://www.wikidata.org/prop/>
+                PREFIX ps: <http://www.wikidata.org/prop/statement/>
                 PREFIX psv: <http://www.wikidata.org/prop/statement/value/>
                 PREFIX wikibase: <http://wikiba.se/ontology#>
                 PREFIX schema: <http://schema.org/>
@@ -70,6 +71,9 @@ public final class WikidataBulkClient {
                   UNION { ?item rdfs:label ?value. FILTER(LANG(?value) IN ("pt-br","pt","en")) BIND("label" AS ?field) }
                   UNION { ?item wdt:P136 ?value. OPTIONAL { ?value rdfs:label ?label. FILTER(LANG(?label) IN ("pt-br","pt","en")) } BIND("P136" AS ?field) }
                   UNION { ?item wdt:P57 ?value. OPTIONAL { ?value rdfs:label ?label. FILTER(LANG(?label) IN ("pt-br","pt","en")) } BIND("P57" AS ?field) }
+                  UNION { ?item p:P495 ?origin.
+                          ?origin wikibase:rank ?rank. FILTER(?rank != wikibase:DeprecatedRank)
+                          OPTIONAL { ?origin ps:P495 ?value. } BIND("P495" AS ?field) }
                   UNION { ?item p:P577 ?release.
                           ?release wikibase:rank ?rank; psv:P577 ?dateNode.
                           FILTER(?rank != wikibase:DeprecatedRank)
@@ -114,7 +118,8 @@ public final class WikidataBulkClient {
             boolean unknown = "bnode".equals(value.path("type").asString(""))
                     || "uri".equals(value.path("type").asString(""))
                         && text.startsWith("http://www.wikidata.org/.well-known/genid/");
-            if (unknown && List.of("P31", "P136", "P57", "P4947").contains(field)) {
+            if (unknown && List.of("P31", "P136", "P57", "P4947").contains(field)
+                    || field.equals("P495") && (unknown || text.isEmpty())) {
                 var claim = JSON.createObjectNode().put("rank", "normal");
                 claim.withObject("mainsnak").put("snaktype", "somevalue");
                 entity.withObject("claims").withArray(field).add(claim);
@@ -128,7 +133,7 @@ public final class WikidataBulkClient {
             }
             JsonNode claimValue;
             switch (field) {
-                case "P31", "P136", "P57" -> {
+                case "P31", "P136", "P57", "P495" -> {
                     String target = id(text);
                     claimValue = JSON.createObjectNode().put("id", target);
                     label(labels.withObject(target).withObject("labels"), row.path("label"));

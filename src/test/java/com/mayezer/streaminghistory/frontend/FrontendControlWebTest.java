@@ -88,11 +88,11 @@ class FrontendControlWebTest {
                 .andExpect(content().string(not(containsString("secret"))));
     }
     @Test void explicitDatasetDownloadIsAnAttachmentWithFreshVersionedData() throws Exception {
-        var data = new TrainingDataset.Dataset("recommender-dataset/v2", Instant.EPOCH, "a".repeat(64),
+        var data = new TrainingDataset.Dataset("recommender-dataset/v3", Instant.EPOCH, "a".repeat(64),
                 new TrainingDataset.Inputs(List.of(), List.of(), List.of(), 0), null, null, null, null, List.of());
         when(training.snapshot()).thenReturn(data);
         mvc.perform(post(BASE + "training/snapshot").contentType(TYPE).with(csrf())).andExpect(status().isOk())
-                .andExpect(jsonPath("$.format").value("recommender-dataset/v2"))
+                .andExpect(jsonPath("$.format").value("recommender-dataset/v3"))
                 .andExpect(header().string("Content-Disposition", containsString("recommender-dataset-" + "a".repeat(64) + ".json")))
                 .andExpect(header().string("Cache-Control", "no-store"));
         verify(training).snapshot();

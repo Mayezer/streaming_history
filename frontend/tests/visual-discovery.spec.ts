@@ -15,7 +15,7 @@ const film: Recommendations['items'][number] = {
 const report: Recommendations = {
   rewatch: false, mode: 'INSUFFICIENT', strategy: 'content-v1', model: null,
   learning: { enabled: false, state: 'DISABLED', message: '', updatedAt: null },
-  pool: { total: 3, minimumYear: 1985, yearExclusions: {}, eligible: 3, unresolved: 0, stale: true, generatedAt: '2026-12-27T12:00:00Z', refresh: null },
+  pool: { total: 3, minimumYear: 1985, countryExclusions: {}, yearExclusions: {}, eligible: 3, unresolved: 0, stale: true, generatedAt: '2026-12-27T12:00:00Z', refresh: null },
   items: [film, { ...film, id: 'Q985002', localId: null, title: 'A cinemateca fictícia', ratingLabel: 'Sem avaliação',
     score: -2.5, reasons: [], availability: { ...film.availability, known: false, offers: [], enabled: false } },
     { ...film, id: 'Q985003', title: null, interested: true }],

@@ -16,7 +16,8 @@ public final class FrontendControls {
             long ratedWithoutIdentity, long ratedWithoutMetadata, long ratedWithoutFeatures,
             long missingGenres, long missingDirectors, long staleMetadata, int eligibleLabels,
             int poolMovies, long eligibleCandidates, Map<Integer, Long> ratingDistribution) {}
-    public record Training(Coverage coverage, long unresolvedImports, int trainCount, int validationCount,
+    public record Training(Coverage coverage, long excludedCountries, long pendingCountries, int retainedFilms,
+            long unresolvedImports, int trainCount, int validationCount,
             int testCount, List<String> blockers, String protocol, List<String> limitations,
             Instant generatedAt, FrontendMovie.Csrf csrf) {}
     public record Comparison(String activeStrategy, Model model, FrontendRecommendations.Pool pool, List<Strategy> strategies) {}

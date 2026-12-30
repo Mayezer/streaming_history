@@ -70,7 +70,7 @@ class ModelIntegrationTest {
         for (var m : data.inputs().catalog()) {
             catalog.save(new Snapshot(new Film(m.externalId(), "<Filme fictício>", null, 2026, null, null,
                     m.genres().stream().map(g -> new Named(g, "<Gênero fictício>")).toList(),
-                    m.directors().stream().map(d -> new Named(d, "Direção fictícia")).toList(), m.revision()), m.fetchedAt(), m.expiresAt()));
+                    m.directors().stream().map(d -> new Named(d, "Direção fictícia")).toList(), m.revision(), m.productionCountries()), m.fetchedAt(), m.expiresAt()));
         }
         for (var p : data.inputs().personal()) {
             movies.add(p.movieId());
@@ -189,6 +189,19 @@ class ModelIntegrationTest {
             assertThat(next.strategies()).extracting(RecommendationComparison.Strategy::version)
                     .containsExactly("content-v1", "general-id-v1");
         }
+    }
+
+    @Test void correctedCountriesApplyToFallbackAndRetainedModelsIncludingEveryStrategy() throws Exception {
+        activate();
+        jdbc.update("""
+                UPDATE catalog_metadata SET document = jsonb_set(document, '{productionCountries,ids}', '["Q668"]')
+                WHERE external_id IN ('Q11','Q12')""");
+        jdbc.update("UPDATE catalog_metadata SET document = document - 'productionCountries' WHERE external_id = 'Q13'");
+        assertThat(candidates.recommendations().modelStatus().state()).isEqualTo("STALE");
+        assertThat(candidates.comparison().strategies()).hasSize(2).allMatch(strategy -> strategy.items().isEmpty());
+        models.enableAutomatic();
+        assertThat(candidates.recommendations().modelStatus().state()).isEqualTo("UPDATING");
+        assertThat(candidates.comparison().strategies()).hasSize(3).allMatch(strategy -> strategy.items().isEmpty());
     }
 
     @Test void correctedYearsApplyToFallbackAndRetainedModelIncludingEveryComparisonStrategy() throws Exception {

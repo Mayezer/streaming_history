@@ -164,7 +164,24 @@ public class WikidataClient {
             } catch (NumberFormatException | ArithmeticException ignored) { /* Unidade/valor incerto permanece ausente. */ }
         }
         return new Film(id, title, original, year, runtime, localized(entity.path("descriptions")),
-                named(entity, "P136", labels), named(entity, "P57", labels), entity.path("lastrevid").asLong(0));
+                named(entity, "P136", labels), named(entity, "P57", labels), entity.path("lastrevid").asLong(0),
+                countries(entity.path("claims").path("P495")));
+    }
+
+    // A preferred country must not hide other producers or an unresolved statement.
+    private static ProductionCountries countries(JsonNode claims) {
+        var ids = new java.util.TreeSet<String>();
+        boolean complete = claims.isArray();
+        for (var claim : claims) {
+            String rank = claim.path("rank").asString("normal");
+            if (rank.equals("deprecated")) continue;
+            var snak = claim.path("mainsnak");
+            String id = snak.path("datavalue").path("value").path("id").asString("");
+            if (snak.path("snaktype").asString("").equals("value") && id.matches("Q[1-9][0-9]{0,14}")) ids.add(id);
+            else complete = false;
+            if (!rank.equals("normal") && !rank.equals("preferred")) complete = false;
+        }
+        return new ProductionCountries(List.copyOf(ids), complete && !ids.isEmpty());
     }
 
     private static List<Named> named(JsonNode entity, String property, JsonNode labels) {

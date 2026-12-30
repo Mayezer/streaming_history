@@ -68,7 +68,7 @@ export class DataComponent {
     this.http.get('/api/frontend/data/export', {responseType: 'blob'}).pipe(
       timeout(60_000), takeUntil(this.contextChanged), takeUntilDestroyed(this.destroyRef),
     ).subscribe({next: blob => {
-      this.saving.set(false); downloadPrivate(blob, 'streaming-history-export-v1.json');
+      this.saving.set(false); downloadPrivate(blob, 'streaming-history-export-v2.json');
       this.message.set('Download solicitado. Confira a pasta de downloads e guarde a exportação pessoal fora do Git.'); this.focusFeedback();
     }, error: (error: HttpErrorResponse) => {void this.handleError(error);}});
   }

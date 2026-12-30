@@ -8,6 +8,7 @@ export interface Recommendations {
   pool: {
     total: number; eligible: number; unresolved: number; stale: boolean; generatedAt: string;
     minimumYear: number;
+    countryExclusions: { EXCLUDED_PRODUCTION_COUNTRY?: number; MISSING_COUNTRY?: number; INCOMPLETE_COUNTRY?: number };
     yearExclusions: { BEFORE_MIN_YEAR?: number; MISSING_YEAR?: number; CONFLICTING_METADATA?: number };
     refresh: { attemptedAt: string; succeededAt: string | null; failed: boolean } | null;
   };

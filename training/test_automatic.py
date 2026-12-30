@@ -72,5 +72,13 @@ class AutomaticTrainingTest(unittest.TestCase):
         model = self.fit(data)
         self.assertNotIn(person["externalId"], model["split"]["train"])
         data = self.data()
-        removed = data["inputs"]["catalog"].pop(0)["externalId"]
-        self.assertNotIn(removed, self.fit(data)["split"]["train"])
+        data["inputs"]["catalog"].pop(0)
+        with self.assertRaises(ValueError):
+            self.fit(data)
+
+    def test_country_evidence_is_required_for_every_film_even_outside_the_pool(self):
+        for ids in ([], ["Q668"], ["Q155", "Q668"], ["invalid"]):
+            data = self.data()
+            data["inputs"]["catalog"][0]["productionCountries"]["ids"] = ids
+            with self.subTest(ids=ids), self.assertRaises(ValueError):
+                self.fit(data)

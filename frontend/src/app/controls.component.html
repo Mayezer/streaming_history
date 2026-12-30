@@ -76,13 +76,15 @@
   @if (training(); as form) {
     <p class="control-intro">Prepare uma cópia privada dos dados locais para um experimento offline. Abrir esta tela ou baixar o snapshot não treina nem ativa um modelo.</p>
     <section class="control-section training-coverage" aria-labelledby="coverage-title"><h2 id="coverage-title">Cobertura dos dados</h2>
+      <p>O arquivo inclui {{ form.retainedFilms }} {{ form.retainedFilms === 1 ? 'filme' : 'filmes' }} do catálogo e do histórico. Produções e coproduções da Índia ficam de fora, assim como obras sem origem confirmada.</p>
+      <p class="detail">Excluídos por participação da Índia · {{ form.excludedCountries }}<br>País de produção pendente · {{ form.pendingCountries }}</p>
       <dl class="control-facts training-facts">
         <div><dt>Filmes pessoais</dt><dd>{{ form.coverage.personalMovies }}</dd></div><div><dt>Filmes avaliados</dt><dd>{{ form.coverage.rated }}</dd></div>
         <div><dt>Notas zero válidas</dt><dd>{{ form.coverage.zeroRatings }}</dd></div><div><dt>Vistos sem nota — fora do treino supervisionado</dt><dd>{{ form.coverage.unratedViewed }}</dd></div>
         <div><dt>Avaliados sem identidade Wikidata</dt><dd>{{ form.coverage.ratedWithoutIdentity }}</dd></div><div><dt>Avaliados sem metadados locais</dt><dd>{{ form.coverage.ratedWithoutMetadata }}</dd></div>
         <div><dt>Avaliados sem características utilizáveis</dt><dd>{{ form.coverage.ratedWithoutFeatures }}</dd></div><div><dt>Obras avaliadas elegíveis</dt><dd>{{ form.coverage.eligibleLabels }}</dd></div>
         <div><dt>Metadados sem gênero / sem direção</dt><dd>{{ form.coverage.missingGenres }} / {{ form.coverage.missingDirectors }}</dd></div><div><dt>Metadados com cache vencido</dt><dd>{{ form.coverage.staleMetadata }}</dd></div>
-        <div><dt>Filmes após o filtro de ano / candidatos após todas as exclusões</dt><dd>{{ form.coverage.poolMovies }} / {{ form.coverage.eligibleCandidates }}</dd></div><div><dt>Itens de importação não conciliados</dt><dd><a routerLink="/imports">{{ form.unresolvedImports }}</a></dd></div>
+        <div><dt>Filmes após os filtros de país e ano / candidatos após todas as exclusões</dt><dd>{{ form.coverage.poolMovies }} / {{ form.coverage.eligibleCandidates }}</dd></div><div><dt>Itens de importação não conciliados</dt><dd><a routerLink="/imports">{{ form.unresolvedImports }}</a></dd></div>
       </dl>
       <details class="control-details"><summary>Distribuição das notas atuais</summary>
         @if (form.coverage.rated) { <table><caption>Uma nota por filme; valores originais, inclusive zero</caption><thead><tr><th scope="col">Nota</th><th scope="col">Filmes</th></tr></thead><tbody>@for (entry of form.coverage.ratingDistribution | keyvalue:ratingOrder; track entry.key) { <tr><th scope="row">{{ +entry.key / 10 | number:'1.1-1':'pt' }}</th><td>{{ entry.value }}</td></tr> }</tbody></table> }
@@ -101,7 +103,7 @@
       <details class="control-details"><summary>Limitações registradas no protocolo {{ form.protocol }}</summary><ul>@for (limitation of form.limitations; track $index) { <li>{{ limitation }}</li> }</ul></details>
     </section>
     <section class="control-section training-snapshot" aria-labelledby="snapshot-title"><h2 id="snapshot-title">Snapshot privado</h2>
-      <p>Inclui identidades, notas, datas observadas, desinteresse e características estruturadas Wikidata CC0. Não inclui disponibilidade. O identificador do snapshot não anonimiza os dados.</p>
+      <p>O JSON v3 inclui identidades, notas, datas observadas, desinteresse e dados estruturados do Wikidata (CC0). Não inclui disponibilidade. O identificador do snapshot não anonimiza os dados.</p>
       <p id="snapshot-help">Guarde o JSON em uma pasta privada fora do repositório. Não publique nem envie ao GitHub. O download relê os dados; alterações posteriores a esta consulta entram no novo snapshot.</p>
       <form (submit)="action($event, 'snapshot')"><button class="button primary" type="submit" [disabled]="saving() || blocked()" aria-describedby="snapshot-help">Baixar snapshot privado</button></form>
       <p class="detail">Fonte: <a href="https://www.wikidata.org/wiki/Wikidata:Licensing" rel="noreferrer">dados estruturados Wikidata</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/" rel="noreferrer">CC0 1.0</a>. Permissão registrada no protocolo em 21/12/2026.</p>
