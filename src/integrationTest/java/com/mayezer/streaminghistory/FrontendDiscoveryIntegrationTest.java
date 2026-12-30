@@ -102,7 +102,7 @@ class FrontendDiscoveryIntegrationTest {
         local(films.get(0), "0", false);
         local(films.get(1), null, true);
         candidates.dismiss(films.get(2).id(), 0L);
-        repository.saveInterest(films.get(3).id(), "content-v2", 0);
+        repository.saveInterest(films.get(3).id(), "content-v3", 0);
         var before = rows();
         parity(false, 0); parity(true, 0);
         var report = frontend.recommendations(false, 0);
@@ -342,7 +342,7 @@ class FrontendDiscoveryIntegrationTest {
             var request = executor.submit(() -> frontend.recommendations(false, 0));
             try {
                 assertThat(read.await(10, TimeUnit.SECONDS)).isTrue();
-                repository.saveInterest(film.id(), "content-v2", 0);
+                repository.saveInterest(film.id(), "content-v3", 0);
                 var now = Instant.now();
                 availability.save(film.id(), new Entry(new Result("tt1234567", List.of()), now, now.plusSeconds(3600), now, null));
             } finally { resume.countDown(); }

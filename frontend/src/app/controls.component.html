@@ -35,6 +35,19 @@
       </dl>
     </aside>
     </div>
+    <section class="control-section model-action" aria-labelledby="preferences-title"><div class="model-action-copy">
+      <h2 id="preferences-title">Seus gêneros preferidos</h2>
+      <p>Escolha o ponto de partida das sugestões. Comédia, Ação, Velho Oeste, Guerra, Terror e Ficção científica vêm selecionados inicialmente. Outros gêneros do catálogo local também podem ser escolhidos.</p>
+      <p id="preferences-effect">Cada avaliação explícita do gênero reduz o peso da escolha inicial. Suas reações podem reforçar ou enfraquecer a afinidade. Filmes de outros gêneros continuam na lista.</p>
+      <p class="detail">Salvar não cria notas nem visualizações e não ativa o aprendizado automático. Sem gêneros selecionados, as sugestões usam os sinais locais disponíveis.</p>
+    </div>
+    <form class="movie-form" (submit)="action($event, 'preferences')"><fieldset class="editor-fields" [disabled]="saving() || blocked()" aria-describedby="preferences-effect"><legend>Gêneros para suas sugestões</legend>
+      <input type="hidden" name="revision" [value]="form.preferences.revision">
+      @for (genre of form.preferences.options; track genre.id) {
+        <label class="editor-check"><input type="checkbox" name="genres" [value]="genre.id" [checked]="form.preferences.profile.genres.includes(genre.id)">{{ genre.label || genre.id }}</label>
+      }
+      <button class="button primary" type="submit">Salvar preferências</button>
+    </fieldset></form></section>
     <section class="control-section model-action" aria-labelledby="automatic-title"><div class="model-action-copy"><h2 id="automatic-title">Aprendizado automático</h2>
       <p>{{ form.learning.message }}</p><p class="detail">Estado: {{ form.learning.state }}.</p>
       @if (form.learning.updatedAt) { <p class="detail">Estado atualizado em (UTC): {{ form.learning.updatedAt | date:'dd/MM/yyyy HH:mm:ss':'+0000':'pt' }}.</p> }
@@ -51,7 +64,7 @@
     <app-model-evaluation [model]="form.model"/>
     @if (!form.learning.enabled) {
       <section class="control-section model-action" aria-labelledby="artifact-title"><div class="model-action-copy"><h2 id="artifact-title">Ativar experimento privado</h2>
-        <p>Use um modelo treinado com o arquivo v4. Revise cobertura, notas, métricas e limitações no experimento offline. O modelo considera características conhecidas no treino; as desconhecidas são ignoradas. Artefatos fictícios não representam seu gosto pessoal e são recusados.</p>
+        <p>Use um modelo treinado com o arquivo v5. Revise cobertura, notas, métricas e limitações no experimento offline. O modelo usa características conhecidas no treino e os gêneros declarados no perfil. As demais características são ignoradas. Artefatos fictícios não representam seu gosto pessoal e são recusados.</p>
         <p id="activation-effect">A ativação substitui somente a cópia privada do modelo no banco. Uma falha preserva a estratégia anterior. Não é necessário superar a baseline para um experimento de aprendizado, mas suas limitações precisam ser aceitas.</p>
         </div>
         <form class="movie-form" (submit)="action($event, 'activate')"><fieldset class="editor-fields" [disabled]="saving() || blocked()"><legend>Arquivos do mesmo experimento</legend>
@@ -103,7 +116,7 @@
       <details class="control-details"><summary>Limitações registradas no protocolo {{ form.protocol }}</summary><ul>@for (limitation of form.limitations; track $index) { <li>{{ limitation }}</li> }</ul></details>
     </section>
     <section class="control-section training-snapshot" aria-labelledby="snapshot-title"><h2 id="snapshot-title">Snapshot privado</h2>
-      <p>O JSON v4 inclui identidades, notas, datas observadas, desinteresse e dados estruturados do Wikidata (CC0). Não inclui disponibilidade. O identificador do snapshot não anonimiza os dados.</p>
+      <p>O JSON v5 inclui identidades, notas, datas observadas, desinteresse e dados estruturados do Wikidata (CC0). Não inclui disponibilidade. O identificador do snapshot não anonimiza os dados.</p>
       <p id="snapshot-help">Guarde o JSON em uma pasta privada fora do repositório. Não publique nem envie ao GitHub. O download relê os dados; alterações posteriores a esta consulta entram no novo snapshot.</p>
       <form (submit)="action($event, 'snapshot')"><button class="button primary" type="submit" [disabled]="saving() || blocked()" aria-describedby="snapshot-help">Baixar snapshot privado</button></form>
       <p class="detail">Fonte: <a href="https://www.wikidata.org/wiki/Wikidata:Licensing" rel="noreferrer">dados estruturados Wikidata</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/" rel="noreferrer">CC0 1.0</a>. Permissão registrada no protocolo em 21/12/2026.</p>
@@ -127,16 +140,16 @@
     <aside class="comparison-guide" aria-labelledby="comparison-reading"><h2 id="comparison-reading">Como ler a comparação</h2>
     <p class="control-intro">As estratégias usam os mesmos candidatos locais, excluindo filmes avaliados, assistidos ou marcados sem interesse. A seleção geral segue a ordem textual dos identificadores, sem personalização ou popularidade. Filmes sem identidade conciliada podem ainda aparecer; títulos iguais não comprovam a mesma obra.</p>
     <p class="control-intro">A ordenação é determinística com os mesmos dados, versão e data de referência; a recência da baseline pode mudar com a data. Esta consulta não guarda um experimento congelado. Releia para aplicar mudanças.</p>
-    <p class="control-intro">Scores de estratégias diferentes têm escalas distintas: compare as ordenações, sem subtrair scores entre elas. Esta consulta usa somente dados locais e não treina, ativa ou altera o modelo.</p>
+    <p class="control-intro">Scores de estratégias diferentes têm escalas distintas: compare as ordenações, sem subtrair scores entre elas. Esta consulta usa somente dados locais e não treina, ativa ou altera o modelo. As escolhas declaradas entram na afinidade por conteúdo.</p>
     </aside>
     </div>
     @if (!report.pool.eligible) { <div class="empty-state" role="status"><h2>Não há candidatos elegíveis para comparar</h2><p>Confira os candidatos e as exclusões no catálogo local.</p><a class="button secondary" routerLink="/catalog/update">Abrir controles do catálogo</a></div> }
     @else {
       <section class="control-section" aria-labelledby="composition-title"><h2 id="composition-title">Até dez primeiros de cada estratégia</h2>
-        <p>Coincidência conta os filmes também presentes nos primeiros da content-v2, sem considerar a posição. Cada diretor pode aparecer em até dois filmes entre os dez primeiros, inclusive nas codireções. Mais variedade ou coincidência não comprova maior relevância.</p>
+        <p>Coincidência conta os filmes também presentes nos primeiros da content-v3, sem considerar a posição. Cada diretor pode aparecer em até dois filmes entre os dez primeiros, inclusive nas codireções. Mais variedade ou coincidência não comprova maior relevância.</p>
         <p class="form-help">Para consultar todas as colunas em telas pequenas, deslize a tabela ou use as setas com ela em foco.</p>
         <div class="control-table" role="region" aria-label="Composição das listas" tabindex="0"><table><caption>Composição das listas sobre os mesmos candidatos</caption>
-          <thead><tr><th scope="col">Estratégia</th><th scope="col">Filmes</th><th scope="col">Coincidência com content-v2</th><th scope="col">Gêneros distintos</th><th scope="col">Tipos distintos</th><th scope="col">Diretores distintos</th><th scope="col">Máximo por diretor</th><th scope="col">Sem gênero</th><th scope="col">Sem tipo</th><th scope="col">Sem direção</th></tr></thead>
+          <thead><tr><th scope="col">Estratégia</th><th scope="col">Filmes</th><th scope="col">Coincidência com content-v3</th><th scope="col">Gêneros distintos</th><th scope="col">Tipos distintos</th><th scope="col">Diretores distintos</th><th scope="col">Máximo por diretor</th><th scope="col">Sem gênero</th><th scope="col">Sem tipo</th><th scope="col">Sem direção</th></tr></thead>
           <tbody>@for (strategy of report.strategies; track strategy.version) { <tr><th scope="row">{{ strategy.label }}</th><td>{{ strategy.items.length }}</td><td>{{ strategy.sharedWithContent }}</td><td>{{ strategy.genres }}</td><td>{{ strategy.diversity.types }}</td><td>{{ strategy.directors }}</td><td>{{ strategy.diversity.maxPerDirector }}</td><td>{{ strategy.withoutGenres }}</td><td>{{ strategy.diversity.withoutTypes }}</td><td>{{ strategy.withoutDirectors }}</td></tr> }</tbody>
         </table></div>
       </section>

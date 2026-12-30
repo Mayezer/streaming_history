@@ -111,7 +111,7 @@ test('model spotlight preserves signed contributions and separates score from pe
   await expect(gallery(page).locator('.spotlight-score')).toContainText('Score do modelo');
   await expect(gallery(page).locator('.spotlight-score strong')).toHaveText('-4,0000');
   await expect(gallery(page)).toContainText('Minha avaliação: Deslike');
-  await expect(gallery(page)).toContainText('Contribuição aprendida: -16,0000');
+  await expect(gallery(page)).toContainText('Contribuição do modelo: -16,0000');
   await gallery(page).getByText('Ver todas as razões do destaque', { exact: true }).click();
   await expect(gallery(page)).toContainText('Intercepto: 12,0000');
 });

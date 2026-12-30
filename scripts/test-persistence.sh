@@ -55,6 +55,7 @@ check_volume "$first_container"
 "${psql[@]}" < src/main/resources/db/migration/V11__allow_viewings_without_known_date.sql
 "${psql[@]}" < src/main/resources/db/migration/V12__create_automatic_learning.sql
 "${psql[@]}" < src/main/resources/db/migration/V13__allow_genre_led_strategies.sql
+"${psql[@]}" < src/main/resources/db/migration/V14__create_declared_genre_preferences.sql
 "${psql[@]}" <<'SQL'
 BEGIN;
 INSERT INTO movie (id, user_title, user_year) VALUES
@@ -138,6 +139,7 @@ SELECT 'availability|' || to_jsonb(a)::text FROM watch_availability a ORDER BY e
 SELECT 'model|' || to_jsonb(m)::text FROM recommendation_model m;
 SELECT 'interest|' || to_jsonb(i)::text FROM recommendation_interest i ORDER BY strategy, external_id;
 SELECT 'learning|' || to_jsonb(l)::text FROM recommendation_learning l;
+SELECT 'preferences|' || to_jsonb(p)::text FROM recommendation_preference p;
 SELECT 'total|' || count(*) || '|last|' || max(observed_date) FROM viewing_event;
 SQL
 }
@@ -146,7 +148,7 @@ python3 - "$test_dir/before" <<'PY'
 import hashlib, json, sys
 from pathlib import Path
 lines = Path(sys.argv[1]).read_text().splitlines()
-assert len(lines) == 27 and lines[-1] == 'total|4|last|2026-12-10', 'Fixture inicial incorreta'
+assert len(lines) == 28 and lines[-1] == 'total|4|last|2026-12-10', 'Fixture inicial incorreta'
 events = [json.loads(line.split('|', 1)[1]) for line in lines if line.startswith('viewing|')]
 assert {event['time_precision'] for event in events} == {'DATE', 'LOCAL_TIME', 'INSTANT', 'UNKNOWN'}
 unknown = next(event for event in events if event['time_precision'] == 'UNKNOWN')
@@ -192,6 +194,10 @@ assert interest['external_id'] == 'Q900002' and interest['strategy'] == 'ridge-v
 assert interest['score'] == 9.25 and interest['created_at']
 learning = json.loads(next(line.split('|', 1)[1] for line in lines if line.startswith('learning|')))
 assert learning['enabled'] is True and learning['updated_at']
+preferences = json.loads(next(line.split('|', 1)[1] for line in lines if line.startswith('preferences|')))
+assert preferences['profile']['version'] == 'declared-genres-v1'
+assert preferences['profile']['genres'] == ['Q157443', 'Q172980', 'Q188473', 'Q200092', 'Q369747', 'Q471839']
+assert preferences['revision'] == 0
 
 PY
 

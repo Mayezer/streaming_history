@@ -60,11 +60,13 @@ export class ControlsComponent {
   reload(): void {
     if (!this.loading() && !this.saving()) { this.heading()?.nativeElement.focus({preventScroll: true}); this.refresh.next(''); }
   }
-  action(event: Event, action: 'automatic' | 'deactivate' | 'activate' | 'snapshot'): void {
+  action(event: Event, action: 'preferences' | 'automatic' | 'deactivate' | 'activate' | 'snapshot'): void {
     event.preventDefault();
     if (this.loading() || this.saving() || this.blocked() || !this.csrf) return;
     const fields = new FormData(event.target as HTMLFormElement);
-    const body = action === 'activate' ? fields : new HttpParams({fromObject: Object.fromEntries([...fields].filter((e): e is [string, string] => typeof e[1] === 'string'))});
+    let params = new HttpParams();
+    for (const [name, value] of fields) if (typeof value === 'string') params = params.append(name, value);
+    const body = action === 'activate' ? fields : params;
     const endpoint = '/api/frontend/recommendations/' + (action === 'snapshot' ? 'training/snapshot' : 'model/' + action);
     this.saving.set(true); this.message.set(''); this.reference.set('');
     const options = {headers: {[this.csrf.headerName]: this.csrf.token}};
@@ -81,7 +83,7 @@ export class ControlsComponent {
       }, error: (error: HttpErrorResponse) => {void this.handleError(error);}});
     } else {
       this.http.post(endpoint, body, options).pipe(timeout(60_000), takeUntil(this.contextChanged), takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: () => this.refresh.next(action === 'automatic' ? 'Aprendizado automático ativado. A atualização ocorre em segundo plano; releia o estado para conferir.' : action === 'deactivate' ? 'Modelo e aprendizado automático desativados. A baseline usa os dados locais.' : 'Modelo validado e ativado. Confira o estado atual abaixo.'),
+        next: () => this.refresh.next(action === 'preferences' ? 'Preferências salvas. As próximas listas usam suas escolhas; um modelo anterior pode aguardar novo treino. Suas notas e seu histórico foram preservados.' : action === 'automatic' ? 'Aprendizado automático ativado. A atualização ocorre em segundo plano; releia o estado para conferir.' : action === 'deactivate' ? 'Modelo e aprendizado automático desativados. A baseline usa os dados locais.' : 'Modelo validado e ativado. Confira o estado atual abaixo.'),
         error: (error: HttpErrorResponse) => {void this.handleError(error);},
       });
     }

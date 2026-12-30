@@ -14,13 +14,14 @@ public class FrontendControlService {
     private final ModelService models;
     private final TrainingService training;
     private final CandidateService candidates;
-    public FrontendControlService(ModelService models, TrainingService training, CandidateService candidates) {
-        this.models = models; this.training = training; this.candidates = candidates;
+    private final GenrePreferenceService preferences;
+    public FrontendControlService(ModelService models, TrainingService training, CandidateService candidates, GenrePreferenceService preferences) {
+        this.models = models; this.training = training; this.candidates = candidates; this.preferences = preferences;
     }
     public ModelForm model(FrontendMovie.Csrf csrf) {
         var automatic = models.automaticStatus();
         return new ModelForm(model(models.status()), new Learning(automatic.enabled(), automatic.state(),
-                automatic.message(), automatic.version(), automatic.updatedAt()), Instant.now(), csrf);
+                automatic.message(), automatic.version(), automatic.updatedAt()), preferences.state(), Instant.now(), csrf);
     }
     public Training training(FrontendMovie.Csrf csrf) {
         var data = training.snapshot(); var c = data.coverage();

@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from train import (DATASET_FORMAT, FEATURE_VERSION, POLICY, digest, encoded, features, fit_grouped,
-                   load, matrix, require, save, validated_catalog)
+                   load, matrix, require, save, validated_catalog, declared_prior, vocabulary_for)
 
 
 def train_automatic(data, data_kind, input_sha):
@@ -28,15 +28,16 @@ def train_automatic(data, data_kind, input_sha):
     ids = sorted(key for key, p in people.items()
                  if p["scoreTenths"] is not None and key in catalog and catalog[key]["genres"])
     require(bool(ids))
-    vocabulary = sorted(set().union(*(features(catalog[key]) for key in ids)))
+    prior = declared_prior(inputs, ids, catalog)
+    vocabulary = vocabulary_for(ids, catalog, prior["profile"])
     targets = np.array([people[key]["scoreTenths"] / 10.0 for key in ids])
-    fitted = fit_grouped(matrix(ids, catalog, vocabulary), targets, vocabulary, 1.0)
+    fitted = fit_grouped(matrix(ids, catalog, vocabulary), targets, vocabulary, 1.0, prior)
     model = {
-        "format": "recommender-model/v4", "strategy": "ridge-v4", "active": False, "dataKind": data_kind,
+        "format": "recommender-model/v6", "strategy": "ridge-v6", "active": False, "dataKind": data_kind,
         "snapshotSha256": data["snapshotSha256"], "experimentFileSha256": input_sha,
         "snapshotGeneratedAt": data["generatedAt"], "split": {"train": ids, "validation": [], "test": []},
         "permission": data["permission"], "coverage": data["coverage"],
-        "features": {"version": FEATURE_VERSION, "vocabulary": vocabulary, "policy": POLICY,
+        "features": {"prior": prior, "version": FEATURE_VERSION, "vocabulary": vocabulary, "policy": POLICY,
                      "normalization": "unique known IDs per block / known count; unknown IDs ignored", "fitPartition": "all-rated"},
         "parameters": {"alpha": 1.0, "solver": "svd", "fitIntercept": True, "sampleWeight": "uniform",
                        "seed": None, "seedReason": "deterministic SVD solver; no random sampling",
@@ -48,7 +49,7 @@ def train_automatic(data, data_kind, input_sha):
         "limitations": ["All usable current ratings fit this serving model; no independent test metric is claimed.",
                         "Interest and viewing without a rating are not satisfaction labels.",
                         "Unknown features contribute zero; scores are not calibrated probabilities."]}
-    model["modelVersion"] = "ridge-v4-" + digest(encoded(model))[:16]
+    model["modelVersion"] = "ridge-v6-" + digest(encoded(model))[:16]
     encoded(model)
     return model
 

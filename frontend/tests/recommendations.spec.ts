@@ -139,7 +139,7 @@ test('trained model shows signed learned reasons intercept and updating state wi
   await expect(page.locator('.discovery-score').first()).toContainText('Score do modelo');
   await expect(page.locator('.discovery-score strong').first()).toHaveText('-12,5000');
   await expect(page.locator('.discovery-reasons').first()).toContainText('Intercepto: 13,5000');
-  await expect(page.locator('.discovery-reasons').first()).toContainText('contribuição aprendida: -26,0000');
+  await expect(page.locator('.discovery-reasons').first()).toContainText('contribuição do modelo: -26,0000');
   await expect(page.locator('.discovery-reasons').last()).toContainText('somente o intercepto contribuiu');
   await expect(page.locator('.discovery-list')).not.toContainText('justificativa positiva personalizada');
 });

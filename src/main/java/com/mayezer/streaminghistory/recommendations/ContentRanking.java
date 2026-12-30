@@ -55,10 +55,22 @@ final class ContentRanking {
 
     // O segundo valor permite comparar consumo sem nota com u=0 nas fixtures, sem configuração de produto.
     static Ranking rank(Pool pool, List<Evidence> evidence, double unratedSignal) {
+        return rank(pool, evidence, unratedSignal, GenreProfile.EMPTY);
+    }
+
+    static Ranking rank(Pool pool, List<Evidence> evidence, GenreProfile preferences) {
+        return rank(pool, evidence, 0.1, preferences);
+    }
+
+    private static Ranking rank(Pool pool, List<Evidence> evidence, double unratedSignal, GenreProfile preferences) {
         LocalDate today = pool.generatedAt().atZone(ZoneOffset.UTC).toLocalDate();
         Map<Feature, List<Contribution>> profile = new LinkedHashMap<>();
+        var support = new java.util.HashMap<String, java.util.Set<String>>();
         for (Evidence item : evidence.stream().sorted(Comparator.comparing(Evidence::movieId)).toList()) {
             if (RecommendationEligibility.country(item.film().productionCountries()) != RecommendationEligibility.ELIGIBLE) continue;
+            if (item.scoreTenths() != null) for (var genre : POLICY.genres(item.film().genres(), false)) {
+                support.computeIfAbsent(genre.id(), id -> new java.util.HashSet<>()).add(item.film().id());
+            }
             double signal = item.scoreTenths() == null ? unratedSignal : (item.scoreTenths() - 50) / 50.0;
             double repetition = 1 + 0.25 * Math.min(Math.log1p(item.dates().size()), 2);
             double recency = item.dates().stream().filter(java.util.Objects::nonNull).mapToDouble(date ->
@@ -74,24 +86,33 @@ final class ContentRanking {
             List<Match> matches = new ArrayList<>();
             var film = candidate.snapshot().film();
             match(profile, matches, "gênero", POLICY.genres(film.genres(), false));
+            var priors = new ArrayList<ModelContribution>();
+            var genres = POLICY.genres(film.genres(), false);
+            for (var genre : genres) if (preferences.genres().contains(genre.id())) {
+                double weight = GenreProfile.priorWeight(support.getOrDefault(genre.id(), java.util.Set.of()).size());
+                matches.replaceAll(m -> m.feature().id().equals(genre.id())
+                        ? new Match(m.block(), m.feature(), m.sources(), m.factor() * (1 - weight)) : m);
+                priors.add(new ModelContribution("preferência declarada", genre, POLICY.weights().get("genre") * 0.5 * weight / genres.size()));
+            }
             match(profile, matches, "tipo", POLICY.genres(film.genres(), true));
-            if (!matches.isEmpty()) {
+            if (!matches.isEmpty() || !priors.isEmpty()) {
                 var direction = new ArrayList<Match>();
                 match(profile, direction, "direção", film.directors());
                 if (!direction.isEmpty()) {
-                    double scale = PreferencePolicy.directorScale(new Contributions(matches).score(), new Contributions(direction).score());
+                    double scale = PreferencePolicy.directorScale(new Contributions(matches).score()
+                            + priors.stream().mapToDouble(ModelContribution::value).sum(), new Contributions(direction).score());
                     if (scale > 0) for (var m : direction) matches.add(new Match(m.block(), m.feature(), m.sources(), m.factor() * scale));
                 }
             }
             var contributions = new Contributions(matches);
-            suggestions.add(new Suggestion(candidate, contributions.score(), contributions));
+            suggestions.add(new Suggestion(candidate, contributions.score() + priors.stream().mapToDouble(ModelContribution::value).sum(), contributions, List.copyOf(priors)));
         }
         suggestions.sort(Comparator.comparingDouble(Suggestion::score).reversed()
                 .thenComparing(item -> item.candidate().snapshot().film().id()));
         Mode mode = suggestions.isEmpty() ? Mode.EMPTY
                 : suggestions.stream().anyMatch(s -> s.score() > 0) ? Mode.PERSONALIZED
                 : suggestions.stream().anyMatch(s -> !s.contributions().isEmpty()) ? Mode.INSUFFICIENT : Mode.GENERAL;
-        return new Ranking(pool, List.copyOf(suggestions), mode, "content-v2");
+        return new Ranking(pool, List.copyOf(suggestions), mode, "content-v3");
     }
 
     private static void add(Map<Feature, List<Contribution>> profile, Evidence evidence, String block,

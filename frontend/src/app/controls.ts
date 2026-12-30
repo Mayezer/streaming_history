@@ -6,6 +6,7 @@ export interface ControlModel {
   validation: Metric | null; test: Metric | null; inUse: boolean;
 }
 export interface ModelForm {
+  preferences: {profile: {version: string; genres: string[]}; revision: number; options: {id: string; label: string | null}[]};
   model: ControlModel; learning: {enabled: boolean; state: string; message: string; version: string | null; updatedAt: string | null};
   generatedAt: string; csrf: Csrf;
 }
@@ -27,7 +28,7 @@ export interface Comparison {
 interface ExportScope { partial: true; retained: number; excluded: number; pending: number }
 export interface DataForm {
   scope: ExportScope | null;
-  preview: {scope: ExportScope | null; token: string; exportedAt: string; expiresAt: string; collections: {name: string; count: number}[]} | null;
+  preview: {scope: ExportScope | null; preferences?: {version: string; genres: string[]} | null; token: string; exportedAt: string; expiresAt: string; collections: {name: string; count: number}[]} | null;
   csrf: Csrf;
 }
 

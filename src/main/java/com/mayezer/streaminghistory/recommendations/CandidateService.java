@@ -27,15 +27,17 @@ public class CandidateService {
     private final boolean enabled;
     private final Clock clock;
     private final ModelService models;
+    private final GenrePreferenceService preferences;
     private final AtomicBoolean running = new AtomicBoolean();
 
     @Autowired
     public CandidateService(CandidateRepository repository, WikidataClient client,
-            @Value("${catalog.enabled:true}") boolean enabled, ModelService models) {
-        this(repository, client, enabled, models, Clock.systemUTC());
+            @Value("${catalog.enabled:true}") boolean enabled, ModelService models, GenrePreferenceService preferences) {
+        this(repository, client, enabled, models, Clock.systemUTC(), preferences);
     }
 
-    CandidateService(CandidateRepository repository, WikidataClient client, boolean enabled, ModelService models, Clock clock) {
+    CandidateService(CandidateRepository repository, WikidataClient client, boolean enabled, ModelService models, Clock clock, GenrePreferenceService preferences) {
+        this.preferences = preferences;
         this.repository = repository;
         this.client = client;
         this.enabled = enabled;
@@ -53,7 +55,8 @@ public class CandidateService {
     public RecommendationComparison comparison() {
         var pool = repository.pool();
         var evidence = repository.evidence();
-        return RecommendationComparison.compare(models.rank(pool, evidence), ContentRanking.rank(pool, evidence));
+        var profile = preferences.profile();
+        return RecommendationComparison.compare(models.rank(pool, evidence), ContentRanking.rank(pool, evidence, profile), profile);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -101,7 +104,7 @@ public class CandidateService {
 
     private static void validateInterest(String externalId, String strategy) {
         if (externalId == null || !externalId.matches("Q[1-9][0-9]{0,14}")
-                || strategy == null || !strategy.matches("content-v[12]|ridge-v[1-4]-[0-9a-f]{16}")) {
+                || strategy == null || !strategy.matches("content-v[123]|ridge-v[1-6]-[0-9a-f]{16}")) {
             throw new HistoryProblem(400, "Filme ou versão de recomendações inválidos.");
         }
     }

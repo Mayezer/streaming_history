@@ -4,7 +4,9 @@ Streaming History is a local movie diary and recommendation app by **Mayezer San
 
 [Run locally](#run-locally) · [Recommendation rules](#recommendation-rules) · [Verification](#verification-and-performance) · [Recovery](#backup-and-recovery) · [Project map](#project-map-and-documentation)
 
-**EVO-R03 · Genre-led recommendations.** The app learns from genres and specific film types. A director can make a small adjustment only when those signals support it. The first ten suggestions include at most two films by any one director, including co-directed work.
+**EVO-R04 · Editable genre preferences.** Choose your preferred genres in **Modelo de recomendações**. The six initial choices guide sparse-history suggestions and gradually yield to explicit ratings. Preferences, ratings and viewing activity remain separate.
+
+**Genre-led recommendations.** The app learns from genres and specific film types. A director can make a small adjustment only when those signals support it. The first ten suggestions include at most two films by any one director, including co-directed work.
 
 **Compatibility.** This version uses a new scoring policy. Keep previous artifacts for reference and regenerate training inputs before activating a model. The local baseline works without Python. The [training guide](#training-compatibility) explains the upgrade.
 
@@ -51,18 +53,26 @@ The [shared policy](training/policy.json) gives **65%** of the scoring budget to
 - Discovery sorts by affinity. Rewatch starts with the highest personal ratings. Ties use a stable film identifier after affinity. The server applies the director limit to the complete list before pagination, including in **Comparar estratégias**. Unknown directors do not share a quota.
 - A film that would exceed the limit moves behind the first ten. If the list cannot reach ten within the limit, it stays short and explains how many films were withheld. The original score stays visible. Open **Entender a ordem e os limites** for details.
 
+### Declared genre preferences
+
+Open **Mais → Modelo de recomendações → Seus gêneros preferidos**. The initial selection is **Comédia, Ação, Velho Oeste, Guerra, Terror and Ficção científica**, mapped to canonical Wikidata genre IDs. You can select other genres already present in the local catalog, remove choices or save an empty selection. Saving changes neither ratings nor history and grants no learning consent. A concurrent edit requires a fresh read.
+
+For each selected genre, the prior has signed affinity **+0.5** and weight **3 / (3 + n)**, where `n` counts distinct permitted films with an explicit rating for that genre. The remainder uses learned genre affinity. With three such ratings the initial weight is one half; with nine it is one quarter. Unrated viewing, repeated sessions, interest and dismissal do not increase `n`. Unselected genres remain eligible and learnable. Missing metadata creates no match.
+
+The baseline applies this rule before the director bound and diversity. Manual Ridge fits the prior and its support using training works only; automatic refits use all usable explicit ratings under saved consent. **Comparar estratégias** includes a declared-genres-only reference. A profile change immediately uses the current baseline until a matching model is ready. No personal quality gain is inferred from fictional tests.
+
 ### Training compatibility
 
 Download a fresh private snapshot from **Dados para treino**. Each usable rating needs a verified film identity, permitted country evidence and a known genre or type. Older permitted films can supply ratings. Only confirmed releases from 1985 onward enter the candidate pool. A film stays in one partition regardless of its viewing count.
 
 | File | Current version | Purpose |
 |---|---|---|
-| Dataset and prepared experiment | v4 | Filtered inputs, coverage, film split and comparison lists |
-| Manual Ridge | v3 | Validation-selected parameters and held-out rating errors |
-| Automatic Ridge | v4 | Fixed-parameter refit using all usable ratings under saved consent |
-| Personal export | v2, schema 13 | Partial recovery, including historical interests. The reader also accepts schema 12 and legacy v1 files. |
+| Dataset and prepared experiment | v5 | Filtered inputs, coverage, film split and comparison lists |
+| Manual Ridge | v5 | Validation-selected parameters and held-out rating errors |
+| Automatic Ridge | v6 | Fixed-parameter refit using all usable ratings under saved consent |
+| Personal export | v2, schema 14 | Partial recovery, including historical interests. The reader also accepts schemas 12/13 and legacy v1 files. |
 
-The app rejects v1 and v2 models and falls back to `content-v2`. The database migration preserves previous interests under their original strategy IDs. Keep a database backup before upgrading. An automatic refit needs the local training environment and the matching `training/` directory, including `policy.json`.
+The app rejects v1–v4 models and falls back to `content-v3`. The database migration preserves previous interests under their original strategy IDs. Keep a database backup before upgrading. An automatic refit needs the local training environment and the matching `training/` directory, including `policy.json`.
 
 For a manual experiment, set `SNAPSHOT` to the downloaded file, `EXPERIMENT` to a new private JSON path and `MODEL_DIR` to a new directory. Install the [training dependencies](#verification-and-performance) first.
 
@@ -114,7 +124,7 @@ The Java monolith groups code by capability. Explicit `/api/frontend/` contracts
 |---|---|
 | Java / Spring Boot | Java 25; Boot 4.1.2 with BOM-managed dependencies |
 | Build | Gradle Wrapper 9.8.2, Groovy DSL |
-| Database | PostgreSQL 18.3 through Docker Compose; Flyway V1–V13 |
+| Database | PostgreSQL 18.3 through Docker Compose; Flyway V1–V14 |
 | Frontend | Angular 22.3.4; CLI/build 22.3.2; TypeScript 6.0.3; RxJS 7.8.2 |
 | Build runtime | Node 22.23.4 in `frontend/.nvmrc`; npm 10+ |
 | Verification | JUnit/Spring, real PostgreSQL/HTTP, Python unittest, Playwright 1.58.2/Chromium |
@@ -201,7 +211,13 @@ The persistence script checks disposable container recreation and database dump/
 
 From `frontend/`, `npm run measure --silent` measures the production build with fictional data, seven fresh Chromium contexts per 390/1440 px width, 4× CPU slowdown, reduced motion and loopback HTTP without network throttling. It reports readiness, observed paints, layout shifts, long tasks and separate raw/gzip/Brotli sizes for scripts/styles, fonts and illustration. It does not establish field Core Web Vitals, P95, INP or physical-device performance. Initial JS/CSS budgets remain 500 kB warning and 650 kB error.
 
-### EVO-R03 verification
+### EVO-R04 verification
+
+The local regression passed **1,024 tests**: 437 Java unit/MVC, 227 PostgreSQL/HTTP, 31 Python training, 12 collector and 317 Chromium cases. All 41 packaged UI assets matched the production build. Container recreation and PostgreSQL dump/restore preserved the profile. The final JAR review covered four widths, preference edits, an empty selection, both downloads and recovery preview.
+
+Evidence is retained in `docs/verifications-plane/verification-evo-r04/review.md`. The author accepted this increment after local verification. Verification uses fictional data and does not establish personal recommendation quality. No personal model was promoted.
+
+### Previous milestone: EVO-R03
 
 The local regression passed **1,010 tests** with fictional data.
 
@@ -235,13 +251,13 @@ Omit `--calibrate` to use the standard grouped protocol. Both paths write inacti
 
 | Recovery option | What it preserves |
 |---|---|
-| Personal JSON v2 | Retained film identities, linked metadata, sessions and time precision, reactions, interests, dismissals and active import receipts for the retained sessions |
+| Personal JSON v2 | Declared genre preferences, retained film identities, linked metadata, sessions and time precision, reactions, interests, dismissals and active import receipts for the retained sessions |
 | Existing personal JSON v1 | Readable through the same preview and confirmation workflow. Current rules apply after restoration. |
 | Full PostgreSQL dump | All stored films, unfiltered history, complete import and suppression records, schema, caches, learning settings and model |
 
 The portable file omits unresolved import rows and suppressed origins. It rebuilds batch summaries from retained items, substitutes current film titles for raw import text and assigns a separate batch fingerprint. Reimporting the source CSV can open a new batch. Check overlaps before confirming any new sessions. Use the database dump to preserve the entire import ledger.
 
-Validate the personal JSON in a separate installation with an empty database, including caches. The server retains the validated bytes for ten minutes, rechecks emptiness and restores all collections in one transaction after confirmation. An occupied destination returns HTTP 409. Limits are 50,000,000 bytes and 100,000 records per collection. Models, learning consent, discovery pools, availability caches, datasets and credentials stay outside the portable file.
+Validate the personal JSON in a separate installation with an empty database, including caches and any edited preference profile. The untouched initial preference row is allowed. Older files without a profile keep the six initial genres. The server retains the validated bytes for ten minutes, rechecks emptiness and restores all collections in one transaction after confirmation. An occupied destination returns HTTP 409. Limits are 50,000,000 bytes and 100,000 records per collection. Models, learning consent, discovery pools, availability caches, datasets and credentials stay outside the portable file.
 
 Create a new private PostgreSQL dump from the project root:
 
@@ -274,7 +290,7 @@ Verify the command's exit status. Rehearse restoration into a newly created data
 
 The local documentation is in English. Start with `docs/README.md` and `docs/PROJECT-OVERVIEW.md` for the end-to-end workflows. The complete reference lives in `docs/PROJECT.md`. See `docs/API.md` for HTTP contracts, `docs/REQUIREMENTS.md` for acceptance criteria, `docs/UI-MOTION.md` for interface behavior and `docs/BACKUP.md` for recovery. The evidence index is `docs/verifications-plane/README.md`. These files remain local under the existing Git exclusion for `docs/`. This README is the public guide.
 
-Before planning, implementing or reviewing a new increment, read `docs/INCREMENT-RULES.md` and `docs/AGENTS.md`. The `docs/EVOLUTION.md` roadmap records the first three recommendation increments and tracks remaining work on declared preferences, personal evaluation, catalog coverage and media.
+Before planning, implementing or reviewing a new increment, read `docs/INCREMENT-RULES.md` and `docs/AGENTS.md`. The `docs/EVOLUTION.md` roadmap records the first three published recommendation increments, the accepted EVO-R04 increment, and remaining work on personal evaluation, catalog coverage and media.
 
 ## Delivery and scope
 

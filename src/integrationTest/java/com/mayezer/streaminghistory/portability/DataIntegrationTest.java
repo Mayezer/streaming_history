@@ -51,6 +51,7 @@ class DataIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT current_database()", String.class)).isIn("streaming_history_test", "streaming_history_ci");
         jdbc.execute("TRUNCATE " + String.join(", ", DataService.ALL_TABLES) + " CASCADE");
         jdbc.update("INSERT INTO recommendation_learning(singleton, enabled) VALUES (true, false)");
+        jdbc.update("INSERT INTO recommendation_preference(singleton, profile) VALUES (true, ?::jsonb)", JSON.writeValueAsString(com.mayezer.streaminghistory.recommendations.GenreProfile.INITIAL));
     }
     MockMultipartFile csv(byte[] raw) { return new MockMultipartFile("file", "fictional.csv", "text/csv", raw); }
     UUID upload(byte[] raw) { return imports.upload("NETFLIX", NetflixCsvParser.FORMAT, SCOPE, true, csv(raw)); }
@@ -101,6 +102,7 @@ class DataIntegrationTest {
         var root = snapshot();
         root.remove("scope");
         root.put("format", LEGACY_FORMAT).put("schema_version", 12);
+        root.remove("preferences");
         for (var table : TABLES) {
             var rows = root.withObject("data").putArray(table.name());
             jdbc.query("SELECT row_to_json(t)::text FROM " + table.name() + " t",
@@ -137,18 +139,35 @@ class DataIntegrationTest {
     @Test void bothSchemasRestoreInterestsWithoutRewritingHistoricalStrategies() {
         seed();
         var old = snapshot().put("schema_version", 12);
+        old.remove("preferences");
         clean();
         service.restore(JSON.writeValueAsBytes(old));
-        for (String strategy : List.of("content-v2", "ridge-v3-0123456789abcdef", "ridge-v4-0123456789abcdef")) {
+        for (String strategy : List.of("content-v2", "content-v3", "ridge-v3-0123456789abcdef", "ridge-v4-0123456789abcdef", "ridge-v5-0123456789abcdef", "ridge-v6-0123456789abcdef")) {
             jdbc.update("INSERT INTO recommendation_interest(id,strategy,external_id,score) VALUES (?,?,'Q990001',0.4)",
                     UUID.randomUUID(), strategy);
         }
         var archive = snapshot();
-        assertThat(archive.at("/schema_version").asInt()).isEqualTo(13);
-        assertThat(archive.at("/counts/recommendation_interest").asInt()).isEqualTo(4);
+        assertThat(archive.at("/schema_version").asInt()).isEqualTo(14);
+        assertThat(archive.at("/counts/recommendation_interest").asInt()).isEqualTo(7);
         clean();
         service.restore(JSON.writeValueAsBytes(archive));
         assertThat(snapshot().path("data")).isEqualTo(archive.path("data"));
+    }
+
+    @Test void portablePreferencesRestoreAtomicallyAndOlderSchemasKeepTheInitialProfile() {
+        var preferences = new com.mayezer.streaminghistory.recommendations.GenrePreferenceService(jdbc);
+        seed(); preferences.save(List.of("Q157443"), 0L);
+        byte[] archive = service.export();
+        assertThat(read(archive).at("/preferences/genres/0").asText()).isEqualTo("Q157443");
+        clean(); service.restore(archive);
+        assertThat(preferences.profile().genres()).containsExactly("Q157443");
+        assertThatThrownBy(() -> service.restore(archive)).isInstanceOfSatisfying(HistoryProblem.class,
+                problem -> assertThat(problem.status()).isEqualTo(409));
+        for (int schema : List.of(12, 13)) {
+            var older = read(archive).put("schema_version", schema); older.remove("preferences");
+            clean(); service.restore(JSON.writeValueAsBytes(older));
+            assertThat(preferences.profile()).isEqualTo(com.mayezer.streaminghistory.recommendations.GenreProfile.INITIAL);
+        }
     }
 
     @Test void mixedBatchesKeepOnlyActivePermittedLinksAndRestoreWithoutPrivateContext() {

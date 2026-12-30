@@ -21,7 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 public final class TrainingDataset {
     private TrainingDataset() {}
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    public static final String FORMAT = "recommender-dataset/v4";
+    public static final String FORMAT = "recommender-dataset/v5";
     public static final String PROTOCOL = "film-split-v1";
 
     public record Personal(UUID movieId, String externalId, Integer scoreTenths, Instant ratingUpdatedAt,
@@ -32,9 +32,12 @@ public final class TrainingDataset {
     }
     public record Omissions(long excluded, long pending, long ratedWithoutIdentity, long ratedWithoutMetadata) {}
     public record Inputs(List<Personal> personal, List<Metadata> catalog, List<String> poolIds, long unresolvedImports,
-            Omissions omissions) {
+            Omissions omissions, GenreProfile preferences) {
+        public Inputs(List<Personal> personal, List<Metadata> catalog, List<String> poolIds, long unresolvedImports, Omissions omissions) {
+            this(personal, catalog, poolIds, unresolvedImports, omissions, GenreProfile.INITIAL);
+        }
         public Inputs(List<Personal> personal, List<Metadata> catalog, List<String> poolIds, long unresolvedImports) {
-            this(personal, catalog, poolIds, unresolvedImports, new Omissions(0, 0, 0, 0));
+            this(personal, catalog, poolIds, unresolvedImports, new Omissions(0, 0, 0, 0), GenreProfile.INITIAL);
         }
     }
     public record Split(List<String> train, List<String> validation, List<String> test) {}
@@ -75,7 +78,7 @@ public final class TrainingDataset {
                 omitted.pending() + countries.size() - catalog.size() - blocked + unlinked.size(),
                 omitted.ratedWithoutIdentity() + unlinked.stream().filter(p -> p.scoreTenths() != null && p.externalId() == null).count(),
                 omitted.ratedWithoutMetadata() + unlinked.stream().filter(p -> p.scoreTenths() != null && p.externalId() != null).count());
-        var inputs = new Inputs(personal, catalog, poolIds, source.unresolvedImports(), omissions);
+        var inputs = new Inputs(personal, catalog, poolIds, source.unresolvedImports(), omissions, source.preferences());
         var rated = personal.stream().filter(p -> p.scoreTenths() != null).toList();
         var eligible = rated.stream().filter(p -> metadata.get(p.externalId()).hasFeatures()).toList();
         var ordered = eligible.stream().map(Personal::externalId)
@@ -112,11 +115,11 @@ public final class TrainingDataset {
                 List.of("STREAMING_AVAILABILITY", "TMDB", "imagens", "artigos", "CSV bruto", "segredos"));
         var protocol = new Protocol(PROTOCOL,
                 "Obras ordenadas por SHA-256 de film-split-v1:<Wikidata ID>; validação/teste recebem piso(n/5), ao menos uma se n>=3; restante treino.",
-                "genre:<ID>, type:<ID> e director:<ID> (genre-type-director-v2); sem UUID, título, disponibilidade ou nota como feature.",
+                "genre:<ID>, type:<ID> e director:<ID> (genre-type-director-v3); sem UUID, título, disponibilidade ou nota como feature.",
                 "Nota pessoal atual em décimos / 10.0; zero válido, ausência excluída do supervisionado.",
-                "Vocabulário somente do treino; IDs únicos, cada bloco dividido pela quantidade de IDs conhecidos; categorias desconhecidas ignoradas.",
-                "Uniforme por obra; sessões não duplicam exemplos. Datas preservadas para comparação com content-v2.",
-                "Escolher hiperparâmetros na validação, testar uma vez; MAE contra média do treino. Comparar content-v2 e ordem geral no mesmo recorte sem usar labels retidos no perfil.",
+                "Vocabulário somente do treino e dos gêneros declarados; prior 3/(3+n), suporte explícito somente do treino; IDs únicos, cada bloco dividido pela quantidade de IDs conhecidos; categorias desconhecidas ignoradas.",
+                "Uniforme por obra; sessões não duplicam exemplos. Datas preservadas para comparação com content-v3.",
+                "Escolher hiperparâmetros na validação, testar uma vez; MAE contra média do treino. Comparar content-v3 e ordem geral no mesmo recorte sem usar labels retidos no perfil.",
                 List.of("Somente nota atual: updatedAt não prova a disponibilidade histórica da nota; sem avaliação temporal retrospectiva.",
                         "Catálogo e pool atuais congelados, sem reconstruir a cobertura passada.",
                         "Sem bloqueio estrutural ainda exige revisão de quantidade, cobertura e representatividade; não garante qualidade.",

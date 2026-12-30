@@ -31,6 +31,16 @@ class PortableDataTest {
         var root = empty(); movie(root);
         assertThat(read(bytes(root))).isEqualTo(root);
     }
+    @Test void currentSchemaRequiresACompleteCanonicalPreferenceProfile() {
+        var root = empty(); root.put("format", FORMAT).put("schema_version", SCHEMA);
+        root.putObject("scope").put("partial", true).put("retained", 0).put("excluded", 0).put("pending", 0);
+        root.set("preferences", JSON.valueToTree(com.mayezer.streaminghistory.recommendations.GenreProfile.INITIAL));
+        assertThat(read(bytes(root))).isEqualTo(root);
+        var missing = root.deepCopy(); missing.remove("preferences");
+        assertThatThrownBy(() -> read(bytes(missing))).isInstanceOf(HistoryProblem.class);
+        var bad = root.deepCopy(); ((ObjectNode) bad.path("preferences")).put("version", "old");
+        assertThatThrownBy(() -> read(bytes(bad))).isInstanceOf(HistoryProblem.class);
+    }
     @Test void rejectsUnknownMissingDuplicateTrailingAndMalformedUtf8() {
         String json = JSON.writeValueAsString(empty());
         for (byte[] raw : new byte[][] {

@@ -14,7 +14,8 @@ public final class DataPreviews {
     // Preserve the existing session key while retiring the server-rendered controller.
     static final String KEY = "com.mayezer.streaminghistory.portability.DataController.preview";
     public record Collection(String name, int count) {}
-    public record Summary(UUID token, String exportedAt, Instant expiresAt, PortableData.Scope scope, List<Collection> collections) {}
+    public record Summary(UUID token, String exportedAt, Instant expiresAt, PortableData.Scope scope,
+            com.mayezer.streaminghistory.recommendations.GenreProfile preferences, List<Collection> collections) {}
     record Preview(byte[] bytes, String hash, Instant expiresAt, UUID token) {}
     private DataPreviews() {}
 
@@ -60,6 +61,8 @@ public final class DataPreviews {
     private static Summary summary(Preview p, JsonNode root) {
         return new Summary(p.token(), root.path("exported_at").asText(), p.expiresAt(),
                 root.has("scope") ? PortableData.JSON.treeToValue(root.path("scope"), PortableData.Scope.class) : null,
+                root.has("preferences") ? PortableData.JSON.treeToValue(root.path("preferences"),
+                        com.mayezer.streaminghistory.recommendations.GenreProfile.class) : null,
                 root.path("counts").properties().stream().map(e -> new Collection(e.getKey(), e.getValue().asInt())).toList());
     }
 }

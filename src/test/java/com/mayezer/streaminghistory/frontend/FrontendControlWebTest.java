@@ -28,13 +28,14 @@ class FrontendControlWebTest {
     @MockitoBean FrontendControlService forms;
     @MockitoBean ModelService models;
     @MockitoBean TrainingService training;
+    @MockitoBean GenrePreferenceService preferences;
     final MockMultipartFile artifact = new MockMultipartFile("artifact", "../../private.json", "application/json", "{}".getBytes());
     final MockMultipartFile checksum = new MockMultipartFile("checksum", "model.json.sha256", "text/plain", ("a".repeat(64) + "  model.json\n").getBytes());
 
     @Test void readsExposeOnlyScreenContractAndSessionCsrfWithoutTrainingOrActivation() throws Exception {
         when(forms.model(any())).thenAnswer(c -> new FrontendControls.ModelForm(
                 new FrontendControls.Model("ABSENT", "Nenhum modelo ativado.", null, null, 0, null, null, false),
-                new FrontendControls.Learning(false, "DISABLED", "Desativado.", null, null), Instant.EPOCH, c.getArgument(0)));
+                new FrontendControls.Learning(false, "DISABLED", "Desativado.", null, null), new GenrePreferenceService.State(GenreProfile.INITIAL, 0, List.of()), Instant.EPOCH, c.getArgument(0)));
         mvc.perform(get(BASE + "model")).andExpect(status().isOk()).andExpect(jsonPath("$.csrf.headerName").value("X-CSRF-TOKEN"))
                 .andExpect(jsonPath("$.csrf.token").isString()).andExpect(jsonPath("$.model.inUse").value(false))
                 .andExpect(jsonPath("$.inputs").doesNotExist()).andExpect(jsonPath("$.artifact").doesNotExist())
@@ -45,7 +46,7 @@ class FrontendControlWebTest {
         verifyNoInteractions(models, training);
     }
     @Test void everyMutationAndDatasetDownloadRequiresCsrfAndSameOrigin() throws Exception {
-        for (String path : List.of("model/automatic", "model/deactivate", "training/snapshot")) {
+        for (String path : List.of("model/preferences", "model/automatic", "model/deactivate", "training/snapshot")) {
             mvc.perform(post(BASE + path).contentType(TYPE)).andExpect(status().isForbidden());
             mvc.perform(post(BASE + path).contentType(TYPE).with(csrf()).header("Origin", "https://example.com")).andExpect(status().isForbidden());
         }
@@ -61,6 +62,15 @@ class FrontendControlWebTest {
         verify(models).enableAutomatic();
         mvc.perform(post(BASE + "model/deactivate").contentType(TYPE).with(csrf()).param("confirmed", "true")).andExpect(status().isOk());
         verify(models).deactivate();
+    }
+    @Test void preferenceEditingPreservesRepeatedFieldsAndAnExplicitEmptySelection() throws Exception {
+        mvc.perform(post(BASE + "model/preferences").contentType(TYPE).with(csrf())
+                .param("genres", "Q157443", "Q471839").param("revision", "3")).andExpect(status().isOk());
+        verify(preferences).save(List.of("Q157443", "Q471839"), 3L);
+        mvc.perform(post(BASE + "model/preferences").contentType(TYPE).with(csrf()).param("revision", "4"))
+                .andExpect(status().isOk());
+        verify(preferences).save(List.of(), 4L);
+        verifyNoInteractions(models, training);
     }
     @Test void multipartActivationDelegatesExactBytesChecksumAndExplicitReview() throws Exception {
         mvc.perform(multipart(BASE + "model/activate").file(artifact).file(checksum).with(csrf())).andExpect(status().isUnprocessableContent());
@@ -88,11 +98,11 @@ class FrontendControlWebTest {
                 .andExpect(content().string(not(containsString("secret"))));
     }
     @Test void explicitDatasetDownloadIsAnAttachmentWithFreshVersionedData() throws Exception {
-        var data = new TrainingDataset.Dataset("recommender-dataset/v4", Instant.EPOCH, "a".repeat(64),
+        var data = new TrainingDataset.Dataset("recommender-dataset/v5", Instant.EPOCH, "a".repeat(64),
                 new TrainingDataset.Inputs(List.of(), List.of(), List.of(), 0), null, null, null, null, List.of());
         when(training.snapshot()).thenReturn(data);
         mvc.perform(post(BASE + "training/snapshot").contentType(TYPE).with(csrf())).andExpect(status().isOk())
-                .andExpect(jsonPath("$.format").value("recommender-dataset/v4"))
+                .andExpect(jsonPath("$.format").value("recommender-dataset/v5"))
                 .andExpect(header().string("Content-Disposition", containsString("recommender-dataset-" + "a".repeat(64) + ".json")))
                 .andExpect(header().string("Cache-Control", "no-store"));
         verify(training).snapshot();

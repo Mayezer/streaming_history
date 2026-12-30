@@ -66,7 +66,7 @@ class AutomaticSchedulingIntegrationTest {
         }
         models.enableAutomatic();
         String first = awaitVersionDifferentFrom(null);
-        assertThat(first).startsWith("ridge-v4-");
+        assertThat(first).startsWith("ridge-v6-");
         assertThat(models.status().trainingCount()).isEqualTo(3);
         ratings.save(movies.getFirst(), "10", ratings.rating(movies.getFirst()).version());
         String second = awaitVersionDifferentFrom(first);

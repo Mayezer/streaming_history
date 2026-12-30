@@ -15,8 +15,9 @@ public class FrontendControlController {
     private final FrontendControlService forms;
     private final ModelService models;
     private final TrainingService training;
-    public FrontendControlController(FrontendControlService forms, ModelService models, TrainingService training) {
-        this.forms = forms; this.models = models; this.training = training;
+    private final GenrePreferenceService preferences;
+    public FrontendControlController(FrontendControlService forms, ModelService models, TrainingService training, GenrePreferenceService preferences) {
+        this.forms = forms; this.models = models; this.training = training; this.preferences = preferences;
     }
     @GetMapping("/model")
     FrontendControls.ModelForm model(CsrfToken token) { return forms.model(csrf(token)); }
@@ -24,6 +25,12 @@ public class FrontendControlController {
     FrontendControls.Training training(CsrfToken token) { return forms.training(csrf(token)); }
     @GetMapping("/comparison")
     FrontendControls.Comparison comparison() { return forms.comparison(); }
+    @PostMapping(value = "/model/preferences", consumes = "application/x-www-form-urlencoded")
+    FrontendControls.Saved preferences(@RequestParam(required = false) java.util.List<String> genres,
+            @RequestParam(required = false) Long revision) {
+        preferences.save(genres == null ? java.util.List.of() : genres, revision);
+        return new FrontendControls.Saved(true);
+    }
     @PostMapping(value = "/model/automatic", consumes = "application/x-www-form-urlencoded")
     FrontendControls.Saved automatic(@RequestParam(defaultValue = "false") boolean confirmed) {
         confirm(confirmed, "Confirme o uso das suas notas no aprendizado automático local.");

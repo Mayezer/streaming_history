@@ -11,7 +11,7 @@ public record RecommendationComparison(Pool pool, String activeStrategy, ModelSt
     public record Strategy(String label, String version, Mode mode, List<Suggestion> items,
             long sharedWithContent, int genres, int directors, int withoutGenres, int withoutDirectors, Diversity diversity) {}
 
-    static RecommendationComparison compare(Ranking current, Ranking content) {
+    static RecommendationComparison compare(Ranking current, Ranking content, GenreProfile preferences) {
         current = DirectorDiversity.apply(current);
         content = DirectorDiversity.apply(content);
         var strategies = new ArrayList<Strategy>();
@@ -19,6 +19,10 @@ public record RecommendationComparison(Pool pool, String activeStrategy, ModelSt
             strategies.add(summarize("Modelo em uso", current.strategy(), current, content));
         }
         strategies.add(summarize("Afinidade por conteúdo", content.strategy(), content, content));
+        if (!preferences.genres().isEmpty()) {
+            var declared = DirectorDiversity.apply(ContentRanking.rank(current.pool(), List.of(), preferences));
+            strategies.add(summarize("Gêneros declarados, sem notas", "declared-genres-v1", declared, content));
+        }
         var general = DirectorDiversity.apply(ContentRanking.rank(current.pool(), List.of()));
         strategies.add(summarize("Seleção geral por identificador", "general-id-v1", general, content));
         return new RecommendationComparison(current.pool(), current.strategy(), current.modelStatus(), List.copyOf(strategies));

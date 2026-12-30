@@ -4,7 +4,8 @@ import type { Comparison, ModelForm, TrainingForm } from '../src/app/controls';
 const csrf = { headerName: 'X-CSRF-TOKEN', token: 'fictional-visual-controls' };
 const generatedAt = '2026-12-20T13:00:00Z';
 const model: ModelForm = {
-  model: { state: 'ACTIVE', message: 'Modelo fictício ativo. Pesos fixos.', version: 'ridge-v3-fictional', activatedAt: generatedAt,
+  preferences: {profile: {version: 'declared-genres-v1', genres: ['Q157443', 'Q172980', 'Q188473', 'Q200092', 'Q369747', 'Q471839']}, revision: 0, options: [{id: 'Q157443', label: 'Comédia'}, {id: 'Q172980', label: 'Velho Oeste'}, {id: 'Q188473', label: 'Ação'}, {id: 'Q200092', label: 'Terror'}, {id: 'Q369747', label: 'Guerra'}, {id: 'Q471839', label: 'Ficção científica'}]},
+  model: { state: 'ACTIVE', message: 'Modelo fictício ativo. Pesos fixos.', version: 'ridge-v5-fictional', activatedAt: generatedAt,
     trainingCount: 6, validation: { count: 2, mae: 0, meanMae: 1.5 }, test: { count: 2, mae: 2.25, meanMae: 2.5 }, inUse: true },
   learning: { enabled: false, state: 'DISABLED', message: 'Aprendizado automático desativado.', version: null, updatedAt: null }, generatedAt, csrf,
 };
@@ -23,7 +24,7 @@ const comparison: Comparison = {
   activeStrategy: model.model.version!, model: model.model,
   pool: { total: 12, minimumYear: 1985, countryExclusions: {}, yearExclusions: {}, eligible: 2, unresolved: 2, refresh: { attemptedAt: generatedAt, succeededAt: generatedAt, failed: true }, stale: true, generatedAt },
   strategies: ['Modelo em uso', 'Afinidade por conteúdo', 'Seleção geral por identificador'].map((label, i) => ({
-    label, version: [model.model.version!, 'content-v2', 'general-id-v1'][i]!, mode: i === 0 ? 'TRAINED' : 'GENERAL',
+    label, version: [model.model.version!, 'content-v3', 'general-id-v1'][i]!, mode: i === 0 ? 'TRAINED' : 'GENERAL',
     diversity: { version: 'director-2-in-10-v1', moved: 0, withheld: 0, maxPerDirector: 1, types: 0, withoutTypes: 2 }, sharedWithContent: 2, genres: 2, directors: 1, withoutGenres: 0, withoutDirectors: 1, items: i === 0 ? items : [...items].reverse(),
   })),
 };
@@ -110,7 +111,7 @@ for (const mode of ['model', 'training', 'comparison']) test(`${mode} keeps labe
 
 test('long literal titles and versions preserve identities with unavailable fonts and covers', async ({ page }) => {
   const literal = '<script>Obra fictícia</script> ' + 'título extenso '.repeat(18);
-  const version = 'ridge-v3-' + 'a'.repeat(220);
+  const version = 'ridge-v5-' + 'a'.repeat(220);
   const c = { ...comparison, activeStrategy: version, strategies: comparison.strategies.map(s => ({ ...s, items: [{ ...items[0], title: literal, year: null }] })) };
   const observed = await setup(page, { model: { ...model, model: { ...model.model, version } }, comparison: c });
   await page.route('**/*.woff2', route => route.abort()); await page.route('**/images/clapperboard.svg', route => route.abort());
@@ -172,7 +173,8 @@ test('model lens follows live preferences and opaque fallback without background
 test('keyboard reaches separate confirmations and scrolls metrics above the forced-colors dock', async ({ page }) => {
   const observed = await setup(page); await page.setViewportSize({ width: 320, height: 560 });
   await page.emulateMedia({ reducedMotion: 'reduce', forcedColors: 'active' }); await page.goto('/app/recommendations/model');
-  for (const control of await page.locator('app-controls input, app-controls button, app-controls .control-table, .control-nav a').all()) {
+  await expect(page.getByRole('button', { name: 'Salvar preferências' })).toBeEnabled();
+  for (const control of await page.locator('app-controls input:not([type=hidden]), app-controls button, app-controls .control-table, .control-nav a').all()) {
     await control.focus(); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab'); await expect(control).toBeFocused();
     await expect(control).toHaveCSS('outline-style', 'solid');
     const b = (await control.boundingBox())!, dock = (await page.getByRole('navigation', { name: 'Navegação principal' }).boundingBox())!;

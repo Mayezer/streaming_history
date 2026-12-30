@@ -24,7 +24,7 @@ class AutomaticTrainingTest(unittest.TestCase):
         self.assertEqual(model["metrics"], {"validation": None, "test": None})
         self.assertEqual(model["parameters"]["alpha"], 1.0)
         self.assertEqual(model["dataKind"], "fixture")
-        self.assertTrue(model["modelVersion"].startswith("ridge-v4-"))
+        self.assertTrue(model["modelVersion"].startswith("ridge-v6-"))
 
     def test_changing_a_previously_heldout_rating_changes_the_fitted_weights(self):
         data = self.data()
@@ -57,7 +57,10 @@ class AutomaticTrainingTest(unittest.TestCase):
             person["dates"] = [None]
         model = self.fit(data)
         self.assertEqual(model["parameters"]["intercept"], 0)
-        self.assertTrue(all(value == 0 for value in model["parameters"]["coefficients"]))
+        for name, value in zip(model["features"]["vocabulary"], model["parameters"]["coefficients"]):
+            expected = 1.625 if name in {"genre:" + key for key in data["inputs"]["preferences"]["genres"]} else 0
+            self.assertEqual(value, expected)
+        self.assertTrue(all(value == 0 for value in model["features"]["prior"]["support"].values()))
         self.assertEqual(data["inputs"]["personal"][0]["dates"], [None])
 
     def test_no_usable_ratings_hash_tampering_and_bad_features_are_rejected(self):

@@ -21,7 +21,7 @@ import static com.mayezer.streaminghistory.portability.PortableData.*;
 public class DataService {
     private final JdbcTemplate jdbc;
     static final List<String> ALL_TABLES = java.util.stream.Stream.concat(TABLES.stream().map(Table::name),
-            java.util.stream.Stream.of("candidate_pool", "candidate_refresh", "watch_availability", "recommendation_model", "recommendation_learning")).sorted().toList();
+            java.util.stream.Stream.of("candidate_pool", "candidate_refresh", "watch_availability", "recommendation_model", "recommendation_learning", "recommendation_preference")).sorted().toList();
     static final String RESTORE_LOCK = "LOCK TABLE " + String.join(", ", ALL_TABLES) + " IN EXCLUSIVE MODE NOWAIT";
 
     public DataService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
@@ -97,6 +97,8 @@ public class DataService {
         var selection = select();
         root.put("format", FORMAT);
         root.set("scope", JSON.valueToTree(selection.scope()));
+        root.set("preferences", JSON.readTree(jdbc.queryForObject(
+                "SELECT profile::text FROM recommendation_preference WHERE singleton", String.class)));
         String version = DataService.class.getPackage().getImplementationVersion();
         root.put("application_version", version == null ? "0.1.0-SNAPSHOT" : version);
         root.put("schema_version", SCHEMA); root.put("exported_at", Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS).toString());
@@ -130,7 +132,12 @@ public class DataService {
             throw failure;
         }
         for (String table : ALL_TABLES) {
-            String predicate = table.equals("recommendation_learning") ? " WHERE enabled" : "";
+            String predicate = switch (table) {
+                case "recommendation_learning" -> " WHERE enabled";
+                case "recommendation_preference" -> " WHERE revision <> 0 OR profile <> '"
+                        + JSON.writeValueAsString(com.mayezer.streaminghistory.recommendations.GenreProfile.INITIAL) + "'::jsonb";
+                default -> "";
+            };
             if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM " + table + predicate + ")", Boolean.class)))
                 throw new HistoryProblem(409, "O destino não está vazio. Use uma instalação separada, sem dados, cache ou aprendizado habilitado.");
         }
@@ -144,6 +151,8 @@ public class DataService {
                         + " FROM jsonb_populate_recordset(NULL::" + table.name() + ", ?::jsonb)", JSON.writeValueAsString(data.path(table.name())));
                 if (inserted != data.path(table.name()).size()) throw new IllegalStateException("Contagem de restauração divergente.");
             }
+            if (root.has("preferences")) jdbc.update("UPDATE recommendation_preference SET profile = ?::jsonb, revision = revision + 1 WHERE singleton",
+                    JSON.writeValueAsString(root.path("preferences")));
         } catch (DataIntegrityViolationException invalid) {
             throw new HistoryProblem(422, "A exportação viola as regras do banco. Nenhum registro foi restaurado.");
         }

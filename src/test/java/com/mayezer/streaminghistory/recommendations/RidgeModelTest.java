@@ -100,6 +100,8 @@ class RidgeModelTest {
         List<Consumer<ObjectNode>> mutations = List.of(
                 n -> n.put("format", "recommender-model/v1"),
                 n -> n.put("format", "recommender-model/v2"),
+                n -> n.put("format", "recommender-model/v3"),
+                n -> n.put("format", "recommender-model/v4"),
                 n -> ((ObjectNode) n.path("features").path("policy").path("weights")).put("director", .4),
                 n -> ((tools.jackson.databind.node.ArrayNode) n.path("parameters").path("coefficients")).set(0, (JsonNode) JSON.valueToTree(-.26)),
                 n -> n.put("format", "pickle"), n -> n.put("strategy", "other"), n -> n.put("active", true),
@@ -132,8 +134,8 @@ class RidgeModelTest {
         assertThat(read(model).matches(data)).isFalse();
         model = artifact(); ((ObjectNode) model.path("permission")).put("personalUse", "another purpose");
         assertThat(read(model).matches(data)).isFalse();
-        model = artifact(); ((ObjectNode) model.path("features")).putArray("vocabulary").add("genre:Q999999");
-        ((ObjectNode) model.path("parameters")).putArray("coefficients").add(1.0);
+        model = artifact(); ((tools.jackson.databind.node.ArrayNode) model.path("features").path("vocabulary")).add("genre:Q999999");
+        ((tools.jackson.databind.node.ArrayNode) model.path("parameters").path("coefficients")).add(1.0);
         assertThat(read(model).matches(data)).isFalse();
     }
 }

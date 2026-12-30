@@ -32,7 +32,7 @@ class TrainingTest(unittest.TestCase):
         self.assertEqual(result, self.run_training())
         self.assertFalse(result["active"])
         self.assertEqual("fixture", result["dataKind"])
-        self.assertEqual("recommender-model/v3", result["format"])
+        self.assertEqual("recommender-model/v5", result["format"])
         self.assertEqual(len(result["features"]["vocabulary"]), len(result["parameters"]["coefficients"]))
         self.assertTrue(np.isfinite(result["parameters"]["coefficients"]).all())
         best = min(result["selection"]["trials"], key=lambda item: (item["validationMae"], item["alpha"]))
@@ -42,9 +42,32 @@ class TrainingTest(unittest.TestCase):
         for name in ("validation", "test"):
             expected = sum(abs(people[key]["scoreTenths"] / 10 - mean) for key in data["split"][name]) / len(data["split"][name])
             self.assertAlmostEqual(expected, result["metrics"][name]["trainingMeanMae"])
-        self.assertEqual(self.prepared["contentV2"], result["candidateComparison"]["contentV2"])
+        self.assertEqual(self.prepared["contentV3"], result["candidateComparison"]["contentV3"])
         self.assertEqual({"Q11", "Q12", "Q13"}, {item["externalId"] for item in result["candidateComparison"]["ridge"]})
         self.assertIsNone(result["candidateComparison"]["qualityMetric"])
+
+    def test_declared_genres_have_bounded_decaying_prior_without_fabricating_training_rows(self):
+        vocabulary = ["genre:Q157443"]
+        x, y = np.ones((2, 1)), np.array([0., 10.])
+        prior = {"profile": {"version": "declared-genres-v1", "genres": ["Q157443"]}, "support": {"Q157443": 2}}
+        fitted = train.fit_grouped(x, y, vocabulary, 1., prior)
+        self.assertAlmostEqual(fitted.coef_[0], 1.625 * 3 / 5)
+        self.assertEqual(fitted.intercept_, 5.)
+        self.assertEqual(x.shape, (2, 1))
+        self.assertAlmostEqual(train.fit_grouped(x, y, vocabulary, 1.).coef_[0], 0.)
+        prior["support"]["Q157443"] = 0
+        self.assertAlmostEqual(train.fit_grouped(x, y, vocabulary, 1., prior).coef_[0], 1.625)
+
+    def test_prior_support_uses_only_explicit_distinct_training_works_and_is_versioned(self):
+        data, catalog, people = train.validate(self.prepared)
+        inputs = copy.deepcopy(data["inputs"])
+        inputs["preferences"]["genres"] = ["Q200"]
+        prior = train.declared_prior(inputs, data["split"]["train"], catalog)
+        expected = sum("Q200" in catalog[key]["genres"] for key in data["split"]["train"])
+        self.assertEqual(prior["support"]["Q200"], expected)
+        self.assertLess(expected, sum("Q200" in catalog[key]["genres"] for key in people))
+        inputs["preferences"]["version"] = "old"
+        with self.assertRaises(ValueError): train.validated_catalog(inputs)
 
     def test_test_labels_cannot_change_vocabulary_alpha_or_parameters(self):
         changed = copy.deepcopy(self.prepared)
@@ -291,7 +314,7 @@ class TrainingTest(unittest.TestCase):
     def test_empty_eligible_pool_produces_no_invented_ranking(self):
         changed = copy.deepcopy(self.prepared)
         changed["dataset"]["inputs"]["poolIds"] = []
-        changed["general"] = []; changed["contentV2"] = []
+        changed["general"] = []; changed["contentV3"] = []; changed["declaredGenres"] = []
         self.update_hash(changed)
         result = self.run_training(changed)
         self.assertEqual([], result["candidateComparison"]["ridge"])

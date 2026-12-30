@@ -11,6 +11,9 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class AutomaticModelTest {
+    final GenrePreferenceService preferences = mock(GenrePreferenceService.class);
+    { when(preferences.profile()).thenReturn(GenreProfile.INITIAL); }
+
     static ObjectNode artifact() throws Exception {
         return (ObjectNode) RidgeModelTest.JSON.readTree(Files.readString(Path.of("build/model-parity.json"))).path("automaticModel");
     }
@@ -39,7 +42,7 @@ class AutomaticModelTest {
     @Test void automaticActivationRequiresPersistentAuthorizationAndAnUnchangedSnapshot() throws Exception {
         var repository = mock(ModelRepository.class);
         var training = mock(TrainingService.class);
-        var service = new ModelService(repository, training);
+        var service = new ModelService(repository, training, preferences);
         var document = artifact(); document.put("dataKind", "personal");
         var raw = RidgeModelTest.raw(document); var checksum = RidgeModel.sha256(raw);
         assertThatThrownBy(() -> service.activateAutomatically(raw, checksum)).isInstanceOf(com.mayezer.streaminghistory.history.HistoryProblem.class);

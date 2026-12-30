@@ -20,10 +20,11 @@ public final class TrainingBaselines {
     private TrainingBaselines() {}
     private static final JsonMapper JSON = JsonMapper.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build();
     public record Score(String externalId, double score) {}
-    public record Prepared(String format, Dataset dataset, List<Score> contentV2, List<String> general) {}
+    public record Prepared(String format, Dataset dataset, List<Score> contentV3, List<Score> declaredGenres, List<String> general) {}
 
     static Prepared prepare(Dataset data) {
         var inputs = data.inputs();
+        require(inputs.preferences() != null);
         Set<java.util.UUID> movies = new HashSet<>();
         Set<String> identities = new HashSet<>();
         for (var p : inputs.personal()) {
@@ -54,11 +55,12 @@ public final class TrainingBaselines {
         var candidates = inputs.poolIds().stream().filter(id -> metadata.containsKey(id) && !excluded.contains(id))
                 .map(metadata::get).map(m -> new Candidate(new Snapshot(film(m), m.fetchedAt(), m.expiresAt()), null, 0)).toList();
         var pool = new Pool(candidates, candidates.size(), inputs.unresolvedImports(), null, data.generatedAt());
-        var scores = DirectorDiversity.apply(ContentRanking.rank(pool, evidence)).items().stream()
+        var scores = DirectorDiversity.apply(ContentRanking.rank(pool, evidence, inputs.preferences())).items().stream()
                 .map(s -> new Score(s.candidate().snapshot().film().id(), s.score())).toList();
         var general = DirectorDiversity.apply(ContentRanking.rank(pool, List.of())).items().stream()
                 .map(s -> s.candidate().snapshot().film().id()).toList();
-        return new Prepared("recommender-experiment/v4", data, scores, general);
+        return new Prepared("recommender-experiment/v5", data, scores, DirectorDiversity.apply(ContentRanking.rank(pool, List.of(), inputs.preferences())).items().stream()
+                .map(s -> new Score(s.candidate().snapshot().film().id(), s.score())).toList(), general);
     }
 
     private static boolean validId(String value) { return value != null && value.matches("Q[1-9][0-9]{0,18}"); }

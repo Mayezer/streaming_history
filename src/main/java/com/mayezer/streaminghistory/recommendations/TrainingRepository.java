@@ -48,6 +48,7 @@ public class TrainingRepository {
         });
         var pool = jdbc.queryForList("SELECT external_id FROM candidate_pool WHERE provider = 'WIKIDATA' ORDER BY external_id", String.class);
         long unresolved = jdbc.queryForObject("SELECT count(*) FROM import_item WHERE state IN ('WAITING', 'PENDING_MATCH', 'PENDING_DUPLICATE', 'CONFLICT')", Long.class);
-        return new Inputs(personal, catalog, pool, unresolved);
+        var profile = jdbc.queryForObject("SELECT profile::text FROM recommendation_preference WHERE singleton", String.class);
+        return new Inputs(personal, catalog, pool, unresolved, new Omissions(0, 0, 0, 0), JSON.readValue(profile, GenreProfile.class));
     }
 }

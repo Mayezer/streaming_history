@@ -44,7 +44,7 @@ class TrainingBaselinesTest {
         assertThat(data.coverage().eligibleCandidates()).isOne();
         var experiment = TrainingBaselines.prepare(data);
         assertThat(experiment.general()).containsExactly("Q101");
-        assertThat(experiment.contentV2()).extracting(TrainingBaselines.Score::externalId).containsExactly("Q101");
+        assertThat(experiment.contentV3()).extracting(TrainingBaselines.Score::externalId).containsExactly("Q101");
     }
 
     @Test void usesTheRealBaselineWithTrainingEvidenceAndTheSameEligiblePool() {
@@ -58,16 +58,16 @@ class TrainingBaselinesTest {
                 List.of("Q1", "Q101", "Q102", "Q103", "Q999"), 0), NOW);
         var prepared = TrainingBaselines.prepare(data);
         assertThat(prepared.general()).containsExactly("Q101", "Q102");
-        assertThat(prepared.contentV2()).extracting(TrainingBaselines.Score::externalId).containsExactly("Q101", "Q102");
+        assertThat(prepared.contentV3()).extracting(TrainingBaselines.Score::externalId).containsExactly("Q101", "Q102");
         double expected = data.inputs().personal().stream().filter(p -> p.externalId() != null && data.split().train().contains(p.externalId()))
                 .mapToDouble(p -> 0.65 / 1.5 / data.split().train().size() * (p.scoreTenths() - 50) / 50.0 * (1 + .25 * Math.log(2))
                         * (0.5 + 0.5 * Math.exp(-20.0 / 365))).sum();
-        assertThat(prepared.contentV2()).allSatisfy(s -> assertThat(s.score()).isCloseTo(expected, within(1e-12)));
+        assertThat(prepared.contentV3()).allSatisfy(s -> assertThat(s.score()).isCloseTo(expected, within(1e-12)));
         var heldOutChanged = personal.stream().map(p -> p.externalId() != null && (data.split().validation().contains(p.externalId())
                 || data.split().test().contains(p.externalId())) ? personal(Integer.parseInt(p.externalId().substring(1)),
                         0, p.dates(), p.notInterested()) : p).toList();
         var changed = TrainingDataset.prepare(new Inputs(heldOutChanged, catalog, data.inputs().poolIds(), 0), NOW);
-        assertThat(TrainingBaselines.prepare(changed).contentV2()).isEqualTo(prepared.contentV2());
+        assertThat(TrainingBaselines.prepare(changed).contentV3()).isEqualTo(prepared.contentV3());
     }
 
     @Test void blocksInsufficientTamperedDuplicateAndIncompatibleData() {
@@ -87,7 +87,7 @@ class TrainingBaselinesTest {
     @Test void emptyEligiblePoolIsReportedWithoutInventingCandidates() {
         var data = TrainingDataset.prepare(fixture(10), NOW);
         assertThat(TrainingBaselines.prepare(data).general()).isEmpty();
-        assertThat(TrainingBaselines.prepare(data).contentV2()).isEmpty();
+        assertThat(TrainingBaselines.prepare(data).contentV3()).isEmpty();
     }
 
     @Test void exportsPrivateJsonWithoutOverwritingAndRejectsAlteredRawFields(@TempDir Path directory) throws Exception {

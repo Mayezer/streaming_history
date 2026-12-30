@@ -12,7 +12,7 @@ public final class FrontendControls {
     public record Model(String state, String message, String version, Instant activatedAt, int trainingCount,
             Metric validation, Metric test, boolean inUse) {}
     public record Learning(boolean enabled, String state, String message, String version, Instant updatedAt) {}
-    public record ModelForm(Model model, Learning learning, Instant generatedAt, FrontendMovie.Csrf csrf) {}
+    public record ModelForm(Model model, Learning learning, com.mayezer.streaminghistory.recommendations.GenrePreferenceService.State preferences, Instant generatedAt, FrontendMovie.Csrf csrf) {}
     public record Coverage(int personalMovies, long rated, long zeroRatings, long unratedViewed,
             long ratedWithoutIdentity, long ratedWithoutMetadata, long ratedWithoutFeatures,
             long missingGenres, long missingTypes, long missingDirectors, long staleMetadata, int eligibleLabels,

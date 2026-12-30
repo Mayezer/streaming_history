@@ -27,7 +27,7 @@ import { ControlModel } from './controls';
         } @else { <p>Não há métricas de um artefato válido disponível. As baselines locais continuam comparáveis.</p> }
       } @else { <p>Não há métricas de um artefato válido disponível. As baselines locais continuam comparáveis.</p> }
       <p>MAE menor indica menor erro de estimativa de notas nesse recorte, sem comprovar melhor descoberta. Partições pequenas ou pouco representativas limitam os resultados.</p>
-      <p>Os scores da content-v2 e da seleção geral não são notas estimadas e não recebem MAE. Os candidatos inéditos não têm relevância conhecida: não há Precision@K, Recall@K ou ganho de qualidade medido aqui.</p>
+      <p>Os scores da afinidade por conteúdo, dos gêneros declarados e da seleção geral não são notas estimadas e não recebem MAE. Os candidatos inéditos não têm relevância conhecida: não há Precision@K, Recall@K ou ganho de qualidade medido aqui.</p>
     </section>`,
 })
 export class ModelEvaluationComponent { readonly model = input.required<ControlModel | null>(); }

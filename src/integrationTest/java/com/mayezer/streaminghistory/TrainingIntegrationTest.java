@@ -182,7 +182,7 @@ class TrainingIntegrationTest {
         assertThat(download.headers().firstValue("Content-Disposition").orElseThrow()).startsWith("attachment; filename=\"recommender-dataset-");
         assertThat(download.headers().firstValue("Cache-Control").orElseThrow()).isEqualTo("no-store");
         var json = JsonMapper.builder().build().readTree(download.body());
-        assertThat(json.path("format").asText()).isEqualTo("recommender-dataset/v4");
+        assertThat(json.path("format").asText()).isEqualTo("recommender-dataset/v5");
         assertThat(json.path("inputs").path("poolIds").toString()).isEqualTo("[\"Q960002\"]");
         assertThat(json.path("coverage").path("eligibleCandidates").asInt()).isOne();
         assertThat(json.path("coverage").path("eligibleLabels").asInt()).isOne();

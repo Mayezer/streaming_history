@@ -13,9 +13,12 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class ModelServiceTest {
+    final GenrePreferenceService preferences = mock(GenrePreferenceService.class);
+    { when(preferences.profile()).thenReturn(GenreProfile.INITIAL); }
+
     final ModelRepository repository = mock(ModelRepository.class);
     final TrainingService training = mock(TrainingService.class);
-    final ModelService service = new ModelService(repository, training);
+    final ModelService service = new ModelService(repository, training, preferences);
     final Pool pool = new Pool(List.of(), 0, 0, null, Instant.EPOCH);
 
     TrainingDataset.Dataset data() throws Exception {
@@ -27,7 +30,7 @@ class ModelServiceTest {
     @Test void missingModelKeepsBaselineWithoutReadingTrainingData() {
         when(repository.active()).thenReturn(Optional.empty());
         var result = service.rank(pool, List.of());
-        assertThat(result.strategy()).isEqualTo("content-v2");
+        assertThat(result.strategy()).isEqualTo("content-v3");
         assertThat(result.modelStatus().state()).isEqualTo("ABSENT");
         verifyNoInteractions(training);
     }
@@ -56,10 +59,10 @@ class ModelServiceTest {
         byte[] raw = personal();
         when(repository.active()).thenReturn(Optional.of(new ModelRepository.Stored(raw, RidgeModel.sha256(raw), Instant.EPOCH)));
         when(training.snapshot()).thenReturn(data());
-        assertThat(service.rank(pool, List.of()).strategy()).startsWith("ridge-v3-");
+        assertThat(service.rank(pool, List.of()).strategy()).startsWith("ridge-v5-");
         assertThat(service.status().state()).isEqualTo("ACTIVE");
         when(training.snapshot()).thenReturn(TrainingDataset.prepare(new TrainingDataset.Inputs(List.of(), List.of(), List.of(), 0), Instant.EPOCH));
-        assertThat(service.rank(pool, List.of()).strategy()).isEqualTo("content-v2");
+        assertThat(service.rank(pool, List.of()).strategy()).isEqualTo("content-v3");
         assertThat(service.status().state()).isEqualTo("STALE");
         when(repository.active()).thenReturn(Optional.of(new ModelRepository.Stored(raw, "0".repeat(64), Instant.EPOCH)));
         assertThat(service.rank(pool, List.of()).modelStatus().state()).isEqualTo("INVALID");
@@ -78,8 +81,25 @@ class ModelServiceTest {
         when(repository.active()).thenReturn(Optional.of(new ModelRepository.Stored(raw, RidgeModel.sha256(raw), Instant.EPOCH)));
         var result = service.rank(pool, List.of());
         assertThat(result.modelStatus().state()).isEqualTo("INVALID");
-        assertThat(result.strategy()).isEqualTo("content-v2");
+        assertThat(result.strategy()).isEqualTo("content-v3");
         verifyNoInteractions(training);
+    }
+    @Test void editedPreferencesImmediatelyReplaceAnAutomaticModelWithTheCurrentFallback() throws Exception {
+        var previous = AutomaticModelTest.artifact(); previous.put("dataKind", "personal");
+        var raw = RidgeModelTest.raw(previous);
+        when(repository.automaticEnabled()).thenReturn(true);
+        when(repository.active()).thenReturn(Optional.of(new ModelRepository.Stored(raw, RidgeModel.sha256(raw), Instant.EPOCH)));
+        var data = data(); var inputs = data.inputs();
+        when(training.snapshot()).thenReturn(TrainingDataset.prepare(new TrainingDataset.Inputs(inputs.personal(),
+                inputs.catalog(), inputs.poolIds(), inputs.unresolvedImports(), inputs.omissions(), GenreProfile.EMPTY), data.generatedAt()));
+        when(preferences.profile()).thenReturn(GenreProfile.EMPTY);
+        var result = service.rank(pool, List.of());
+        assertThat(result.strategy()).isEqualTo("content-v3");
+        assertThat(result.modelStatus().state()).isEqualTo("STALE");
+        assertThat(result.modelStatus().message()).contains("preferências", "aprendizado automático");
+        assertThat(service.automaticStatus().enabled()).isTrue();
+        verify(repository, never()).activate(any(), any());
+        verify(repository, never()).automaticEnabled(false);
     }
 
     @Test void unsafeFiniteParametersCannotActivateOrServeInvalidScores() throws Exception {

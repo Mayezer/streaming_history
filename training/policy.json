@@ -1,5 +1,5 @@
 {
-  "version": "genre-type-director-v2",
+  "version": "genre-type-director-v3",
   "taxonomy": "wikidata-p136-v1",
   "types": ["Q1033891", "Q109629396", "Q109733304", "Q118612349", "Q131393611", "Q1342372", "Q138603203", "Q212781", "Q2678111", "Q468478", "Q496523", "Q4984974", "Q853630"],
   "aliases": {"Q56408535": "Q212781", "Q12336042": "Q853630", "Q860626": "Q118612349"},
@@ -7,6 +7,6 @@
   "transform": "bounded-block-means-v1",
   "directorLimit": "abs(genre + type) / 19",
   "eligibility": "country-year-1985-v2",
-  "prior": "none",
+  "prior": "declared-genres-v1:mass=3,affinity=0.5,explicit-distinct-support",
   "diversity": "director-2-in-10-v1"
 }

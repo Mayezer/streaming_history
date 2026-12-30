@@ -2,7 +2,8 @@ import { test, expect, Page } from '@playwright/test';
 import { Comparison, ModelForm, TrainingForm } from '../src/app/controls';
 import { readFile } from 'node:fs/promises';
 const csrf = {headerName: 'X-CSRF-TOKEN', token: 'fictional-controls-token'};
-const model: ModelForm = {model: {state: 'ACTIVE', message: 'Modelo treinado ativo. Pesos fixos.', version: 'ridge-v3-0123456789abcdef', activatedAt: '2026-12-20T12:30:15Z', trainingCount: 6,
+const model: ModelForm = {
+  preferences: {profile: {version: 'declared-genres-v1', genres: ['Q157443', 'Q172980', 'Q188473', 'Q200092', 'Q369747', 'Q471839']}, revision: 0, options: [{id: 'Q157443', label: 'Comédia'}, {id: 'Q172980', label: 'Velho Oeste'}, {id: 'Q188473', label: 'Ação'}, {id: 'Q200092', label: 'Terror'}, {id: 'Q369747', label: 'Guerra'}, {id: 'Q471839', label: 'Ficção científica'}]},model: {state: 'ACTIVE', message: 'Modelo treinado ativo. Pesos fixos.', version: 'ridge-v5-0123456789abcdef', activatedAt: '2026-12-20T12:30:15Z', trainingCount: 6,
   validation: {count: 2, mae: 1.25, meanMae: 1.5}, test: {count: 2, mae: 2.25, meanMae: 2.5}, inUse: true},
   learning: {enabled: false, state: 'DISABLED', message: 'Aprendizado automático desativado.', version: null, updatedAt: null}, generatedAt: '2026-12-20T13:00:00Z', csrf};
 const training: TrainingForm = {retainedFilms: 24, excludedCountries: 3, pendingCountries: 2,
@@ -10,7 +11,7 @@ const training: TrainingForm = {retainedFilms: 24, excludedCountries: 3, pending
   unresolvedImports: 2, trainCount: 5, validationCount: 1, testCount: 1, blockers: [], protocol: 'film-split-v1', limitations: ['Somente nota atual, sem avaliação temporal retrospectiva.'], generatedAt: model.generatedAt, csrf};
 const items = [{id: 'Q11', rawPosition: 1, title: '<script>Encontro fictício</script>', year: 1985, score: 2.5, revision: '9007199254740993', fetchedAt: model.generatedAt, expiresAt: '2026-12-21T13:00:00Z', stale: true}, {id: 'Q12', rawPosition: 2, title: 'Encontro fictício', year: 2026, score: 0, revision: '7', fetchedAt: model.generatedAt, expiresAt: '2026-12-21T13:00:00Z', stale: false}];
 const comparison: Comparison = {activeStrategy: model.model.version!, model: model.model, pool: {total: 12, minimumYear: 1985, countryExclusions: { EXCLUDED_PRODUCTION_COUNTRY: 2 }, yearExclusions: { BEFORE_MIN_YEAR: 2, MISSING_YEAR: 1, CONFLICTING_METADATA: 1 }, eligible: 2, unresolved: 2, refresh: {attemptedAt: model.generatedAt, succeededAt: model.generatedAt, failed: true}, stale: true, generatedAt: model.generatedAt},
-  strategies: ['Modelo em uso', 'Afinidade por conteúdo', 'Seleção geral por identificador'].map((label, i) => ({label, version: [model.model.version!, 'content-v2', 'general-id-v1'][i]!, mode: i === 0 ? 'TRAINED' : 'GENERAL', items: i === 0 ? [...items].reverse() : items, diversity: { version: 'director-2-in-10-v1', moved: 0, withheld: 0, maxPerDirector: 1, types: 0, withoutTypes: 2 }, sharedWithContent: 2, genres: 2, directors: 1, withoutGenres: 0, withoutDirectors: 1}))};
+  strategies: ['Modelo em uso', 'Afinidade por conteúdo', 'Seleção geral por identificador'].map((label, i) => ({label, version: [model.model.version!, 'content-v3', 'general-id-v1'][i]!, mode: i === 0 ? 'TRAINED' : 'GENERAL', items: i === 0 ? [...items].reverse() : items, diversity: { version: 'director-2-in-10-v1', moved: 0, withheld: 0, maxPerDirector: 1, types: 0, withoutTypes: 2 }, sharedWithContent: 2, genres: 2, directors: 1, withoutGenres: 0, withoutDirectors: 1}))};
 async function setup(page: Page, m = model, t = training, c = comparison): Promise<void> {
   await page.route('**/api/frontend/recommendations/**', route => {
     const path = new URL(route.request().url()).pathname;
@@ -30,6 +31,7 @@ test('model reads only local state under strict CSP and reveals honest offline m
   await setup(page); await page.goto('/app/recommendations/model');
   await expect(page.locator('.control-state')).toContainText('ACTIVE'); await expect(page.locator('app-model-evaluation table')).toContainText('1,2500');
   await expect(page.locator('main')).toContainText('sem comprovar melhor descoberta');
+  await expect(page.locator('app-model-evaluation')).toContainText('dos gêneros declarados');
   await page.getByRole('button', {name: 'Reler dados locais', exact: true}).click(); await page.reload();
   await expect(page.getByRole('heading', {name: 'Modelo de recomendações', exact: true})).toBeVisible();
   expect(posts).toEqual([]); expect(errors).toEqual([]); expect(await page.evaluate(() => (window as unknown as {violations: string[]}).violations)).toEqual([]);
@@ -164,4 +166,49 @@ test('all controls support 320–1440 px reduced motion keyboard and scrollable 
   await page.setViewportSize({width: 390, height: 844}); await page.screenshot({path: 'test-results/controls-comparison-mobile.png', fullPage: true, animations: 'disabled'});
   await page.goto('/app/recommendations/model'); await page.getByLabel('Confirmo o uso das minhas notas').focus(); await page.keyboard.press('Space');
   await expect(page.getByLabel('Confirmo o uso das minhas notas')).toBeChecked(); await page.keyboard.press('Tab'); await expect(page.getByRole('button', {name: 'Ativar aprendizado automático', exact: true})).toBeFocused();
+});
+
+test('declared genres save all checked values with CSRF and a revision, including an empty selection', async ({page}) => {
+  const current = structuredClone(model);
+  await setup(page, current);
+  const selected: string[][] = [];
+  await page.route('**/api/frontend/recommendations/model/preferences', async route => {
+    expect(route.request().headers()['x-csrf-token']).toBe(csrf.token);
+    const fields = new URLSearchParams(route.request().postData()!);
+    expect(fields.get('revision')).toBe(String(current.preferences.revision));
+    const genres = fields.getAll('genres'); selected.push(genres);
+    current.preferences.profile.genres = genres; current.preferences.revision++;
+    return route.fulfill({json: {saved: true}});
+  });
+  await page.goto('/app/recommendations/model');
+  const group = page.getByRole('group', {name: 'Gêneros para suas sugestões'});
+  await expect(group.getByRole('checkbox', {checked: true})).toHaveCount(6);
+  await group.getByLabel('Ação', {exact: true}).uncheck();
+  await group.getByRole('button', {name: 'Salvar preferências'}).click();
+  await expect(page.locator('.form-feedback')).toContainText('Preferências salvas');
+  expect(selected[0]).toEqual(['Q157443', 'Q172980', 'Q200092', 'Q369747', 'Q471839']);
+  await expect(group.getByLabel('Ação', {exact: true})).not.toBeChecked();
+  for (const box of await group.getByRole('checkbox').all()) await box.uncheck();
+  await group.getByRole('button', {name: 'Salvar preferências'}).click();
+  await expect(group.getByRole('checkbox', {checked: true})).toHaveCount(0);
+  expect(selected[1]).toEqual([]);
+  await expect(page.getByLabel('Confirmo o uso das minhas notas')).not.toBeChecked();
+});
+
+test('a preference conflict preserves the choices and requires a fresh read before resubmission', async ({page}) => {
+  await setup(page);
+  let posts = 0;
+  await page.route('**/api/frontend/recommendations/model/preferences', route => {
+    posts++; return route.fulfill({status: 409, json: {message: 'As preferências mudaram em outra aba. Releia os dados antes de salvar.'}});
+  });
+  await page.goto('/app/recommendations/model');
+  await page.getByLabel('Comédia', {exact: true}).uncheck();
+  await page.getByRole('button', {name: 'Salvar preferências'}).click();
+  await expect(page.locator('.form-feedback')).toContainText('outra aba');
+  await expect(page.getByRole('button', {name: 'Salvar preferências'})).toBeDisabled();
+  await expect(page.getByLabel('Comédia', {exact: true})).not.toBeChecked();
+  expect(posts).toBe(1);
+  await page.getByRole('button', {name: 'Conferir estado atual e recarregar'}).click();
+  await expect(page.getByLabel('Comédia', {exact: true})).toBeChecked();
+  await expect(page.getByRole('button', {name: 'Salvar preferências'})).toBeEnabled();
 });

@@ -27,7 +27,9 @@ class CandidateServiceTest {
     final CandidateRepository repository = mock(CandidateRepository.class);
     final WikidataClient client = mock(WikidataClient.class);
     final ModelService models = mock(ModelService.class);
-    final CandidateService service = new CandidateService(repository, client, true, models, Clock.fixed(NOW, ZoneOffset.UTC));
+    final GenrePreferenceService preferences = mock(GenrePreferenceService.class);
+    { when(preferences.profile()).thenReturn(GenreProfile.EMPTY); }
+    final CandidateService service = new CandidateService(repository, client, true, models, Clock.fixed(NOW, ZoneOffset.UTC), preferences);
 
     static Film film(int n) { return new Film("Q" + n, "Fictício " + n, null, 1985, null, null, List.of(), List.of(), 1, new ProductionCountries(List.of("Q155"), true)); }
 
@@ -99,7 +101,7 @@ class CandidateServiceTest {
 
     @Test void feedbackRemainsAvailableWithTheRemoteSourceDisabled() {
         UUID id = UUID.randomUUID();
-        var disabled = new CandidateService(repository, client, false, models);
+        var disabled = new CandidateService(repository, client, false, models, preferences);
         when(repository.feedbackMovie("Q900001")).thenReturn(id);
         when(repository.lockFeedback(id)).thenReturn(new Feedback(id, null, null, 3, null));
         disabled.dismiss("Q900001", 3L);
@@ -165,7 +167,7 @@ class CandidateServiceTest {
     }
 
     @Test void disabledSourceKeepsLocalReadsAvailableWithoutHttp() {
-        var disabled = new CandidateService(repository, client, false, models);
+        var disabled = new CandidateService(repository, client, false, models, preferences);
         var pool = new Pool(List.of(), 0, 0, null, NOW);
         when(repository.pool()).thenReturn(pool);
         assertThat(disabled.pool()).isSameAs(pool);

@@ -32,7 +32,7 @@ def write(destination):
     ids = data["split"]["train"]
     x = train.matrix(ids, catalog, vocabulary)
     y = np.array([people[key]["scoreTenths"] / 10 for key in ids])
-    model = train.fit_grouped(x, y, vocabulary, artifact["parameters"]["alpha"])
+    model = train.fit_grouped(x, y, vocabulary, artifact["parameters"]["alpha"], artifact["features"]["prior"])
     np.testing.assert_array_equal(model.coef_, artifact["parameters"]["coefficients"])
     assert model.intercept_ == artifact["parameters"]["intercept"]
     serving = automatic.train_automatic(prepared["dataset"], "fixture", file_sha)
@@ -40,7 +40,7 @@ def write(destination):
     calibrated = train.train(changed, "fixture", train.digest(train.encoded(changed)), calibrate=True)
     cap = calibrated["selection"]["directorCap"]
     assert cap is not None
-    base = train.fit_grouped(x, y, vocabulary, calibrated["parameters"]["alpha"])
+    base = train.fit_grouped(x, y, vocabulary, calibrated["parameters"]["alpha"], calibrated["features"]["prior"])
     adjusted = train.calibrate_bias(base, x, y, cap)
     cases = list(catalog.values()) + [
         {"genres": [], "directors": []},
@@ -58,7 +58,7 @@ def write(destination):
     serving_ids = serving["split"]["train"]
     serving_vocabulary = serving["features"]["vocabulary"]
     serving_model = train.fit_grouped(train.matrix(serving_ids, catalog, serving_vocabulary),
-                                      np.array([people[key]["scoreTenths"] / 10 for key in serving_ids]), serving_vocabulary, 1.)
+                                      np.array([people[key]["scoreTenths"] / 10 for key in serving_ids]), serving_vocabulary, 1., serving["features"]["prior"])
     serving_cases = [{"genres": case["genres"], "directors": case["directors"],
                       "expected": float(serving_model.predict(train.matrix(["Q1"], {"Q1": case}, serving_vocabulary))[0])}
                      for case in cases]

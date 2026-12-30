@@ -346,7 +346,7 @@ class RatingIntegrationTest {
                     + "VALUES (?, ?, '2026-12-01', 'DATE', 'UNKNOWN', 'MANUAL')", event, movie);
             var before = jdbc.queryForMap("SELECT * FROM " + schema + ".viewing_event WHERE id = ?", event);
             var flyway = Flyway.configure().dataSource(url, user, password).defaultSchema(schema).schemas(schema).load();
-            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(11);
+            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(12);
             assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
             assertThat(flyway.migrate().migrationsExecuted).isZero();
             assertThat(jdbc.queryForMap("SELECT * FROM " + schema + ".viewing_event WHERE id = ?", event)).isEqualTo(before);

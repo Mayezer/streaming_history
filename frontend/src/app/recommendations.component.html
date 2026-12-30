@@ -32,7 +32,7 @@
             <h3>Sobre esta sugestão</h3>
             <p class="spotlight-mode">
               @switch (report.mode) {
-                @case ('PERSONALIZED') { Afinidade com suas notas e visualizações identificadas. }
+                @case ('PERSONALIZED') { Afinidade com suas preferências declaradas e sinais locais. }
                 @case ('TRAINED') { Modelo treinado: estimativa sem probabilidade calibrada ou garantia de qualidade. }
                 @case ('GENERAL') { Seleção geral, não personalizada. }
                 @case ('INSUFFICIENT') { Afinidade positiva insuficiente. }
@@ -42,12 +42,14 @@
             <p class="spotlight-score">{{ report.model?.inUse ? 'Score do modelo' : 'Afinidade' }} <strong>{{ film.score | number:'1.4-4':'pt' }}</strong></p>
             <p class="spotlight-score-help">Pontuação de preferência; não é nota pessoal nem probabilidade.</p>
             @if (report.model?.inUse) {
-              @if (film.modelReasons[0]; as reason) { <p class="spotlight-reason">{{ reason.block }}: {{ reason.feature.label ?? reason.feature.id }}. Contribuição aprendida: {{ reason.value | number:'1.4-4':'pt' }}.</p> }
+              @if (film.modelReasons[0]; as reason) { <p class="spotlight-reason">{{ reason.block }}: {{ reason.feature.label ?? reason.feature.id }}. Contribuição do modelo: {{ reason.value | number:'1.4-4':'pt' }}.</p> }
               @else { <p class="spotlight-reason">Sem gênero ou tipo reconhecido pelo modelo, somente o intercepto contribuiu.</p> }
             } @else if (film.reasons[0]; as reason) {
               <p class="spotlight-reason">Compartilha {{ reason.block }}: {{ reason.feature.label ?? reason.feature.id }} com {{ reason.title ?? 'Título desconhecido' }}.
                 @if (reason.rated) { Sua avaliação usada: {{ reason.ratingLabel }}. } @else { Consumo sem nota: sinal fraco, sem presumir que você gostou. }
               </p>
+            } @else if (film.modelReasons[0]; as reason) {
+              <p class="spotlight-reason">Preferência declarada: {{ reason.feature.label ?? reason.feature.id }}. Ponto de partida ajustado pelas avaliações; não é uma nota pessoal.</p>
             } @else { <p class="spotlight-reason">Sem justificativa positiva personalizada disponível.</p> }
             <details class="spotlight-explanation"><summary>Ver todas as razões do destaque</summary>
               @if (film.rawPosition !== offset() + spotlightIndex() + 1) {
@@ -75,7 +77,7 @@
     <section class="ranking-context" aria-label="Como esta lista foi ordenada">
       <p class="ranking-mode" role="status">
         @switch (report.mode) {
-          @case ('PERSONALIZED') { Afinidade com suas notas e visualizações identificadas. }
+          @case ('PERSONALIZED') { Afinidade com suas preferências declaradas e sinais locais. }
           @case ('TRAINED') { Afinidade estimada a partir das suas avaliações, sem probabilidade calibrada. }
           @case ('GENERAL') { Seleção geral, não personalizada: sem sinais compartilhados suficientes. }
           @case ('INSUFFICIENT') { Afinidade positiva insuficiente: os sinais locais ordenam a lista, mas não sustentam uma recomendação positiva. }
@@ -163,13 +165,16 @@
     <p class="updated-at">Lista consultada em {{ report.pool.generatedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC). Atualize a lista local para aplicar mudanças em notas, histórico, interesse ou modelo.</p>
   }
 </div>
-<aside class="discovery-controls" aria-label="Ações e limites das recomendações"><p>Abrir esta tela ou atualizar a lista lê somente dados locais. Enviar uma reação em “Já assisti — dar nota” confirma a primeira visualização quando ainda não existe nenhuma; interesse e desinteresse não registram consumo. Catálogo e disponibilidade têm ações explícitas nas suas próprias telas.</p><div><a routerLink="/recommendations/feedback">Filmes sem interesse — desfazer</a><a routerLink="/recommendations/comparison">Comparar estratégias</a><a routerLink="/recommendations/training">Dados para treino</a></div></aside>
+<aside class="discovery-controls" aria-label="Ações e limites das recomendações"><p>Abrir esta tela ou atualizar a lista lê somente dados locais. Enviar uma reação em “Já assisti — dar nota” confirma a primeira visualização quando ainda não existe nenhuma; interesse e desinteresse não registram consumo. Catálogo e disponibilidade têm ações explícitas nas suas próprias telas.</p><div><a routerLink="/recommendations/model">Editar gêneros preferidos</a><a routerLink="/recommendations/feedback">Filmes sem interesse — desfazer</a><a routerLink="/recommendations/comparison">Comparar estratégias</a><a routerLink="/recommendations/training">Dados para treino</a></div></aside>
 
 <ng-template #filmReasons let-film>
               @if (data()?.model?.inUse) {
                 <p>Intercepto: {{ data()?.model?.intercept | number:'1.4-4':'pt' }}. O score pode ficar fora de 0–10.</p>
                 @if (film.modelReasons.length === 0) { <p>Sem gênero ou tipo reconhecido pelo modelo, somente o intercepto contribuiu.</p> }
-                @else { <ul>@for (reason of film.modelReasons; track $index) { <li>{{ reason.block }}: {{ reason.feature.label ?? reason.feature.id }}@if (reason.feature.label) { ({{ reason.feature.id }}) }; contribuição aprendida: {{ reason.value | number:'1.4-4':'pt' }}.</li> }</ul> }
+                @else { <ul>@for (reason of film.modelReasons; track $index) { <li>{{ reason.block }}: {{ reason.feature.label ?? reason.feature.id }}@if (reason.feature.label) { ({{ reason.feature.id }}) }; contribuição do modelo: {{ reason.value | number:'1.4-4':'pt' }}.</li> }</ul> }
+              }
+              @if (!data()?.model?.inUse && film.modelReasons.length) {
+                <ul>@for (reason of film.modelReasons; track $index) { <li>Preferência declarada: {{ reason.feature.label ?? reason.feature.id }}; contribuição inicial ajustada pelas avaliações: {{ reason.value | number:'1.4-4':'pt' }}. Não representa uma nota nem uma visualização.</li> }</ul>
               }
               @if (film.score <= 0 && film.modelReasons.length === 0 && !data()?.model?.inUse) { <p>Sem afinidade positiva suficiente; esta sugestão não tem justificativa positiva personalizada.</p> }
               @if (film.totals?.length) {

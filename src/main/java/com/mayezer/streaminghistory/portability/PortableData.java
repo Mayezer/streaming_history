@@ -15,13 +15,14 @@ import tools.jackson.databind.node.ObjectNode;
 import com.mayezer.streaminghistory.catalog.CatalogData.Film;
 import com.mayezer.streaminghistory.history.HistoryProblem;
 import com.mayezer.streaminghistory.recommendations.RecommendationEligibility;
+import com.mayezer.streaminghistory.recommendations.GenreProfile;
 
 public final class PortableData {
     public static final String LEGACY_FORMAT = "streaming-history-export/v1";
     public static final String FORMAT = "streaming-history-export/v2";
     public record Scope(boolean partial, long retained, long excluded, long pending) {}
     public static final int MAX_BYTES = 50_000_000;
-    static final int SCHEMA = 13;
+    static final int SCHEMA = 14;
     static final JsonMapper JSON = JsonMapper.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
 
@@ -57,10 +58,16 @@ public final class PortableData {
             require(filtered || LEGACY_FORMAT.equals(root.path("format").asString("")));
             var header = new ArrayList<>(List.of("format", "application_version", "schema_version", "exported_at", "counts", "data"));
             if (filtered) header.add("scope");
+            if (root.path("schema_version").asInt() >= 14) header.add("preferences");
             fields(root, header);
             value(root.path("application_version"), "title");
-            require(root.path("schema_version").isIntegralNumber() && root.path("schema_version").canConvertToInt() && Set.of(12, SCHEMA).contains(root.path("schema_version").asInt()));
+            require(root.path("schema_version").isIntegralNumber() && root.path("schema_version").canConvertToInt() && Set.of(12, 13, SCHEMA).contains(root.path("schema_version").asInt()));
             value(root.path("exported_at"), "instant");
+            if (root.path("schema_version").asInt() == SCHEMA) {
+                require(filtered);
+                var profile = JSON.treeToValue(root.path("preferences"), GenreProfile.class);
+                require(JSON.valueToTree(profile).equals(root.path("preferences")));
+            }
             var names = TABLES.stream().map(Table::name).toList();
             fields(root.path("data"), names); fields(root.path("counts"), names);
             for (var table : TABLES) {
@@ -125,7 +132,7 @@ public final class PortableData {
                     case "qid" -> require(s.matches("Q[1-9][0-9]{0,14}"));
                     case "hash" -> require(s.matches("[0-9a-f]{64}"));
                     case "scope" -> require(s.matches("[A-Za-z0-9][A-Za-z0-9_-]{0,99}"));
-                    case "strategy" -> require(s.matches("content-v[12]|ridge-v[1-4]-[0-9a-f]{16}"));
+                    case "strategy" -> require(s.matches("content-v[123]|ridge-v[1-6]-[0-9a-f]{16}"));
                     case "provider" -> require(s.equals("WIKIDATA"));
                     case "media" -> require(s.equals("MOVIE"));
                     case "source" -> require(s.equals("NETFLIX"));

@@ -89,7 +89,7 @@ class ContentRankingTest {
         assertThat(ids(personal)).containsExactly("Q900003", "Q900001");
         assertThat(personal.pool()).isSameAs(general.pool());
         assertThat(personal.mode()).isEqualTo(Mode.PERSONALIZED);
-        assertThat(personal.strategy()).isEqualTo("content-v2");
+        assertThat(personal.strategy()).isEqualTo("content-v3");
         assertThat(personal.items().getFirst().reasons()).singleElement().satisfies(reason -> {
             assertThat(reason.feature()).isEqualTo(SCIENCE);
             assertThat(reason.scoreTenths()).isEqualTo(95);
