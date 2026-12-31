@@ -17,6 +17,44 @@ def show(identity="1", kind="subscription"):
 
 
 class CatalogImportTest(unittest.TestCase):
+    def test_saved_source_pause_blocks_network_and_audit_remains_available(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(catalog, "request") as request:
+            root = Path(directory)
+            until = catalog.retry_time("3600").isoformat()
+            catalog.save(root / "source-backoff.json", {"retryAt": until})
+            with self.assertRaises(catalog.SourcePaused): catalog.collect(root, "private")
+            self.assertEqual(until, catalog.audit(root)["retryAt"])
+            request.assert_not_called()
+
+    def test_growing_partial_matching_chunk_preserves_previous_exact_mappings(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(catalog.time, "sleep"):
+            root = Path(directory)
+            first = {"sourceId": "1", "tmdbId": "movie/123", "services": ["netflix"]}
+            second = {"sourceId": "2", "tmdbId": "movie/456", "services": ["netflix"]}
+            with patch.object(catalog, "resolve", return_value=[{**first, "wikidataId": "Q1", "status": "MATCHED"}]):
+                catalog.match_catalog(root, [first], False)
+            with patch.object(catalog, "resolve", return_value=[{**second, "wikidataId": "Q2", "status": "MATCHED"}]) as resolve:
+                manifest = catalog.match_catalog(root, [first, second], True)
+                resolve.assert_called_once_with([second])
+            self.assertEqual(["Q1", "Q2"], [row["wikidataId"] for row in catalog.read(manifest)["rows"]])
+            with self.assertRaises(ValueError):
+                catalog.match_catalog(root, [{**first, "tmdbId": "movie/999"}, second], True)
+
+    def test_bounded_collection_resumes_new_pages_without_repeating_saved_http(self):
+        country = {"countryCode": "br", "services": [{"id": "netflix", "name": "Netflix", "streamingOptionTypes": {"subscription": True}}]}
+        responses = [(country, {}), ({"shows": [show()], "hasMore": True, "nextCursor": "next"}, {})]
+        with tempfile.TemporaryDirectory() as directory, patch.object(catalog.time, "sleep"):
+            root = Path(directory)
+            with patch.object(catalog, "request", side_effect=responses):
+                self.assertEqual(1, len(catalog.collect(root, "private", max_pages=1)))
+            self.assertFalse(catalog.audit(root)["sourceComplete"])
+            self.assertIsNone(catalog.audit(root)["remainingPages"])
+            with patch.object(catalog, "request", return_value=({"shows": [show("2")], "hasMore": False}, {})) as request:
+                self.assertEqual(2, len(catalog.collect(root, "private", max_pages=1)))
+                self.assertEqual(1, request.call_count)
+            self.assertEqual(0, catalog.audit(root)["remainingPages"])
+            self.assertNotIn("sourceId", json.dumps(catalog.audit(root)))
+
     def test_only_br_subscription_movies_and_minimum_fields_survive(self):
         row = catalog.normalize(show(), {"netflix"})
         self.assertEqual(["netflix"], row["services"])

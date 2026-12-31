@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Carga pontual BR/assinatura: checkpoint privado, IDs exatos, sem notas/consumo."""
+"""Bounded BR subscription intake with private checkpoints and exact identity matching."""
 import argparse
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
+from email.utils import parsedate_to_datetime
 import hashlib
 import json
 import os
@@ -56,6 +57,29 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+class SourcePaused(RuntimeError):
+    def __init__(self, retry_at):
+        self.retry_at = retry_at
+
+
+def retry_time(value):
+    now = datetime.now(timezone.utc)
+    minimum = now + timedelta(seconds=60)
+    try:
+        requested = now + timedelta(seconds=int(value)) if value.isdigit() else parsedate_to_datetime(value)
+        return max(minimum, requested)
+    except (ValueError, TypeError, OverflowError):
+        return minimum
+
+
+def check_pause(root):
+    path = root / "source-backoff.json"
+    if path.exists():
+        until = datetime.fromisoformat(read(path)["retryAt"])
+        if until > datetime.now(timezone.utc):
+            raise SourcePaused(until)
+
+
 def request(url, key=None):
     headers = {"Accept": "application/json", "User-Agent": AGENT}
     if key:
@@ -68,6 +92,8 @@ def request(url, key=None):
             return json.loads(raw), {k: v for k, v in response.headers.items() if "quota" in k.lower()}
     except urllib.error.HTTPError as error:
         print(f"Fonte recusou consulta: HTTP {error.code}; Retry-After={error.headers.get('Retry-After', 'não informado')}. Checkpoint preservado.", flush=True)
+        if error.code in (429, 503):
+            raise SourcePaused(retry_time(error.headers.get("Retry-After", ""))) from None
         raise RuntimeError("Consulta externa interrompida; não há retry imediato ou mudança de plano.") from None
 
 
@@ -87,7 +113,10 @@ def normalize(show, services):
     return {"sourceId": show["id"], "tmdbId": tmdb, "services": included}
 
 
-def collect(root, key):
+def collect(root, key, max_pages=5):
+    check_pause(root)
+    require(type(max_pages) is int and 1 <= max_pages <= 50)
+    new_pages = 0
     country_file = root / "countries.json"
     if not country_file.exists():
         country, usage = request("https://api.movieofthenight.com/v4/countries/br", key)
@@ -119,6 +148,7 @@ def collect(root, key):
                     "fetchedAt": datetime.now(timezone.utc).isoformat()}
             require(not page["hasMore"] or isinstance(page["nextCursor"], str) and 0 < len(page["nextCursor"]) <= 4096)
             save(path, page)
+            new_pages += 1
             time.sleep(1)
         for row in page["rows"]:
             prior = rows.get(row["sourceId"])
@@ -131,7 +161,7 @@ def collect(root, key):
              "complete": not page["hasMore"], "quotaExhausted": exhausted, "usage": page["usage"]})
         if index % 10 == 0 or not page["hasMore"]:
             print(f"Catálogo: {index + 1} páginas, {len(rows)} filmes únicos; concluído={not page['hasMore']}", flush=True)
-        if not page["hasMore"] or exhausted:
+        if not page["hasMore"] or exhausted or new_pages >= max_pages:
             save(root / "saved-catalog.json", {"format": "streaming-catalog-saved/v1", "country": "br",
                  "modality": "subscription", "sourceComplete": not page["hasMore"], "rows": list(rows.values())})
             if exhausted:
@@ -171,6 +201,7 @@ def match_rows(rows, mapping):
 
 
 def match_catalog(root, rows, source_complete=True):
+    check_pause(root)
     result = []
     for start in range(0, len(rows), 100):
         batch = rows[start:start + 100]
@@ -178,7 +209,15 @@ def match_catalog(root, rows, source_complete=True):
         path = root / f"match-{start // 100:05}.json"
         if path.exists():
             checkpoint = read(path)
-            require(checkpoint["signature"] == signature)
+            if checkpoint["signature"] != signature:
+                old = checkpoint["rows"]
+                require(len(old) <= len(batch) and all(a["sourceId"] == b["sourceId"] and a["tmdbId"] == b["tmdbId"]
+                        for a, b in zip(old, batch)))
+                retained = [{**row, "wikidataId": previous["wikidataId"], "status": previous["status"]}
+                            for previous, row in zip(old, batch)]
+                appended = resolve(batch[len(old):]) if len(batch) > len(old) else []
+                checkpoint = {"signature": signature, "rows": retained + appended}
+                save(path, checkpoint)
         else:
             resolved = resolve(rows[start:start + 500])
             for offset in range(0, len(resolved), 100):
@@ -207,21 +246,51 @@ def match_catalog(root, rows, source_complete=True):
     return root / "matches.json"
 
 
+def audit(root):
+    """Read aggregate progress only; never return film IDs, credentials or cursors."""
+    state = read(root / "collection-state.json") if (root / "collection-state.json").exists() else {}
+    result = {"format": "streaming-catalog-audit/v1", "country": "br", "modality": "subscription",
+              "pagesReceived": state.get("pages", 0), "uniqueMovies": state.get("uniqueMovies", 0),
+              "sourceComplete": state.get("complete", False), "quotaExhausted": state.get("quotaExhausted", False),
+              "remainingPages": 0 if state.get("complete") else None, "identityOutcomes": {}, "databaseOutcomes": {}}
+    result["retryAt"] = read(root / "source-backoff.json")["retryAt"] if (root / "source-backoff.json").exists() else None
+    if (root / "matches.json").exists():
+        for row in read(root / "matches.json")["rows"]:
+            status = row["status"]
+            require(status in ("MATCHED", "NO_MATCH", "NO_EXTERNAL_ID", "AMBIGUOUS"))
+            result["identityOutcomes"][status] = result["identityOutcomes"].get(status, 0) + 1
+    if (root / "database-state.json").exists():
+        for row in read(root / "database-state.json")["results"].values():
+            status = row.get("outcome") or row["status"]
+            require(status in ("IMPORTED", "PENDING_WIKIDATA_IDENTITY_OR_TYPE", "READY", "PENDING_IDENTITY", "PENDING_COUNTRY", "PENDING_YEAR", "BLOCKED_COUNTRY", "BLOCKED_YEAR"))
+            result["databaseOutcomes"][status] = result["databaseOutcomes"].get(status, 0) + 1
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--directory", required=True, help="pasta privada de checkpoints desta carga")
+    parser.add_argument("--audit", action="store_true", help="ler somente totais locais, sem rede ou banco")
+    parser.add_argument("--max-pages", type=int, default=5, help="novas páginas por execução, de 1 a 50; padrão 5")
     parser.add_argument("--collect-only", action="store_true", help="coletar e resolver IDs sem gravar no banco")
     args = parser.parse_args()
     os.umask(0o077)
     root = Path(args.directory).resolve()
+    if args.audit:
+        print(json.dumps(audit(root), ensure_ascii=False, indent=2))
+        return 0
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     key = os.environ.get("STREAMING_AVAILABILITY_API_KEY", "").strip()
     try:
         require(key)
-        rows = collect(root, key)
+        rows = collect(root, key, args.max_pages)
         manifest = match_catalog(root, rows, read(root / "collection-state.json")["complete"])
         if not args.collect_only:
             subprocess.run(["./gradlew", "--offline", "importStreamingCatalog", "-PcatalogManifest=" + str(manifest)], check=True)
+    except SourcePaused as failure:
+        save(root / "source-backoff.json", {"retryAt": failure.retry_at.isoformat()})
+        print("Fonte em pausa até " + failure.retry_at.isoformat() + "; checkpoint preservado.", file=sys.stderr)
+        return 1
     except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.CalledProcessError) as failure:
         print(f"Carga não concluída ({type(failure).__name__}); checkpoints privados preservados. Nenhum plano pago é ativado.", file=sys.stderr)
         return 1

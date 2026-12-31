@@ -158,7 +158,7 @@ class WikidataClientTest {
         server.verify();
     }
 
-    @ParameterizedTest @ValueSource(ints = {-1, 5})
+    @ParameterizedTest @ValueSource(ints = {-1, 500})
     void discoveryRejectsPagesOutsideTheBoundBeforeHttp(int page) {
         assertThatThrownBy(() -> client.discover(page)).isInstanceOfSatisfying(HistoryProblem.class,
                 e -> assertThat(e.status()).isEqualTo(400));
@@ -284,4 +284,18 @@ class WikidataClientTest {
         server.expect(anything()).andRespond(withException(new java.net.SocketTimeoutException("SECRET")));
         assertThatThrownBy(() -> client.detail("Q900001")).isInstanceOf(HistoryProblem.class).hasMessageNotContaining("SECRET");
     }
+    @Test void discoveryUsesExactContinuationAndAValidatedGenreScope() {
+        server.expect(request -> assertThat(java.net.URLDecoder.decode(request.getURI().getRawQuery(), java.nio.charset.StandardCharsets.UTF_8))
+                .contains("haswbstatement:P136=Q157443", "sroffset=120"))
+                .andRespond(withSuccess("{\"continue\":{\"sroffset\":141},\"query\":{\"search\":[]}}", MediaType.APPLICATION_JSON));
+        assertThat(client.discoverBatch("Q157443", 120).nextOffset()).isEqualTo(141);
+        server.verify();
+    }
+    @ParameterizedTest @ValueSource(strings = {"{}", "{\"sroffset\":0}", "{\"sroffset\":\"20\"}", "{\"sroffset\":10001}"})
+    void discoveryRejectsMalformedOrNonAdvancingContinuation(String continuation) {
+        server.expect(anything()).andRespond(withSuccess("{\"continue\":" + continuation + ",\"query\":{\"search\":[]}}", MediaType.APPLICATION_JSON));
+        assertThatThrownBy(() -> client.discoverBatch("ALL", 0)).isInstanceOf(HistoryProblem.class);
+        server.verify();
+    }
+
 }

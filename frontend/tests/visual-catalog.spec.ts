@@ -18,7 +18,7 @@ const availability: CatalogAvailability = { id, enabled: true, known: true, iden
   offers: [{ service: 'Serviço fictício', modality: 'Assinatura adicional', addon: 'Canal fictício', link: 'https://example.com/fictional', expiresAt: metadata.expiresAt },
     { service: 'Serviço fictício', modality: 'Aluguel', addon: null, link: null, expiresAt: null }],
   fetchedAt: metadata.fetchedAt, expiresAt: metadata.expiresAt, attemptedAt: '2026-12-27T12:30:15Z', csrf };
-const pool: CatalogPool = { total: 18, enabled: true, running: false, failed: true, stale: true,
+const pool: CatalogPool = {runs: [], coverage: null, genres: [],  total: 18, enabled: true, running: false, failed: true, stale: true,
   attemptedAt: availability.attemptedAt, succeededAt: metadata.fetchedAt, generatedAt: availability.attemptedAt!, csrf };
 const paths = { search: '/catalog/search?title=Marés&page=2&movieId=' + local, detail: '/catalog/' + id + '?movieId=' + local,
   pool: '/catalog/update', availability: '/recommendations/' + id + '/availability?rewatch=true&page=2' };
@@ -82,7 +82,7 @@ for (const mode of ['search', 'detail', 'pool', 'availability'] as const) test(`
       } else if (mode === 'pool') {
         await expect(page.locator('.catalog-pool-count')).toContainText('18 filme(s)');
         await expect(page.locator('.catalog-pool-state')).toContainText('Fonte indisponível na última tentativa');
-        await expect(page.locator('.catalog-pool-state')).toContainText('Última atualização completa: 25/12/2026, 12:30:15 (UTC)');
+        await expect(page.locator('.catalog-pool-state')).toContainText('Última página salva: 25/12/2026, 12:30:15 (UTC)');
       } else {
         await expect(page.locator('.catalog-offers > li')).toHaveCount(2);
         await expect(page.locator('.catalog-offers')).toContainText('Assinatura adicional (Canal fictício)');

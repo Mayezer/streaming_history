@@ -57,6 +57,7 @@ check_volume "$first_container"
 "${psql[@]}" < src/main/resources/db/migration/V13__allow_genre_led_strategies.sql
 "${psql[@]}" < src/main/resources/db/migration/V14__create_declared_genre_preferences.sql
 "${psql[@]}" < src/main/resources/db/migration/V15__create_poster_assets.sql
+"${psql[@]}" < src/main/resources/db/migration/V16__create_catalog_ingestion.sql
 "${psql[@]}" <<'SQL'
 BEGIN;
 INSERT INTO movie (id, user_title, user_year) VALUES
@@ -82,6 +83,9 @@ INSERT INTO movie_external_identity(movie_id, provider, media_type, external_id)
     ('00000000-0000-0000-0000-000000000101', 'WIKIDATA', 'MOVIE', 'Q900001');
 INSERT INTO catalog_metadata(provider, external_id, document, fetched_at, expires_at) VALUES
     ('WIKIDATA', 'Q900002', '{"id":"Q900002","title":"Candidato fictício","revision":1}', '2026-12-21 00:00:00+00', '2026-12-22 00:00:00+00');
+INSERT INTO catalog_ingestion_run(id,scope,query_version,policy_version,state,next_offset,pages,received,started_at,updated_at,retry_at) VALUES
+    ('00000000-0000-0000-0000-000000000160','ALL','wikidata-direct-film-v1','country-year-1985-v2','FAILED',120,6,120,'2026-12-01','2026-12-02','2026-12-03');
+INSERT INTO catalog_ingestion_item VALUES ('00000000-0000-0000-0000-000000000160','Q900002','READY',true);
 INSERT INTO candidate_pool VALUES ('WIKIDATA', 'Q900002');
 INSERT INTO watch_availability(external_id, country, source, document, fetched_at, expires_at, attempted_at, error_code) VALUES
     ('Q900002', 'BR', 'MOVIE_OF_THE_NIGHT', '{"imdbId":"tt1234567","offers":[{"service":"Serviço fictício","modality":"RENT","addon":null,"link":"https://example.com/film","expiresAt":null}]}',
@@ -137,6 +141,8 @@ SELECT 'scope|' || to_jsonb(s)::text FROM import_scope s ORDER BY source, code;
 SELECT 'batch|' || to_jsonb(b)::text FROM import_batch b ORDER BY id;
 SELECT 'item|' || to_jsonb(i)::text FROM import_item i ORDER BY batch_id, row_number;
 SELECT 'receipt|' || to_jsonb(r)::text FROM source_record r ORDER BY id;
+SELECT 'ingestion_run|' || to_jsonb(r)::text FROM catalog_ingestion_run r ORDER BY id;
+SELECT 'ingestion_item|' || to_jsonb(i)::text FROM catalog_ingestion_item i ORDER BY run_id, external_id;
 SELECT 'candidate|' || to_jsonb(p)::text FROM candidate_pool p ORDER BY provider, external_id;
 SELECT 'refresh|' || to_jsonb(r)::text FROM candidate_refresh r;
 SELECT 'feedback|' || to_jsonb(f)::text FROM recommendation_feedback f ORDER BY movie_id;
@@ -155,7 +161,7 @@ python3 - "$test_dir/before" <<'PY'
 import hashlib, json, sys
 from pathlib import Path
 lines = Path(sys.argv[1]).read_text().splitlines()
-assert len(lines) == 30 and lines[-1] == 'total|4|last|2026-12-10', 'Fixture inicial incorreta'
+assert len(lines) == 32 and lines[-1] == 'total|4|last|2026-12-10', 'Fixture inicial incorreta'
 events = [json.loads(line.split('|', 1)[1]) for line in lines if line.startswith('viewing|')]
 assert {event['time_precision'] for event in events} == {'DATE', 'LOCAL_TIME', 'INSTANT', 'UNKNOWN'}
 unknown = next(event for event in events if event['time_precision'] == 'UNKNOWN')
@@ -205,6 +211,8 @@ preferences = json.loads(next(line.split('|', 1)[1] for line in lines if line.st
 assert preferences['profile']['version'] == 'declared-genres-v1'
 assert preferences['profile']['genres'] == ['Q157443', 'Q172980', 'Q188473', 'Q200092', 'Q369747', 'Q471839']
 assert preferences['revision'] == 0
+assert json.loads(next(line.split('|', 1)[1] for line in lines if line.startswith('ingestion_run|')))['next_offset'] == 120
+assert json.loads(next(line.split('|', 1)[1] for line in lines if line.startswith('ingestion_item|')))['outcome'] == 'READY'
 assert json.loads(next(line.split('|', 1)[1] for line in lines if line.startswith('poster_asset|')))['width'] == 60
 assert json.loads(next(line.split('|', 1)[1] for line in lines if line.startswith('film_poster|')))['state'] == 'READY'
 

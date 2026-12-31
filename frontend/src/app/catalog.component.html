@@ -33,17 +33,63 @@
     @if (p.running) { <p role="status">Atualização em andamento. O conjunto anterior continua disponível; releia os dados locais ao terminar.</p> }
     @if (!p.attemptedAt) { <p>Nenhuma atualização realizada.</p> }
     @else { <p>Última tentativa: {{ p.attemptedAt | date:'dd/MM/yyyy, HH:mm:ss':'UTC' }} (UTC).</p> }
-    @if (p.succeededAt) { <p>Última atualização completa: {{ p.succeededAt | date:'dd/MM/yyyy, HH:mm:ss':'UTC' }} (UTC).</p> }
+    @if (p.succeededAt) { <p>Última página salva: {{ p.succeededAt | date:'dd/MM/yyyy, HH:mm:ss':'UTC' }} (UTC).</p> }
     @if (p.failed) { <p class="cache-warning" role="status">Fonte indisponível na última tentativa. Conjunto e metadados anteriores preservados; não há garantia de atualização.</p> }
     @if (p.stale) { <p class="cache-warning">Conjunto desatualizado. Confira as datas antes de usar os metadados.</p> }
     </section>
     <aside class="catalog-lens" aria-labelledby="catalog-pool-action">
-    <h2 id="catalog-pool-action">Consultar candidatos</h2>
-    <form class="catalog-refresh" (submit)="action($event, 'pool')"><fieldset [disabled]="saving() || blocked() || !p.enabled || p.running"><button class="button primary" type="submit">Atualizar candidatos no Wikidata</button></fieldset></form>
-    <p class="catalog-introduction">Esta ação consulta até 100 filmes no Wikidata para atualizar o conjunto de descoberta. Cobertura parcial, sem medida de popularidade. O intervalo mínimo entre tentativas permanece em um minuto. Nenhuma visualização ou avaliação é registrada.</p>
+    <h2 id="catalog-pool-action">Ampliar ou retomar</h2>
+    <form class="catalog-refresh" (submit)="action($event, 'pool')"><fieldset [disabled]="saving() || blocked() || !p.enabled || p.running">
+      <label for="catalog-scope">Escopo da consulta<select id="catalog-scope" name="scope" [value]="scope()" (change)="scope.set($any($event.target).value)">
+        <option value="ALL">Catálogo geral</option>
+        @for (genre of p.genres; track genre.id) { <option [value]="genre.id">{{ genre.label }}</option> }
+      </select></label>
+      <label class="catalog-restart"><input type="checkbox" name="restart" value="true">Iniciar nova consulta deste escopo, preservando o catálogo</label>
+      <button class="button primary" type="submit">Atualizar candidatos no Wikidata</button>
+    </fieldset></form>
+    <p class="catalog-introduction">Cada ação processa até 5 páginas de 20 itens e retoma a continuação salva. Páginas concluídas permanecem salvas se a fonte falhar. Aguarde ao menos um minuto entre tentativas e respeite a pausa indicada.</p>
+    <p class="section-description">País e ano confirmados determinam a entrada na descoberta. Nenhuma visualização, avaliação ou autorização de treino é criada. A consulta geral também cobre gêneros não escolhidos.</p>
     <p class="section-description">Abrir esta tela e reler os dados locais não inicia atualização nem acompanha o progresso automaticamente.</p>
     </aside>
     </div>
+    @if (p.coverage; as c) {
+      <section class="catalog-coverage" aria-labelledby="catalog-coverage-heading">
+        <h2 id="catalog-coverage-heading">Cobertura local</h2>
+        <p>{{ c.metadata }} obras com metadados; {{ c.outsidePool }} fora do conjunto de descoberta. Esses totais incluem buscas e importações anteriores.</p>
+        <dl class="viewing-facts">
+          <div><dt>País e ano elegíveis</dt><dd>{{ c.eligible }}</dd></div>
+          <div><dt>País pendente</dt><dd>{{ c.pendingCountry }}</dd></div>
+          <div><dt>Ano pendente ou conflitante</dt><dd>{{ c.pendingYear }}</dd></div>
+          <div><dt>País bloqueado</dt><dd>{{ c.blockedCountry }}</dd></div>
+          <div><dt>Anterior a 1985</dt><dd>{{ c.blockedYear }}</dd></div>
+          <div><dt>Com gêneros / tipos</dt><dd>{{ c.withGenres }} / {{ c.withTypes }}</dd></div>
+          <div><dt>Com imagem salva</dt><dd>{{ c.withArtwork }}</dd></div>
+        </dl>
+        <p class="section-description">Disponibilidade BR é consultada separadamente. Sinopses e trailers ainda não são coletados. Mais metadados não significam mais avaliações para treino.</p>
+      </section>
+    }
+    <section class="catalog-runs" aria-labelledby="catalog-runs-heading">
+      <h2 id="catalog-runs-heading">Consultas recentes</h2>
+      <p class="section-description">Até 20 execuções do Wikidata. Os números registram os resultados de cada execução. O total de páginas restantes é desconhecido até a fonte encerrar a consulta; esgotar uma consulta não significa importar todos os filmes existentes.</p>
+      @for (run of p.runs; track run.id) {
+        <details class="catalog-run" [open]="$first">
+          <summary>{{ scopeLabel(run.scope) }} · {{ runState(run.state) }} · {{ run.pages }} página(s)</summary>
+          <p>Atualizada em {{ run.updatedAt | date:'dd/MM/yyyy, HH:mm:ss':'UTC' }} (UTC).</p>
+          <dl class="viewing-facts">
+            <div><dt>Recebidos / identidades únicas</dt><dd>{{ run.received }} / {{ run.uniqueReceived }}</dd></div>
+            <div><dt>Verificados e salvos</dt><dd>{{ run.verified }}</dd></div>
+            <div><dt>Adicionados à descoberta</dt><dd>{{ run.added }}</dd></div>
+            <div><dt>Elegíveis nesta execução</dt><dd>{{ run.ready }}</dd></div>
+            <div><dt>Identidade pendente</dt><dd>{{ run.pendingIdentity }}</dd></div>
+            <div><dt>País / ano pendentes</dt><dd>{{ run.pendingCountry }} / {{ run.pendingYear }}</dd></div>
+            <div><dt>País / ano bloqueados</dt><dd>{{ run.blockedCountry }} / {{ run.blockedYear }}</dd></div>
+          </dl>
+          @if (run.state === 'PARTIAL' || run.state === 'FAILED') { <p>Próxima continuação: {{ run.nextOffset }}. Escolha {{ scopeLabel(run.scope) }} acima para retomar.</p> }
+          @if (run.state === 'LIMITED') { <p class="cache-warning">A consulta chegou ao limite de 10.000 resultados. Outros filmes podem existir; escolha outro gênero para ampliar o recorte.</p> }
+          @if (run.retryAt) { <p class="cache-warning">Retome após {{ run.retryAt | date:'dd/MM/yyyy, HH:mm:ss':'UTC' }} (UTC). A pausa vale para todos os escopos.</p> }
+        </details>
+      } @empty { <p>Nenhuma consulta com progresso salvo. Seu catálogo atual foi preservado.</p> }
+    </section>
     <a class="text-action" routerLink="/recommendations">Voltar à descoberta</a>
   }
   @if (search(); as result) {

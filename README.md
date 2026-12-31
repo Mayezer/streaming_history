@@ -4,7 +4,9 @@ Streaming History is a local movie diary and recommendation app by **Mayezer San
 
 [Run locally](#run-locally) · [Recommendation rules](#recommendation-rules) · [Verification](#verification-and-performance) · [Recovery](#backup-and-recovery) · [Project map](#project-map-and-documentation)
 
-**EVO-R05 · Saved film images beside their titles.** Each film uses its own locally saved poster or associated image across page reloads. Existing cover slots share the same verified film association. Metadata updates also save permitted artwork. There is no separate image panel or search button. Wikimedia coverage is partial; missing images retain the local clapperboard fallback.
+**EVO-R06 · Resumable catalog growth.** Discovery imports now keep a durable cursor per general or genre scope. Each explicit action saves up to five pages, preserves earlier progress on failure and reports actual coverage, pending identities and country/year exclusions. Brazil subscription intake supports bounded collection and growing checkpoints. No live personal import is performed by upgrading.
+
+**Saved film images beside their titles.** Each film uses its own locally saved poster or associated image across page reloads. Existing cover slots share the same verified film association. Metadata updates also save permitted artwork. There is no separate image panel or search button. Wikimedia coverage is partial; missing images retain the local clapperboard fallback.
 
 **Editable genre preferences.** Choose your preferred genres in **Modelo de recomendações**. The six initial choices guide sparse-history suggestions and gradually yield to explicit ratings. Preferences, ratings and viewing activity remain separate.
 
@@ -21,7 +23,7 @@ Streaming History is a local movie diary and recommendation app by **Mayezer San
 - **Netflix import** lets you upload viewing-history CSV, review uncertain identities and overlap decisions, and resume interrupted batches with provenance retained.
 - **Discovery and rewatch** show separate rankings, signed score contributions, changes in position, interest controls, dismissals and locally cached availability.
 - **Film artwork** uses verified Wikidata associations, licensed Wikimedia Commons images, private local files and same-origin delivery. No API key is required.
-- **Wikidata catalog** lets you search public identities and confirm associations without replacing personal titles or merging films by title.
+- **Wikidata catalog** supports reviewed identities and resumable discovery ingestion by general/genre scope, with durable page checkpoints, coverage and exclusion counts. Personal titles remain independent.
 - **Brazil availability** offers optional, on-demand provider lookup with source, modality, dates and coverage limits.
 - **Local recommendations** use the content baseline or a versioned Ridge model. Python and Java share a scoring policy. Automatic learning requires explicit consent.
 - **Statistics** include period filters and annual/genre distributions with exact text tables.
@@ -109,6 +111,22 @@ The interface draws on [Animate.css](https://github.com/animate-css/animate.css)
 | `/app/recommendations/comparison`, `/app/recommendations/training` | Strategy comparison and training preparation |
 | `/app/data`, `/app/data/restore` | Export and restoration preview |
 
+### Catalog growth and progress
+
+Open **Mais → Atualizar catálogo de descoberta** and select the general catalog or a known genre. **Atualizar candidatos no Wikidata** processes up to five pages of twenty entries and resumes the saved source continuation. A fresh run requires the explicit checkbox and preserves the local catalog. The general scope includes genres outside your declared preferences.
+
+Each page saves independently. Later failures retain earlier pages; retry after the displayed pause. Runs distinguish partial progress, exhausted queries, the 10,000-result query limit and failures. Remaining pages stay unknown until the source ends the query. Results can change between source requests; no count represents all existing films. Verified country/year evidence and existing activity determine discovery eligibility.
+
+**Cobertura local** reports metadata, outside-pool records, pending/blocked country and year, genres, film types and saved image associations. Recent runs show received and unique IDs, verified metadata and discovery additions. These totals do not create ratings or establish recommendation quality. Synopsis and trailers remain future work.
+
+The private BR collector now defaults to five new pages per invocation and accepts `--max-pages 1` through `50`. Audit saved progress without a key, HTTP or database changes:
+
+```bash
+python3 scripts/import-streaming-catalog.py --directory "$PRIVATE_CHECKPOINT_DIRECTORY" --audit
+```
+
+A separately authorized intake resumes exact-ID matching and database ingestion from compatible checkpoints. Growing manifests must preserve previous verified mappings; legacy checkpoints first require their original manifest. Country/year-eligible unseen works enter discovery without creating activity or consent. Keep checkpoints private and retain them separately from the database backup.
+
 ## Architecture and stack
 
 ```text
@@ -127,7 +145,7 @@ The Java monolith groups code by capability. Explicit `/api/frontend/` contracts
 |---|---|
 | Java / Spring Boot | Java 25; Boot 4.1.2 with BOM-managed dependencies |
 | Build | Gradle Wrapper 9.8.2, Groovy DSL |
-| Database | PostgreSQL 18.3 through Docker Compose; Flyway V1–V14 |
+| Database | PostgreSQL 18.3 through Docker Compose; Flyway V1–V16 |
 | Frontend | Angular 22.3.4; CLI/build 22.3.2; TypeScript 6.0.3; RxJS 7.8.2 |
 | Build runtime | Node 22.23.4 in `frontend/.nvmrc`; npm 10+ |
 | Verification | JUnit/Spring, real PostgreSQL/HTTP, Python unittest, Playwright 1.58.2/Chromium |
@@ -274,7 +292,7 @@ Omit `--calibrate` to use the standard grouped protocol. Both paths write inacti
 
 The portable file omits unresolved import rows and suppressed origins. It rebuilds batch summaries from retained items, substitutes current film titles for raw import text and assigns a separate batch fingerprint. Reimporting the source CSV can open a new batch. Check overlaps before confirming any new sessions. Use the database dump to preserve the entire import ledger.
 
-Validate the personal JSON in a separate installation with an empty database, including caches and any edited preference profile. The untouched initial preference row is allowed. Older files without a profile keep the six initial genres. The server retains the validated bytes for ten minutes, rechecks emptiness and restores all collections in one transaction after confirmation. An occupied destination returns HTTP 409. Limits are 50,000,000 bytes and 100,000 records per collection. Models, learning consent, discovery pools, availability caches, datasets and credentials stay outside the portable file.
+Validate the personal JSON in a separate installation with an empty database, including caches and any edited preference profile. The untouched initial preference row is allowed. Older files without a profile keep the six initial genres. The server retains the validated bytes for ten minutes, rechecks emptiness and restores all collections in one transaction after confirmation. An occupied destination returns HTTP 409. Limits are 50,000,000 bytes and 100,000 records per collection. Models, learning consent, discovery pools, ingestion runs/checkpoints, availability caches, datasets and credentials stay outside the portable file.
 
 Create a new private PostgreSQL dump from the project root:
 
@@ -297,7 +315,7 @@ Verify the command's exit status. Rehearse restoration into a newly created data
 | `frontend/public/` | Local fonts, licenses and artwork |
 | `frontend/tests/` | Fictional browser scenarios and fixture server |
 | `src/main/java/com/mayezer/streaminghistory/` | Domain capabilities, HTTP adapters and local security |
-| `src/main/resources/db/migration/` | Versioned Flyway migrations through V15 |
+| `src/main/resources/db/migration/` | Versioned Flyway migrations through V16 |
 | `src/main/java/com/mayezer/streaminghistory/media/` | Permitted artwork lookup, image validation and local storage |
 | `src/main/java/com/mayezer/streaminghistory/frontend/LegacyRouteController.java` | Read-only redirects for saved addresses; explicit rejection of retired forms |
 | `src/test/`, `src/integrationTest/` | Fixtures and real database/HTTP verification |
@@ -308,7 +326,7 @@ Verify the command's exit status. Rehearse restoration into a newly created data
 
 The local documentation is in English. Start with `docs/README.md` and `docs/PROJECT-OVERVIEW.md` for the end-to-end workflows. The complete reference lives in `docs/PROJECT.md`. See `docs/MEDIA.md` for artwork sources/storage, `docs/API.md` for HTTP contracts, `docs/REQUIREMENTS.md` for acceptance criteria, `docs/UI-MOTION.md` for interface behavior and `docs/BACKUP.md` for recovery. The evidence index is `docs/verifications-plane/README.md`. These files remain local under the existing Git exclusion for `docs/`. This README is the public guide.
 
-Before planning, implementing or reviewing a new increment, read `docs/INCREMENT-RULES.md` and `docs/AGENTS.md`. The `docs/EVOLUTION.md` roadmap records published EVO-R01 through EVO-R04, the accepted EVO-R05 artwork increment, and remaining work on personal evaluation, catalog coverage, synopsis and trailers.
+Before planning, implementing or reviewing a new increment, read `docs/INCREMENT-RULES.md` and `docs/AGENTS.md`. The `docs/EVOLUTION.md` roadmap records published EVO-R01 through EVO-R05, EVO-R06 resumable catalog ingestion, and remaining personal evaluation, broader source coverage, synopsis and trailer work. `docs/CATALOG.md` describes ingestion, counters, limits and recovery.
 
 ## Delivery and scope
 

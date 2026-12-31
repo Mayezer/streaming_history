@@ -218,7 +218,7 @@ test('pending search rejects duplicate submissions and an uncertain result requi
   await expect(page.getByRole('button', {name: 'Buscar no Wikidata', exact: true})).toBeEnabled(); expect(calls).toBe(1);
 });
 
-const pool: CatalogPool = {total: 18, enabled: true, running: false, attemptedAt: metadata.fetchedAt,
+const pool: CatalogPool = {runs: [], coverage: null, genres: [], total: 18, enabled: true, running: false, attemptedAt: metadata.fetchedAt,
   succeededAt: metadata.fetchedAt, failed: false, stale: true, generatedAt: '2026-12-20T12:30:15Z', csrf};
 
 test('pool refresh only runs on explicit POST and reports source failure while retaining old counts and dates', async ({page}) => {

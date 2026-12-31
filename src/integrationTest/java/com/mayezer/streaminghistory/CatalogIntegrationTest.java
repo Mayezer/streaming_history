@@ -106,7 +106,8 @@ class CatalogIntegrationTest {
         assertThat(ratings.rating(id).scoreTenths()).isZero();
         assertThat(history.summary(id).total()).isOne();
         assertThat(history.viewing(viewing)).isEqualTo(eventBefore);
-        assertThat(repository.snapshot(ID)).isEqualTo(metadataBefore);
+        assertThat(repository.snapshot(ID).orElseThrow().film()).isEqualTo(metadataBefore.orElseThrow().film());
+        assertThat(repository.snapshot(ID).orElseThrow().fetchedAt()).isAfterOrEqualTo(metadataBefore.orElseThrow().fetchedAt());
     }
 
     @Test void failedBulkAssociationRollsBackNewMetadataMovieAndIdentity() {
@@ -223,7 +224,7 @@ class CatalogIntegrationTest {
             jdbc.update("INSERT INTO " + schema + ".personal_rating(movie_id, score_tenths, version) VALUES (?, 0, 0)", movie);
             var before = jdbc.queryForMap("SELECT * FROM " + schema + ".movie WHERE id = ?", movie);
             var flyway = Flyway.configure().dataSource(url, user, password).defaultSchema(schema).schemas(schema).load();
-            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(12);
+            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(13);
             assertThat(flyway.migrate().migrationsExecuted).isZero();
             assertThat(jdbc.queryForMap("SELECT * FROM " + schema + ".movie WHERE id = ?", movie)).isEqualTo(before);
             assertThat(jdbc.queryForObject("SELECT score_tenths FROM " + schema + ".personal_rating WHERE movie_id = ?", Integer.class, movie)).isZero();

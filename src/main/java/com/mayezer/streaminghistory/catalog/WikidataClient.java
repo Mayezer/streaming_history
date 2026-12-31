@@ -52,9 +52,36 @@ public class WikidataClient {
     }
 
     public Search discover(int page) {
-        if (page < 0 || page > 4) throw new HistoryProblem(400, "Página de candidatos inválida.");
+        if (page < 0 || page >= 500) throw new HistoryProblem(400, "Página de candidatos inválida.");
         return searchPage("haswbstatement:P31=Q11424", page, 20);
     }
+
+    public record DiscoveryPage(List<String> ids, List<Film> films, Integer nextOffset) {}
+
+    public DiscoveryPage discoverBatch(String scope, int offset) {
+        if (scope == null || !(scope.equals("ALL") || scope.matches("Q[1-9][0-9]{0,14}"))
+                || offset < 0 || offset >= 10000) throw new HistoryProblem(400, "Escopo ou continuação inválidos.");
+        String query = "haswbstatement:P31=Q11424" + (scope.equals("ALL") ? "" : " haswbstatement:P136=" + scope);
+        var response = get(Map.of("action", "query", "list", "search", "srsearch", query,
+                "srnamespace", "0", "srprop", "", "srlimit", "20", "sroffset", Integer.toString(offset)));
+        var rows = response.path("query").path("search");
+        if (!rows.isArray() || rows.size() > 20) throw unavailable();
+        var ids = new ArrayList<String>();
+        for (var row : rows) {
+            String id = row.path("title").asString("");
+            if (!id.matches("Q[1-9][0-9]{0,14}") || ids.contains(id)) throw unavailable();
+            ids.add(id);
+        }
+        Integer next = null;
+        if (response.has("continue")) {
+            var value = response.path("continue").path("sroffset");
+            if (!value.isIntegralNumber() || value.asLong(-1) <= offset || value.asLong(-1) > 10000) throw unavailable();
+            next = value.asInt();
+        }
+        return new DiscoveryPage(List.copyOf(ids), ids.isEmpty() ? List.of() : films(entities(ids), ids), next);
+    }
+
+    public synchronized Instant retryAt() { return retryAt; }
 
     private Search searchPage(String query, int page, int limit) {
         JsonNode response = get(Map.of("action", "query", "list", "search", "srsearch",

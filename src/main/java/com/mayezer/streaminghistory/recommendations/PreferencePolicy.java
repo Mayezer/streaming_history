@@ -7,10 +7,10 @@ import java.util.TreeMap;
 import com.mayezer.streaminghistory.catalog.CatalogData.Named;
 import tools.jackson.databind.json.JsonMapper;
 
-record PreferencePolicy(String version, String taxonomy, List<String> types, Map<String, String> aliases,
+public record PreferencePolicy(String version, String taxonomy, List<String> types, Map<String, String> aliases,
         Map<String, Double> weights, String transform, String directorLimit, String eligibility, String prior,
         String diversity) {
-    static final PreferencePolicy CURRENT = JsonMapper.builder().build().readValue(
+    public static final PreferencePolicy CURRENT = JsonMapper.builder().build().readValue(
             PreferencePolicy.class.getResourceAsStream("/recommendations/policy.json"), PreferencePolicy.class);
 
     String canonical(String id) { return aliases.getOrDefault(id, id); }
@@ -20,7 +20,7 @@ record PreferencePolicy(String version, String taxonomy, List<String> types, Map
         return (types.contains(canonical) ? "type:" : "genre:") + canonical;
     }
 
-    List<Named> genres(List<Named> source, boolean typesOnly) {
+    public List<Named> genres(List<Named> source, boolean typesOnly) {
         var result = new TreeMap<String, Named>();
         if (source != null) for (Named feature : source) {
             String id = canonical(feature.id());

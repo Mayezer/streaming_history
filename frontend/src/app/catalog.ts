@@ -22,4 +22,15 @@ export interface CatalogAvailability {
 export interface CatalogPool {
   total: number; enabled: boolean; running: boolean; attemptedAt: string | null; succeededAt: string | null;
   failed: boolean; stale: boolean; generatedAt: string; csrf: Csrf;
+  runs: CatalogRun[]; coverage: CatalogCoverage | null; genres: {id: string; label: string}[];
+}
+export interface CatalogRun {
+  id: string; scope: string; queryVersion: string; policyVersion: string; state: 'PARTIAL' | 'COMPLETE' | 'LIMITED' | 'FAILED';
+  nextOffset: number; pages: number; received: number; uniqueReceived: number; verified: number; added: number;
+  pendingIdentity: number; pendingCountry: number; pendingYear: number; blockedCountry: number; blockedYear: number;
+  ready: number; startedAt: string; updatedAt: string; retryAt: string | null;
+}
+export interface CatalogCoverage {
+  metadata: number; outsidePool: number; eligible: number; pendingCountry: number; pendingYear: number;
+  blockedCountry: number; blockedYear: number; withGenres: number; withTypes: number; withArtwork: number;
 }

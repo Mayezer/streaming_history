@@ -16,7 +16,10 @@ public final class FrontendCatalog {
     public record Detail(String id, Metadata metadata, UUID localId, HistoryData.Movie target,
             boolean enabled, String warning, FrontendMovie.Csrf csrf) {}
     public record Pool(int total, boolean enabled, boolean running, Instant attemptedAt, Instant succeededAt,
-            boolean failed, boolean stale, Instant generatedAt, FrontendMovie.Csrf csrf) {}
+            boolean failed, boolean stale, Instant generatedAt, FrontendMovie.Csrf csrf,
+            List<com.mayezer.streaminghistory.catalog.CatalogIngestionRepository.Run> runs,
+            com.mayezer.streaminghistory.catalog.CatalogIngestionRepository.Coverage coverage,
+            List<com.mayezer.streaminghistory.catalog.CatalogData.Named> genres) {}
     public record Offer(String service, String modality, String addon, String link, Instant expiresAt) {}
     public record Availability(String id, boolean enabled, boolean stale, String warning, boolean known,
             boolean identityKnown, List<Offer> offers, Instant fetchedAt, Instant expiresAt, Instant attemptedAt,

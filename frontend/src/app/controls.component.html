@@ -132,7 +132,7 @@
       <p [appReleaseYearNote]="report.pool"></p>
       <p class="detail">Comparação gerada em (UTC): {{ report.pool.generatedAt | date:'dd/MM/yyyy HH:mm:ss':'+0000':'pt' }}.</p>
       @if (!report.pool.refresh) { <p>O conjunto não tem registro de atualização externa.</p> }
-      @if (report.pool.refresh?.succeededAt) { <p class="detail">Última atualização completa (UTC): {{ report.pool.refresh?.succeededAt | date:'dd/MM/yyyy HH:mm:ss':'+0000':'pt' }}.</p> }
+      @if (report.pool.refresh?.succeededAt) { <p class="detail">Última página salva (UTC): {{ report.pool.refresh?.succeededAt | date:'dd/MM/yyyy HH:mm:ss':'+0000':'pt' }}.</p> }
       @if (report.pool.refresh?.failed) { <p class="cache-warning">A última consulta ao catálogo falhou; o conjunto anterior foi preservado.</p> }
       @if (report.pool.stale) { <p class="cache-warning">Conjunto desatualizado; a cobertura é parcial.</p> }
       @if (report.pool.unresolved) { <p><a routerLink="/imports">{{ report.pool.unresolved }} itens de importação aguardam conciliação.</a></p> }

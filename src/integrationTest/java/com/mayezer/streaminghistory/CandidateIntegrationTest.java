@@ -65,6 +65,7 @@ class CandidateIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired Environment env;
     @Autowired Stub client;
+    @Autowired CatalogIngestionRepository ingestion;
     @Value("${local.server.port}") int port;
     final List<UUID> movies = new ArrayList<>();
     final String scope = "candidates-" + UUID.randomUUID();
@@ -79,11 +80,12 @@ class CandidateIntegrationTest {
         List<List<Film>> pages;
         int failurePage;
         int requests;
-        @Override public Search discover(int page) {
+        @Override public DiscoveryPage discoverBatch(String scope, int offset) {
+            int page = offset / 20;
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
             requests++;
             if (page == failurePage) throw new HistoryProblem(503, "SECRET-UPSTREAM-DATA");
-            return new Search(pages.get(page), page + 1 < pages.size());
+            return new DiscoveryPage(pages.get(page).stream().map(Film::id).toList(), pages.get(page), page + 1 < pages.size() ? offset + 20 : null);
         }
     }
 
@@ -93,10 +95,12 @@ class CandidateIntegrationTest {
         client.requests = 0;
         jdbc.update("DELETE FROM candidate_pool");
         jdbc.update("DELETE FROM candidate_refresh");
+        jdbc.update("DELETE FROM catalog_ingestion_run");
     }
     @AfterEach void cleanup() {
         jdbc.update("DELETE FROM candidate_pool");
         jdbc.update("DELETE FROM candidate_refresh");
+        jdbc.update("DELETE FROM catalog_ingestion_run");
         jdbc.update("DELETE FROM import_item WHERE batch_id IN (SELECT id FROM import_batch WHERE source_scope = ?)", scope);
         jdbc.update("DELETE FROM import_batch WHERE source_scope = ?", scope);
         jdbc.update("DELETE FROM import_scope WHERE code = ?", scope);
@@ -120,7 +124,7 @@ class CandidateIntegrationTest {
                 null, null, null, Precision.DATE, null, completion, false));
     }
     List<String> ids() { return service.pool().items().stream().map(item -> item.snapshot().film().id()).toList(); }
-    void allowRefresh() { jdbc.update("UPDATE candidate_refresh SET attempted_at = attempted_at - interval '2 minutes', succeeded_at = succeeded_at - interval '2 minutes'"); }
+    void allowRefresh() { jdbc.update("UPDATE catalog_ingestion_run SET retry_at = NULL"); jdbc.update("UPDATE candidate_refresh SET attempted_at = attempted_at - interval '2 minutes', succeeded_at = succeeded_at - interval '2 minutes'"); }
 
     void features(int n, Named genre) {
         var film = new Film("Q" + n, "Fictício " + n, null, 2026, null, null, List.of(genre), List.of(), 2, new ProductionCountries(List.of("Q155"), true));
@@ -486,17 +490,17 @@ class CandidateIntegrationTest {
                 .andExpect(content().string(containsString("\"unresolved\":1")));
     }
 
-    @Test void failedSecondPagePreservesCacheAndPoolAndSuccessfulEmptyRefreshIsDistinct() throws Exception {
+    @Test void failedSecondPageRetainsCommittedPagesAndEmptyRunDoesNotEraseThePool() throws Exception {
         service.refresh();
         var old = service.pool();
         var cache = catalog.snapshot("Q980001");
         allowRefresh();
         client.pages = List.of(List.of(film(980006)), List.of(film(980007)));
         client.failurePage = 1;
-        service.refresh();
-        assertThat(service.pool().items()).isEqualTo(old.items());
+        service.refresh("ALL", true);
+        assertThat(service.pool().items()).hasSize(old.items().size() + 1);
         assertThat(catalog.snapshot("Q980001")).isEqualTo(cache);
-        assertThat(catalog.snapshot("Q980006")).isEmpty();
+        assertThat(catalog.snapshot("Q980006")).isPresent();
         assertThat(service.pool().refresh().errorCode()).isEqualTo("SOURCE_UNAVAILABLE");
         mvc.perform(get("/api/frontend/recommendations")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("\"failed\":true")))
@@ -504,8 +508,8 @@ class CandidateIntegrationTest {
         allowRefresh();
         client.failurePage = -1;
         client.pages = List.of(List.of());
-        service.refresh();
-        assertThat(service.pool().items()).isEmpty();
+        service.refresh("ALL", true);
+        assertThat(service.pool().items()).hasSize(old.items().size() + 1);
         assertThat(service.pool().refresh().errorCode()).isNull();
         assertThat(service.pool().refresh().succeededAt()).isNotNull();
         assertThat(catalog.snapshot("Q980001")).isEqualTo(cache);
@@ -532,6 +536,82 @@ class CandidateIntegrationTest {
         assertThat(service.pool().refresh().errorCode()).isEqualTo("SOURCE_UNAVAILABLE");
     }
 
+    @Test void ingestionResumesAfterOneHundredAndReplaysWithoutDuplicatesOrActivity() {
+        client.pages = java.util.stream.IntStream.range(0, 8).mapToObj(page -> java.util.stream.IntStream.range(0, 20)
+                .mapToObj(i -> film(980100 + page * 20 + i)).toList()).toList();
+        service.refresh();
+        var first = ingestion.recent().getFirst();
+        assertThat(first.pages()).isEqualTo(5);
+        assertThat(first.nextOffset()).isEqualTo(100);
+        assertThat(first.state()).isEqualTo("PARTIAL");
+        assertThat(service.pool().total()).isEqualTo(100);
+        allowRefresh();
+        service.refresh();
+        var finished = ingestion.find(first.id());
+        assertThat(finished.state()).isEqualTo("COMPLETE");
+        assertThat(finished.verified()).isEqualTo(160);
+        assertThat(finished.added()).isEqualTo(160);
+        assertThat(service.pool().total()).isEqualTo(160);
+        allowRefresh(); service.refresh();
+        assertThat(client.requests).isEqualTo(8);
+        service.refresh("ALL", true);
+        assertThat(service.pool().total()).isEqualTo(160);
+        assertThat(ingestion.recent().getFirst().added()).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM movie_external_identity WHERE external_id BETWEEN 'Q980100' AND 'Q980259'", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM viewing_event v JOIN movie_external_identity e ON e.movie_id = v.movie_id WHERE e.external_id BETWEEN 'Q980100' AND 'Q980259'", Integer.class)).isZero();
+    }
+
+    @Test void ingestionKeepsPendingAndBlockedCountsAndReconcilesOnlyByVerifiedIdentity() {
+        var india = new Film("Q980003", "Fictício", null, 2026, null, null, List.of(), List.of(), 1,
+                new ProductionCountries(List.of("Q155", "Q668"), true));
+        var missing = new Film("Q980004", "Fictício", null, null, null, null, List.of(), List.of(), 1,
+                new ProductionCountries(List.of("Q155"), true));
+        var old = new Film("Q980005", "Fictício", null, 1984, null, null, List.of(), List.of(), 1,
+                new ProductionCountries(List.of("Q155"), true));
+        client.pages = List.of(List.of(film(980001), film(980001), india, missing, old));
+        service.refresh();
+        var run = ingestion.recent().getFirst();
+        assertThat(run.received()).isEqualTo(5);
+        assertThat(run.uniqueReceived()).isEqualTo(4);
+        assertThat(run.blockedCountry()).isOne();
+        assertThat(run.blockedYear()).isOne();
+        assertThat(run.pendingYear()).isOne();
+        assertThat(run.added()).isOne();
+        assertThat(ids()).containsExactly("Q980001");
+        assertThat(ingestion.coverage().metadata()).isGreaterThanOrEqualTo(4);
+    }
+
+    @Test void pageTransactionRollsBackMetadataMembershipAndCursorTogether() {
+        var now = Instant.now();
+        var run = ingestion.begin("ALL", false, now);
+        var invalid = new Film("invalid-id", "Fictício", null, 2026, null, null, List.of(), List.of(), 1,
+                new ProductionCountries(List.of("Q155"), true));
+        assertThatThrownBy(() -> ingestion.commitPage(run, new WikidataClient.DiscoveryPage(
+                List.of("Q980001", "invalid-id"), List.of(film(980001), invalid), 20), now)).isInstanceOf(DataIntegrityViolationException.class);
+        assertThat(ingestion.find(run.id()).pages()).isZero();
+        assertThat(catalog.snapshot("Q980001")).isEmpty();
+        assertThat(service.pool().total()).isZero();
+        assertThatThrownBy(() -> ingestion.begin("ALL", false, now.plusSeconds(61))).isInstanceOf(HistoryProblem.class);
+        ingestion.release(run.id());
+        ingestion.fail(run.id(), now.plusSeconds(3600), now);
+        assertThatThrownBy(() -> ingestion.begin("Q157443", true, now.plusSeconds(120))).isInstanceOf(HistoryProblem.class);
+    }
+
+    @Test void brImporterEnrichesExistingIdentityAddsEligibleCandidatesAndPreservesThePersonalTitle() {
+        var transaction = new org.springframework.transaction.support.TransactionTemplate(
+                new org.springframework.jdbc.datasource.DataSourceTransactionManager(jdbc.getDataSource()));
+        var film = film(980001);
+        var first = CatalogBulkImport.importCandidate(new CatalogRepository(jdbc), jdbc, transaction, film);
+        movies.add(first.movieId());
+        jdbc.update("UPDATE movie SET user_title = 'Meu título fictício' WHERE id = ?", first.movieId());
+        var repeat = CatalogBulkImport.importCandidate(new CatalogRepository(jdbc), jdbc, transaction, film);
+        assertThat(first.added()).isTrue(); assertThat(repeat.added()).isFalse();
+        assertThat(repeat.movieId()).isEqualTo(first.movieId());
+        assertThat(history.movie(first.movieId()).title()).isEqualTo("Meu título fictício");
+        assertThat(service.pool().total()).isOne();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM viewing_event WHERE movie_id = ?", Integer.class, first.movieId())).isZero();
+    }
+
     @Test void realHttpCommandRequiresCsrfAndReturnsThePersistedLocalResult() throws Exception {
         try (var http = HttpClient.newBuilder().cookieHandler(new CookieManager()).connectTimeout(Duration.ofSeconds(5)).build()) {
             String base = "http://127.0.0.1:" + port;
@@ -546,6 +626,22 @@ class CandidateIntegrationTest {
             assertThat(response.body()).contains("\"total\":5");
             assertThat(ids()).hasSize(5);
         }
+    }
+
+    @Test void upgradeV16PreservesExistingTablesAndStartsWithoutFabricatedProgress() {
+        String schema = "ingestion_migration_" + UUID.randomUUID().toString().replace("-", "");
+        String url = env.getRequiredProperty("spring.datasource.url"), user = env.getRequiredProperty("spring.datasource.username"), password = env.getRequiredProperty("spring.datasource.password");
+        try {
+            Flyway.configure().dataSource(url, user, password).defaultSchema(schema).schemas(schema).target("15").load().migrate();
+            jdbc.update("INSERT INTO " + schema + ".movie(id,user_title) VALUES (?, 'Anterior fictício')", UUID.randomUUID());
+            var tables = jdbc.queryForList("SELECT tablename FROM pg_tables WHERE schemaname = ? AND tablename != 'flyway_schema_history' ORDER BY tablename", String.class, schema);
+            var before = tables.stream().map(table -> jdbc.queryForList("SELECT * FROM " + schema + "." + table)).toList();
+            var upgrade = Flyway.configure().dataSource(url, user, password).defaultSchema(schema).schemas(schema).load();
+            assertThat(upgrade.migrate().migrationsExecuted).isOne();
+            assertThat(upgrade.migrate().migrationsExecuted).isZero();
+            assertThat(tables.stream().map(table -> jdbc.queryForList("SELECT * FROM " + schema + "." + table)).toList()).isEqualTo(before);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + ".catalog_ingestion_run", Integer.class)).isZero();
+        } finally { jdbc.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE"); }
     }
 
     @Test void upgradeV6PreservesPersonalDataAndProvenanceAndStartsWithNoFabricatedPool() {

@@ -110,10 +110,10 @@ class FrontendCatalogWebTest {
     }
     @Test void poolReadNeverRefreshesAndExplicitPostDelegatesExistingService() throws Exception {
         mvc.perform(get(BASE + "update")).andExpect(status().isOk());
-        verify(candidates, never()).refresh();
+        verify(candidates, never()).refresh(anyString(), anyBoolean());
         mvc.perform(post(BASE + "update").with(csrf()).contentType(TYPE)).andExpect(status().isOk());
-        verify(candidates).refresh();
-        doThrow(new HistoryProblem(429, "Aguarde um minuto entre tentativas.")).when(candidates).refresh();
+        verify(candidates).refresh("ALL", false);
+        doThrow(new HistoryProblem(429, "Aguarde um minuto entre tentativas.")).when(candidates).refresh("ALL", false);
         mvc.perform(post(BASE + "update").with(csrf()).contentType(TYPE)).andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.message").value("Aguarde um minuto entre tentativas."));
     }

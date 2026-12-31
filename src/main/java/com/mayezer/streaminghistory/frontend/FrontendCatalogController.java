@@ -25,8 +25,9 @@ public class FrontendCatalogController {
     @GetMapping("/catalog/update")
     FrontendCatalog.Pool pool(CsrfToken token) { return forms.pool(csrf(token)); }
     @PostMapping(value = "/catalog/update", consumes = "application/x-www-form-urlencoded")
-    FrontendCatalog.Pool refreshPool(CsrfToken token) {
-        candidates.refresh(); return forms.pool(csrf(token));
+    FrontendCatalog.Pool refreshPool(@RequestParam(defaultValue = "ALL") String scope,
+            @RequestParam(defaultValue = "false") boolean restart, CsrfToken token) {
+        candidates.refresh(scope, restart); return forms.pool(csrf(token));
     }
     @GetMapping("/catalog/search")
     FrontendCatalog.Search search(@RequestParam(defaultValue = "") String title, @RequestParam(required = false) Integer year,

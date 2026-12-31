@@ -152,11 +152,11 @@
       @if (!rewatch) {
         <p>{{ report.pool.total | number:'1.0-0':'pt' }} filme(s) no conjunto; {{ report.pool.eligible | number:'1.0-0':'pt' }} candidato(s) após exclusões.</p>
         @if (!report.pool.refresh) { <p>Nenhuma atualização realizada. Use os controles de descoberta para buscar candidatos fora do histórico.</p> }
-        @else { <p>Última tentativa: {{ report.pool.refresh.attemptedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC).</p>@if (report.pool.refresh.succeededAt) { <p>Última atualização completa: {{ report.pool.refresh.succeededAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC).</p> }@if (report.pool.refresh.failed) { <p class="cache-warning" role="status">Fonte indisponível na última tentativa. Conjunto e metadados anteriores preservados; não há garantia de atualização.</p> } }
+        @else { <p>Última tentativa: {{ report.pool.refresh.attemptedAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC).</p>@if (report.pool.refresh.succeededAt) { <p>Última página salva: {{ report.pool.refresh.succeededAt | date:'dd/MM/yyyy, HH:mm:ss':'+0000':'pt' }} (UTC).</p> }@if (report.pool.refresh.failed) { <p class="cache-warning" role="status">Fonte indisponível na última tentativa. Conjunto e metadados anteriores preservados; não há garantia de atualização.</p> } }
         @if (report.pool.stale) { <p class="cache-warning">Conjunto desatualizado. Dados CC0 anteriores continuam disponíveis; confira as datas.</p> }
         @if (!report.catalogEnabled) { <p>Catálogo externo desativado. A consulta aos candidatos locais continua disponível.</p> }
         @if (report.refreshRunning) { <p role="status">Atualização em andamento. O conjunto anterior continua disponível; atualize a lista local ao terminar.</p> }
-        <p>Fonte: <a href="https://www.wikidata.org/wiki/Wikidata:Licensing" rel="noreferrer">Wikidata, dados estruturados CC0</a>. Até 100 filmes por atualização externa; cobertura parcial, sem medida de popularidade.</p>
+        <p>Fonte: <a href="https://www.wikidata.org/wiki/Wikidata:Licensing" rel="noreferrer">Wikidata, dados estruturados CC0</a>. Até 5 páginas por ação, com retomada do progresso salvo; cobertura parcial, sem medida de popularidade.</p>
         <a class="text-action" routerLink="/catalog/update">Abrir controles de descoberta<app-icon name="arrow"/></a>
       } @else { <p>{{ report.pool.total | number:'1.0-0':'pt' }} filme(s) avaliado(s) ou com atividade e metadados locais.</p> }
       <p>Filmes vistos sem identidade Wikidata e itens ainda não conciliados podem aparecer na descoberta; títulos iguais não comprovam a mesma obra.</p>

@@ -22,17 +22,22 @@ public class FrontendCatalogService {
     private final AvailabilityService availability;
     private final CandidateRepository candidates;
     private final CandidateService discovery;
+    private final com.mayezer.streaminghistory.catalog.CatalogIngestionRepository ingestion;
+    private final com.mayezer.streaminghistory.recommendations.GenrePreferenceService preferences;
     public FrontendCatalogService(CatalogService catalog, HistoryService history, AvailabilityService availability,
-            CandidateRepository candidates, CandidateService discovery) {
+            CandidateRepository candidates, CandidateService discovery,
+            com.mayezer.streaminghistory.catalog.CatalogIngestionRepository ingestion,
+            com.mayezer.streaminghistory.recommendations.GenrePreferenceService preferences) {
         this.catalog = catalog; this.history = history; this.availability = availability;
         this.candidates = candidates; this.discovery = discovery;
+        this.ingestion = ingestion; this.preferences = preferences;
     }
     public Pool pool(FrontendMovie.Csrf csrf) {
         var pool = candidates.pool(); var refresh = pool.refresh();
         return new Pool(pool.total(), discovery.enabled(), discovery.running(), refresh == null ? null : refresh.attemptedAt(),
                 refresh == null ? null : refresh.succeededAt(), refresh != null && refresh.errorCode() != null,
                 refresh != null && refresh.succeededAt() != null && !refresh.succeededAt().plusSeconds(86400).isAfter(pool.generatedAt()),
-                pool.generatedAt(), csrf);
+                pool.generatedAt(), csrf, ingestion.recent(), ingestion.coverage(), preferences.state().options());
     }
     public Search search(String title, Integer year, int page, UUID target, FrontendMovie.Csrf csrf, CatalogData.Results response) {
         var cached = catalog.cachedSearch(title, year, page);

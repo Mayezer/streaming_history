@@ -46,11 +46,11 @@ class FrontendCatalogIntegrationTest {
 
     @BeforeEach void isolate() {
         assertThat(jdbc.queryForObject("SELECT current_database()", String.class)).isIn("streaming_history_test", "streaming_history_ci");
-        clear(); when(provider.enabled()).thenReturn(true);
+        clear(); when(provider.enabled()).thenReturn(true); when(wikidata.retryAt()).thenReturn(Instant.MIN);
     }
     @AfterEach void clear() {
         reset(wikidata, provider);
-        jdbc.execute("TRUNCATE movie, catalog_metadata, watch_availability, candidate_refresh, recommendation_model CASCADE");
+        jdbc.execute("TRUNCATE movie, catalog_metadata, watch_availability, candidate_refresh, catalog_ingestion_run, recommendation_model CASCADE");
         jdbc.update("UPDATE recommendation_learning SET enabled = false WHERE singleton");
     }
     void seed() { seed(FILM, Instant.now()); }
@@ -214,22 +214,22 @@ class FrontendCatalogIntegrationTest {
     @Test void explicitPoolRefreshDelegatesExistingLimitsAndPreservesPriorPoolOnFailureWithoutConsumption() throws Exception {
         var client = client(); String path = BASE + "update", token = token(client, path);
         assertThat(forms.pool(CSRF).total()).isZero(); verifyNoInteractions(wikidata);
-        when(wikidata.discover(0)).thenAnswer(call -> {
+        when(wikidata.discoverBatch("ALL", 0)).thenAnswer(call -> {
             assertThat(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
-            return new WikidataClient.Search(List.of(FILM), false);
+            return new WikidataClient.DiscoveryPage(List.of(ID), List.of(new Film(ID, FILM.title(), null, 2026, null, null, List.of(), List.of(), Long.parseLong(REVISION), new ProductionCountries(List.of("Q155"), true))), null);
         });
         assertThat(post(client, path, null, "").statusCode()).isEqualTo(403);
         assertThat(post(client, path, token, "").statusCode()).isEqualTo(200);
         assertThat(forms.pool(CSRF).total()).isOne(); assertThat(forms.pool(CSRF).failed()).isFalse();
         var before = metadata.snapshot(ID).orElseThrow();
         jdbc.update("UPDATE candidate_refresh SET attempted_at = attempted_at - interval '2 minutes'");
-        when(wikidata.discover(0)).thenThrow(new HistoryProblem(503, "Fonte indisponível fictícia"));
-        assertThat(post(client, path, token, "").statusCode()).isEqualTo(200);
+        when(wikidata.discoverBatch("ALL", 0)).thenThrow(new HistoryProblem(503, "Fonte indisponível fictícia"));
+        assertThat(post(client, path, token, "restart=true").statusCode()).isEqualTo(200);
         assertThat(forms.pool(CSRF).failed()).isTrue(); assertThat(forms.pool(CSRF).total()).isOne();
         assertThat(metadata.snapshot(ID).orElseThrow()).isEqualTo(before);
         assertThat(post(client, path, token, "").statusCode()).isEqualTo(429);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM movie", Long.class)).isZero();
-        verify(wikidata, times(2)).discover(0); verifyNoMoreInteractions(wikidata);
+        verify(wikidata, times(2)).discoverBatch("ALL", 0); verify(wikidata).retryAt(); verifyNoMoreInteractions(wikidata);
     }
 
 }

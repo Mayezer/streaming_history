@@ -42,6 +42,11 @@ export class CatalogComponent {
   readonly movieId = signal('');
   readonly page = signal('0');
   readonly rewatch = signal(false);
+  readonly scope = signal('ALL');
+  runState(state: string): string {
+    return ({PARTIAL: 'Parcial — há continuação', COMPLETE: 'Consulta esgotada', LIMITED: 'Limite da consulta atingido', FAILED: 'Interrompida — retome após a pausa'} as Record<string, string>)[state] ?? state;
+  }
+  scopeLabel(scope: string): string { return scope === 'ALL' ? 'Catálogo geral' : this.pool()?.genres.find(g => g.id === scope)?.label ?? scope; }
 
   constructor() {
     combineLatest([this.route.data, this.route.paramMap, this.route.queryParamMap, this.refresh.pipe(startWith(undefined))]).pipe(
@@ -61,6 +66,7 @@ export class CatalogComponent {
           ? 'movies/' + id + '/catalog' : this.mode() === 'availability' ? 'recommendations/' + id + '/availability' : 'catalog/' + id);
         let options = new HttpParams();
         if (this.mode() === 'search') options = this.searchParams();
+        else if (this.mode() === 'pool') this.scope.set(query.get('scope') ?? this.scope());
         else if (this.mode() === 'detail' && this.movieId()) options = options.set('movieId', this.movieId());
         const intent = this.searchIntent; this.searchIntent = null;
         const external = this.mode() === 'search' && intent?.query === this.searchParams().toString();
