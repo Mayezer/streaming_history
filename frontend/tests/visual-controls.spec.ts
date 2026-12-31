@@ -106,7 +106,7 @@ for (const mode of ['model', 'training', 'comparison']) test(`${mode} keeps labe
     await page.evaluate(() => scrollTo(0, 0));
     await page.screenshot({ path: `test-results/visual-controls/${mode}-${width}.png`, fullPage: true, animations: 'disabled' });
   }
-  await passive(page, observed, widths.length);
+  await passive(page, observed, mode === 'comparison' ? widths.length * 7 : widths.length);
 });
 
 test('long literal titles and versions preserve identities with unavailable fonts and covers', async ({ page }) => {
@@ -127,7 +127,7 @@ test('long literal titles and versions preserve identities with unavailable font
       expect(await el.evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
-  await passive(page, observed, 6);
+  await passive(page, observed, 15);
 });
 
 test('no labels and blocked partitions remain zero while absent model has no invented evaluation', async ({ page }) => {
@@ -190,7 +190,7 @@ test('keyboard reaches separate confirmations and scrolls metrics above the forc
   await table.focus(); await page.keyboard.press('ArrowRight');
   await expect.poll(() => table.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
   await page.screenshot({ path: 'test-results/visual-controls/keyboard-320.png', animations: 'disabled' });
-  await passive(page, observed, 2);
+  await passive(page, observed, 8);
 });
 
 test('loading and failure retain manual recovery on the narrow comparison screen', async ({ page }) => {
@@ -203,5 +203,5 @@ test('loading and failure retain manual recovery on the narrow comparison screen
   await page.unroute('**/api/frontend/recommendations/comparison');
   await page.getByRole('button', { name: 'Tentar novamente', exact: true }).click();
   await expect(page.locator('.comparison-strategy')).toHaveCount(3);
-  await passive(page, observed, 2);
+  await passive(page, observed, 8);
 });

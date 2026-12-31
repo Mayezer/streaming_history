@@ -17,14 +17,14 @@ test('local search preserves homonyms identity unknown year links and read-only 
   await expect(page.locator('.local-movies-list h3')).toHaveText(movies.map(m => m.title));
   for (const movie of movies) {
     const row = page.locator('.local-movies-list li').filter({ hasText: movie.id });
-    await expect(row.locator('h3 a')).toHaveAttribute('href', '/app/movies/' + movie.id);
+    await expect(row.locator('h3 > a')).toHaveAttribute('href', '/app/movies/' + movie.id);
     await expect(row.getByRole('link', { name: /Registrar visualização/ })).toHaveAttribute('href', '/app/viewings/new?movieId=' + movie.id);
   }
   await expect(page.locator('.local-movies-list li').last()).toContainText('Ano: desconhecido');
   await page.getByRole('button', { name: 'Mais', exact: true }).click();
   await expect(page.getByRole('navigation', { name: 'Navegação complementar' }).getByRole('link', { name: 'Filmes locais', exact: true })).toHaveAttribute('aria-current', 'page');
   await page.keyboard.press('Escape');
-  expect(requests).toEqual(['/api/frontend/movies/search']);
+  expect(requests).toEqual(['/api/frontend/movies/search', ...movies.map(movie => '/api/frontend/posters/' + movie.id)]);
 });
 
 test('applied filters pagination reload and back forward follow the URL while drafts stay separate', async ({ page }) => {
@@ -88,7 +88,8 @@ test('text rendering strict CSP reduced motion and 320–1920px layouts preserve
   await page.route('**/api/frontend/movies/search**', route => route.fulfill({ json: { ...fixture, items: [{ ...movies[0], title: unsafeTitle }] } }));
   await page.goto('/app/movies/search');
   await expect(page.locator('.local-movies-list h3')).toHaveText(unsafeTitle);
-  await expect(page.locator('.local-movies-list img')).toHaveCount(0);
+  await expect(page.locator('.local-movies-list img:not(app-poster img)')).toHaveCount(0);
+  await expect(page.locator('.local-movies-list app-poster img')).toHaveCount(1);
   for (const width of [320, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 1000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

@@ -164,7 +164,7 @@
         </div>
         <ol class="comparison-list">@for (item of strategy.items; track item.id) {
           <li><div class="comparison-work">
-            <div class="comparison-cover" aria-hidden="true"><img src="/ui/images/clapperboard.svg" alt="" width="56" height="80" loading="lazy"></div>
+            <app-poster class="comparison-cover" [reference]="item.id"/>
             <div class="comparison-identity"><h3><a [routerLink]="['/catalog', item.id]">{{ item.title || item.id }}</a>@if (item.year !== null) { <span> ({{ item.year }})</span> }</h3>
             <p class="detail">Wikidata: {{ item.id }}. Revisão: {{ item.revision }}.</p>
             @if (item.rawPosition !== $index + 1) { <p class="detail">Antes do limite por diretor, este filme estava em {{ item.rawPosition }}º lugar.</p> }

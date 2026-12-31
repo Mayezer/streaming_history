@@ -61,7 +61,7 @@ for (const rewatch of [false, true]) test(`${rewatch ? 'rewatch' : 'discovery'} 
   await page.clock.runFor(20_000);
   await expect(page.locator('.discovery-list .discovery-id')).toHaveText(report.items.map(f => f.id));
   await expect(reel(page).locator('.film-sessions')).toHaveText(report.items.map(f => f.id));
-  expect(requests).toEqual(['GET /api/frontend/recommendations' + (rewatch ? '/rewatch' : '')]);
+  expect(requests).toEqual(['GET /api/frontend/recommendations' + (rewatch ? '/rewatch' : ''), ...report.items.map(film => 'GET /api/frontend/posters/' + film.id)]);
   expect(external).toEqual([]); expect(errors).toEqual([]);
   expect(await page.evaluate(() => ({ local: localStorage.length, session: sessionStorage.length, csp: (window as any).violations }))).toEqual({ local: 0, session: 0, csp: [] });
   await expect(gallery(page)).toHaveAttribute('aria-live', 'off');

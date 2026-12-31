@@ -163,7 +163,7 @@ test('undo dismiss sends that movie version and preserves homonyms independently
   await page.getByRole('button', {name: 'Desfazer desinteresse em O reencontro fictício', exact: true}).first().click();
   await expect(page.locator('.feedback-list > li')).toHaveCount(1);
   expect(new URLSearchParams(body).get('version')).toBe('9007199254740993');
-  await expect(page.locator('.feedback-list a')).toHaveAttribute('href', '/app/movies/75000000-0000-0000-0000-000000000003');
+  await expect(page.locator('.feedback-work h3 a')).toHaveAttribute('href', '/app/movies/75000000-0000-0000-0000-000000000003');
 });
 
 test('undo pagination empty states reload and back forward follow the URL', async ({ page }) => {

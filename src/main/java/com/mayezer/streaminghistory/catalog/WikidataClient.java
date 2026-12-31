@@ -92,6 +92,22 @@ public class WikidataClient {
         return ids.size() == 1 ? java.util.Optional.of(ids.getFirst()) : java.util.Optional.empty();
     }
 
+    public record Artwork(String filename, String kind) {}
+
+    public List<Artwork> artwork(String id) {
+        if (id == null || !id.matches("Q[1-9][0-9]{0,14}")) throw new HistoryProblem(400, "Identificador Wikidata inválido.");
+        JsonNode entity = get(Map.of("action", "wbgetentities", "ids", id, "props", "claims", "redirects", "no"))
+                .path("entities").path(id);
+        if (!id.equals(entity.path("id").asString("")) || !itemIds(entity, "P31").contains("Q11424")) throw unavailable();
+        var result = new ArrayList<Artwork>();
+        for (String property : List.of("P3383", "P18")) {
+            values(entity, property).stream().map(value -> text(value, 500)).filter(java.util.Objects::nonNull)
+                    .filter(name -> name.toLowerCase(java.util.Locale.ROOT).matches(".+\\.(jpg|jpeg|png)"))
+                    .distinct().limit(2).forEach(name -> result.add(new Artwork(name, property.equals("P3383") ? "POSTER" : "IMAGE")));
+        }
+        return List.copyOf(result);
+    }
+
     private JsonNode entities(List<String> ids) {
         var entities = JSON.createObjectNode();
         // Claims de filmes populares são extensos; lotes pequenos preservam o teto de 2 MB por resposta.

@@ -94,7 +94,7 @@ for (const mode of ['search', 'detail', 'pool', 'availability'] as const) test(`
     }
     await page.screenshot({ path: `test-results/visual-catalog/${mode}-${width}.png`, fullPage: true, animations: 'disabled' });
   }
-  expect(observed.requests).toHaveLength(6); expect(observed.requests.every(r => r.startsWith('GET '))).toBe(true);
+  expect(observed.requests).toHaveLength(mode === 'detail' ? 12 : mode === 'search' ? 24 : 6); expect(observed.requests.every(r => r.startsWith('GET '))).toBe(true);
   expect(observed.errors).toEqual([]); expect(observed.external).toEqual([]);
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length, (window as any).violations])).toEqual([0, 0, []]);
 });
@@ -112,7 +112,7 @@ test('failed cover and fonts keep literal identity and complete long metadata us
   await expect(page.getByRole('button', { name: 'Associar à obra local', exact: true })).toBeEnabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: 'test-results/visual-catalog/assets-failed-long-320.png', fullPage: true });
-  expect(observed.requests).toHaveLength(1); expect(observed.errors).toEqual([]);
+  expect(observed.requests).toHaveLength(2); expect(observed.errors).toEqual([]);
 });
 
 test('catalog lens responds to dynamic preferences and remains opaque without the blur enhancement', async ({ page }) => {
@@ -151,7 +151,7 @@ test('identity confirmation and source actions remain keyboard reachable above t
   }
   await expect(page.locator('.catalog-lens')).toHaveCSS('backdrop-filter', 'none');
   await page.screenshot({ path: 'test-results/visual-catalog/forced-colors-keyboard-320.png' });
-  expect(observed.requests).toHaveLength(1);
+  expect(observed.requests).toHaveLength(2);
 });
 
 test('existing identity conflicts unknown catalog and zero running pool states stay explicit without polling', async ({ page }) => {
@@ -165,7 +165,7 @@ test('existing identity conflicts unknown catalog and zero running pool states s
   await page.goto('/app' + paths.pool); await expect(page.locator('.catalog-pool-count strong')).toHaveText('0');
   await expect(page.locator('main')).toContainText('Nenhuma atualização realizada');
   await expect(page.getByRole('button', { name: 'Atualizar candidatos no Wikidata' })).toBeDisabled();
-  await page.clock.runFor(65_000); expect(observed.requests).toHaveLength(2);
+  await page.clock.runFor(65_000); expect(observed.requests).toHaveLength(3);
   await page.route('**/api/frontend/catalog/' + id + '**', route => route.fulfill({ json: { ...detail, metadata: null, localId: null } }));
   await page.goto('/app' + paths.detail);
   await expect(page.getByRole('heading', { name: 'Metadados ainda desconhecidos' })).toBeVisible();

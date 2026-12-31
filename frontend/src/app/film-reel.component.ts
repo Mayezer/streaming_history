@@ -1,3 +1,4 @@
+import { PosterComponent } from './poster.component';
 import { afterNextRender, afterRenderEffect, Component, computed, DestroyRef, effect, ElementRef, inject, input, output, signal, viewChild, viewChildren } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -19,7 +20,7 @@ export interface ReelItem {
 
 @Component({
   selector: 'app-film-reel',
-  imports: [DatePipe, RouterLink, IconComponent],
+  imports: [PosterComponent, DatePipe, RouterLink, IconComponent],
   templateUrl: './film-reel.component.html',
 })
 export class FilmReelComponent {

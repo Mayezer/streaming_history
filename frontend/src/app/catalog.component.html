@@ -56,7 +56,7 @@
       <p class="section-description">Busca aplicada: {{ result.title }}. Ano: {{ result.year ?? 'qualquer' }}. Página {{ result.number + 1 }}.</p>
       <ul class="catalog-results">
         @for (film of result.items; track film.id) {
-          <li><article class="catalog-result"><div class="catalog-cover" aria-hidden="true"><img src="/ui/images/clapperboard.svg" alt="" width="200" height="300" loading="lazy"></div>
+          <li><article class="catalog-result"><app-poster class="catalog-cover" [reference]="film.id"/>
             <div class="catalog-result-copy"><h3><a [routerLink]="['/catalog', film.id]" [queryParams]="{movieId: movieId() || null, title: title(), year: year() || null, page: page()}">{{ film.title ?? 'Título desconhecido' }}</a></h3>
             <p>Ano: {{ film.year ?? 'desconhecido' }}. Wikidata: {{ film.id }}. Revisão: {{ film.revision }}.</p><p>{{ film.description ?? 'Descrição desconhecida' }}</p>
             <p class="detail">Consulta: {{ film.fetchedAt | date:'dd/MM/yyyy, HH:mm:ss':'UTC' }} (UTC). Validade: {{ film.expiresAt | date:'dd/MM/yyyy, HH:mm:ss':'UTC' }} (UTC).</p>
@@ -83,10 +83,11 @@
       @if (d.metadata; as m) {
         <div class="catalog-layout catalog-identity-scene">
         <article class="catalog-metadata">
-          <div class="catalog-work"><div class="catalog-cover" aria-hidden="true"><img src="/ui/images/clapperboard.svg" alt="" width="200" height="300"></div>
+          <div class="catalog-work"><a class="catalog-cover" [attr.href]="artwork.poster()?.sourceUrl ?? null" target="_blank" rel="noopener noreferrer" [attr.aria-label]="artwork.credits()" [attr.title]="artwork.credits()"><img [src]="artwork.imageUrl()" (error)="artwork.broken.set(true)" alt="" width="200" height="300" decoding="async"></a>
           <div><p class="catalog-source-id">Wikidata: {{ d.id }}</p><h2>{{ m.title ?? 'Título desconhecido' }}</h2><p>{{ m.description ?? 'Descrição desconhecida' }}</p>
           <p class="section-description">Descrição estruturada CC0; não é uma sinopse.</p>
           </div></div>
+          <app-poster #artwork [reference]="d.id" [showImage]="false"/>
           @if (m.stale) { <p class="cache-warning">Metadados desatualizados. A leitura preserva os dados anteriores sem consultar a fonte.</p> }
           <dl class="viewing-facts">
             <div><dt>Título declarado na fonte</dt><dd>{{ m.sourceTitle ?? 'Desconhecido' }}</dd></div>

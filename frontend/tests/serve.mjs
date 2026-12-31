@@ -14,6 +14,13 @@ createServer(async (request, response) => {
   let file;
   try {
     const pathname = new URL(request.url, 'http://127.0.0.1:4173').pathname;
+    if (request.method === 'GET' && /^\/api\/frontend\/posters\/(Q[1-9][0-9]{0,14}|[a-f0-9-]{36})$/.test(pathname)) {
+      response.setHeader('Content-Type', 'application/json');
+      response.end(JSON.stringify({poster: {state: 'UNKNOWN', url: null, sourceUrl: null, author: null,
+        license: null, licenseUrl: null, kind: null, fetchedAt: null, attemptedAt: null, enabled: true},
+        csrf: {headerName: 'X-CSRF-TOKEN', token: 'fictional-poster-session'}}));
+      return;
+    }
     if (pathname === '/app' || pathname.startsWith('/app/')) file = resolve(root, 'index.html');
     else if (pathname.startsWith('/ui/')) file = resolve(root, decodeURIComponent(pathname.slice(4)));
   } catch { response.writeHead(404).end(); return; }

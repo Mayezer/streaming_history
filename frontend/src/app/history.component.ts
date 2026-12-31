@@ -1,3 +1,4 @@
+import { PosterComponent } from './poster.component';
 import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { DatePipe, DecimalPipe, registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
@@ -20,7 +21,7 @@ const draftFrom = (params: Params): Draft => Object.fromEntries(
 
 @Component({
   selector: 'app-history',
-  imports: [DatePipe, DecimalPipe, RouterLink, IconComponent],
+  imports: [PosterComponent, DatePipe, DecimalPipe, RouterLink, IconComponent],
   templateUrl: './history.component.html',
 })
 export class HistoryComponent {

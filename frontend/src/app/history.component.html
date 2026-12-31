@@ -71,7 +71,7 @@
         <ul class="history-list" aria-label="Filmes no histórico">
           @for (film of page.items; track film.id) {
             <li>
-              <div class="history-identity"><img class="film-token" src="/ui/images/clapperboard.svg" width="240" height="320" alt="" aria-hidden="true"/><div><h3><a [routerLink]="['/movies', film.id]">{{ film.title ?? 'Título desconhecido' }}</a></h3><p>{{ film.year ?? 'Ano desconhecido' }}</p></div></div>
+              <div class="history-identity"><app-poster class="film-token" [reference]="film.id"/><div><h3><a [routerLink]="['/movies', film.id]">{{ film.title ?? 'Título desconhecido' }}</a></h3><p>{{ film.year ?? 'Ano desconhecido' }}</p></div></div>
               <dl class="history-facts">
                 <div><dt>Sessões</dt><dd>{{ film.viewings | number:'1.0-0':'pt' }}</dd></div>
                 <div><dt>Última data</dt><dd>@if (film.lastDate) { <time [attr.datetime]="film.lastDate">{{ film.lastDate | date:'dd/MM/yyyy':'+0000':'pt' }}</time> } @else { Data desconhecida }</dd></div>

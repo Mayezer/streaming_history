@@ -30,6 +30,7 @@ class FrontendCatalogWebTest {
     @MockitoBean CatalogService catalog;
     @MockitoBean AvailabilityService availability;
     @MockitoBean com.mayezer.streaminghistory.recommendations.CandidateService candidates;
+    @MockitoBean com.mayezer.streaminghistory.media.PosterService posters;
 
     @Test void localGetExposesSessionCsrfAndPrivateHeadersWithoutExternalActions() throws Exception {
         when(forms.search(eq(""), isNull(), eq(0), isNull(), any(), isNull())).thenAnswer(call ->
@@ -82,6 +83,19 @@ class FrontendCatalogWebTest {
         mvc.perform(post(BASE + "search").with(csrf()).contentType(TYPE).param("title", "Fictício").param("movieId", UUID.randomUUID().toString()))
                 .andExpect(status().isNotFound());
         verifyNoInteractions(catalog, availability);
+    }
+    @Test void successfulMetadataRefreshAlsoPersistsTheAssociatedArtwork() throws Exception {
+        when(catalog.detail(ID, true)).thenReturn(new com.mayezer.streaminghistory.catalog.CatalogData.Detail(null, null));
+        mvc.perform(post(BASE + ID + "/refresh").with(csrf()).contentType(TYPE)).andExpect(status().isOk());
+        var order = inOrder(catalog, posters);
+        order.verify(catalog).detail(ID, true);
+        order.verify(posters).refresh(ID);
+    }
+    @Test void disabledOrCoolingArtworkDoesNotDiscardRefreshedMetadata() throws Exception {
+        when(catalog.detail(ID, true)).thenReturn(new com.mayezer.streaminghistory.catalog.CatalogData.Detail(null, null));
+        when(posters.refresh(ID)).thenThrow(new HistoryProblem(503, "Imagens desativadas"));
+        mvc.perform(post(BASE + ID + "/refresh").with(csrf()).contentType(TYPE)).andExpect(status().isOk());
+        verify(forms, times(2)).detail(eq(ID), isNull(), any(), isNull());
     }
     @Test void conflictsAndUnexpectedErrorsUseSafeJson() throws Exception {
         when(catalog.selectReviewed(ID, null, true, 7L)).thenThrow(new HistoryProblem(409, "Metadados mudaram. Recarregue."));

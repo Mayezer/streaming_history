@@ -1,3 +1,4 @@
+import { PosterComponent } from './poster.component';
 import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
@@ -8,7 +9,7 @@ import { ImportIndex, ImportReport, ImportReview } from './imports';
 
 @Component({
   selector: 'app-imports',
-  imports: [DatePipe, DecimalPipe, RouterLink],
+  imports: [PosterComponent, DatePipe, DecimalPipe, RouterLink],
   templateUrl: './imports.component.html',
 })
 export class ImportsComponent {

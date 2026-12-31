@@ -1,3 +1,4 @@
+import { PosterComponent } from './poster.component';
 import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
@@ -10,7 +11,7 @@ type Mode = 'movie' | 'add' | 'edit' | 'delete';
 
 @Component({
   selector: 'app-movie-form',
-  imports: [DatePipe, RouterLink],
+  imports: [PosterComponent, DatePipe, RouterLink],
   templateUrl: './movie-form.component.html',
 })
 export class MovieFormComponent {

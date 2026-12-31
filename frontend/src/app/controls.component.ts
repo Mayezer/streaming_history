@@ -1,3 +1,4 @@
+import { PosterComponent } from './poster.component';
 import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { DatePipe, DecimalPipe, KeyValue, KeyValuePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
@@ -10,7 +11,7 @@ import { ModelEvaluationComponent } from './model-evaluation.component';
 import { ReleaseYearNoteComponent } from './release-year-note.component';
 
 type Mode = 'model' | 'training' | 'comparison';
-@Component({ selector: 'app-controls', imports: [DatePipe, DecimalPipe, KeyValuePipe, RouterLink, RouterLinkActive, ModelEvaluationComponent, ReleaseYearNoteComponent], templateUrl: './controls.component.html' })
+@Component({ selector: 'app-controls', imports: [PosterComponent, DatePipe, DecimalPipe, KeyValuePipe, RouterLink, RouterLinkActive, ModelEvaluationComponent, ReleaseYearNoteComponent], templateUrl: './controls.component.html' })
 export class ControlsComponent {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);

@@ -45,7 +45,7 @@ test('five-second cycle changes only the highlight without requests storage or r
   await page.clock.runFor(25_000);
   await expect(region(page).locator('.film-identity h3')).toHaveText(recent.map(f => f.title));
   await expect(region(page).locator('.reel-card')).toHaveCount(6);
-  expect(api.sort()).toEqual(['GET /api/frontend/overview', 'GET /api/frontend/recommendations']);
+  expect(api.sort()).toEqual(['GET /api/frontend/overview', ...recent.map(film => 'GET /api/frontend/posters/' + film.id), 'GET /api/frontend/recommendations']);
   expect(await page.evaluate(() => ({ local: localStorage.length, session: sessionStorage.length, csp: (window as any).violations }))).toEqual({ local: 0, session: 0, csp: [] });
   expect(errors).toEqual([]); expect(external).toEqual([]);
   await expect(region(page).locator('[aria-live]')).toHaveAttribute('aria-live', 'off');

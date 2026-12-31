@@ -254,7 +254,7 @@ test('unsafe titles remain text and a missing title does not become an invented 
   await expect(page.locator('.history-identity h3').first()).toHaveText(title);
   await expect(page.locator('.history-identity h3').last()).toHaveText('Título desconhecido');
   await expect(page.locator('.history-identity h3 img')).toHaveCount(0);
-  await expect(page.locator('.history-list img:not(.film-token)')).toHaveCount(0);
+  await expect(page.locator('.history-list img:not(.film-token img)')).toHaveCount(0);
   await expect(page.locator('.history-list .film-token')).toHaveCount(2);
   for (const illustration of await page.locator('.history-list img').all()) {
     await expect(illustration).toHaveAttribute('src', '/ui/images/clapperboard.svg');

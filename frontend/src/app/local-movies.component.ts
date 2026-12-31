@@ -1,3 +1,4 @@
+import { PosterComponent } from './poster.component';
 import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -9,7 +10,7 @@ interface LocalMovies { items: Movie[]; number: number; total: number; hasNext: 
 
 @Component({
   selector: 'app-local-movies',
-  imports: [RouterLink],
+  imports: [PosterComponent, RouterLink],
   templateUrl: './local-movies.component.html',
 })
 export class LocalMoviesComponent {

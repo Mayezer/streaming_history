@@ -19,7 +19,7 @@
   <div class="record-layout">
     <aside class="record-context choice-lens" aria-labelledby="record-context-title">
       @if (editor(); as context) {
-        <div class="editor-movie choice-work"><div class="editor-cover" aria-hidden="true"><img src="/ui/images/clapperboard.svg" width="320" height="480" alt=""></div><div><h2 id="record-context-title">{{ context.movie.title ?? 'Título desconhecido' }}</h2><p>Ano: {{ context.movie.year ?? 'desconhecido' }}</p></div></div>
+        <div class="editor-movie choice-work"><app-poster class="editor-cover" [reference]="context.movie.id"/><div><h2 id="record-context-title">{{ context.movie.title ?? 'Título desconhecido' }}</h2><p>Ano: {{ context.movie.year ?? 'desconhecido' }}</p></div></div>
         <p>{{ mode() === 'delete' ? 'Confira a sessão antes de excluir. A confirmação vale somente para esta visualização.' : 'Cada sessão tem seu lugar no arquivo. Informe apenas o que você lembra.' }}</p>
         <a class="text-action" [routerLink]="['/movies', context.movie.id]">Conferir filme e sessões</a>
       } @else {

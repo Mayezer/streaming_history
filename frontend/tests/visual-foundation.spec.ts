@@ -63,17 +63,17 @@ test('cover slots reserve size and keep movie identity outside decorative artwor
   await page.goto('/app/');
   await expect(page.locator('.film-token')).toHaveCount(2);
   await page.evaluate(() => document.fonts.ready);
-  const loaded = await page.locator('.film-token').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
+  const loaded = await page.locator('.film-token img').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
   await page.route('**/ui/images/clapperboard.svg', route => route.abort());
   await page.reload();
   await expect(page.locator('.film-token')).toHaveCount(2);
-  for (const [index, image] of (await page.locator('.film-token').all()).entries()) {
+  for (const [index, image] of (await page.locator('.film-token img').all()).entries()) {
     await expect(image).toHaveAttribute('alt', '');
     await expect(image).toHaveAttribute('aria-hidden', 'true');
     const box = (await image.boundingBox())!;
     expect(box.width).toBeGreaterThan(100); expect(box.height).toBeGreaterThanOrEqual(144); expect(box.height).toBeLessThanOrEqual(280);
     expect(box.width).toBeCloseTo(loaded[index].width, 0); expect(box.height).toBeCloseTo(loaded[index].height, 0);
-    await expect(image).toHaveAttribute('width', '240'); await expect(image).toHaveAttribute('height', '320');
+    await expect(image).toHaveAttribute('width', '640'); await expect(image).toHaveAttribute('height', '960');
   }
   await expect(page.getByRole('img')).toHaveCount(0);
   await expect(page.getByRole('link', { name: overview.recent[0].title })).toBeVisible();
@@ -98,10 +98,10 @@ test('loaded overview retains real values and readable layout across the six des
     await page.setViewportSize({ width, height: 1000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'width ' + width).toBe(true);
     await expect(page.getByRole('link', { name: overview.recent[0].title })).toBeVisible();
-    expect(await page.locator('.film-token').evaluateAll(images => images.every(image => (image as HTMLImageElement).naturalWidth === 240))).toBe(true);
+    expect(await page.locator('.film-token img').evaluateAll(images => images.every(image => (image as HTMLImageElement).naturalWidth === 240))).toBe(true);
     await page.screenshot({ path: `test-results/visual-foundation/overview-${width}.png`, fullPage: true });
   }
-  expect(calls.sort()).toEqual(['GET /api/frontend/overview', 'GET /api/frontend/recommendations']);
+  expect(calls.sort()).toEqual(['GET /api/frontend/overview', ...overview.recent.map(film => 'GET /api/frontend/posters/' + film.id), 'GET /api/frontend/recommendations']);
   expect(await page.evaluate(() => ({ local: localStorage.length, session: sessionStorage.length }))).toEqual({ local: 0, session: 0 });
 });
 

@@ -35,6 +35,13 @@ class WikidataClientTest {
     }
     static String response(String extras) { return "{\"entities\":{\"Q900001\":" + entity(extras) + "}}"; }
 
+    @Test void artworkPrefersPostersThenFilmImagesWithoutTitleMatchingOrDeprecatedClaims() {
+        server.expect(anything()).andRespond(withSuccess(response(",\"P3383\":[" + value("\"Poster.jpg\"") + "," + value("\"Old.jpg\"").replace("normal", "deprecated")
+                + "],\"P18\":[" + value("\"Still.png\"") + "," + value("\"Logo.svg\"") + "]"), MediaType.APPLICATION_JSON));
+        assertThat(client.artwork("Q900001")).containsExactly(new WikidataClient.Artwork("Poster.jpg", "POSTER"), new WikidataClient.Artwork("Still.png", "IMAGE"));
+        server.verify();
+    }
+
     @Test void productionCountriesIncludeCoproducersAndRejectPartialEvidence() {
         String br = value("{\"id\":\"Q155\"}").replace("normal", "preferred");
         String india = value("{\"id\":\"Q668\"}");

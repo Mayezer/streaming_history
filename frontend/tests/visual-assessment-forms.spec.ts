@@ -111,7 +111,7 @@ for (const mode of Object.keys(paths) as (keyof typeof paths)[]) test(`optical $
     await page.evaluate(() => scrollTo(0, 0));
     await page.screenshot({ path: `test-results/visual-assessment-forms/${mode}-${width}.png`, fullPage: true, animations: 'disabled' });
   }
-  expect(observed.reads).toHaveLength(6); expect(observed.writes).toEqual([]); expect(observed.external).toEqual([]); expect(observed.errors).toEqual([]);
+  expect(observed.reads).toHaveLength(mode === 'movie' ? 6 : mode === 'feedback' ? 24 : 12); expect(observed.writes).toEqual([]); expect(observed.external).toEqual([]); expect(observed.errors).toEqual([]);
   expect(await page.evaluate(() => (window as any).violations)).toEqual([]);
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
 });
@@ -157,7 +157,7 @@ test('motion and transparency preferences change live and opaque fallback retain
   await expect(page.locator('.choice-lens')).toHaveCSS('backdrop-filter', 'none');
   await expect(page.locator('.choice-lens')).toHaveCSS('background-color', 'rgb(28, 32, 35)');
   await expect(page.getByRole('button', { name: 'Amei', exact: true })).toBeEnabled();
-  expect(observed.reads).toHaveLength(1); expect(observed.writes).toEqual([]);
+  expect(observed.reads).toHaveLength(2); expect(observed.writes).toEqual([]);
   expect(await page.evaluate(() => (window as any).violations)).toEqual([]);
 });
 

@@ -4,7 +4,9 @@ Streaming History is a local movie diary and recommendation app by **Mayezer San
 
 [Run locally](#run-locally) · [Recommendation rules](#recommendation-rules) · [Verification](#verification-and-performance) · [Recovery](#backup-and-recovery) · [Project map](#project-map-and-documentation)
 
-**EVO-R04 · Editable genre preferences.** Choose your preferred genres in **Modelo de recomendações**. The six initial choices guide sparse-history suggestions and gradually yield to explicit ratings. Preferences, ratings and viewing activity remain separate.
+**EVO-R05 · Saved film images beside their titles.** Each film uses its own locally saved poster or associated image across page reloads. Existing cover slots share the same verified film association. Metadata updates also save permitted artwork. There is no separate image panel or search button. Wikimedia coverage is partial; missing images retain the local clapperboard fallback.
+
+**Editable genre preferences.** Choose your preferred genres in **Modelo de recomendações**. The six initial choices guide sparse-history suggestions and gradually yield to explicit ratings. Preferences, ratings and viewing activity remain separate.
 
 **Genre-led recommendations.** The app learns from genres and specific film types. A director can make a small adjustment only when those signals support it. The first ten suggestions include at most two films by any one director, including co-directed work.
 
@@ -18,6 +20,7 @@ Streaming History is a local movie diary and recommendation app by **Mayezer San
 - **Personal reactions** include Deslike, Uma vez só, Like and Amei, with explicit removal and conflict handling.
 - **Netflix import** lets you upload viewing-history CSV, review uncertain identities and overlap decisions, and resume interrupted batches with provenance retained.
 - **Discovery and rewatch** show separate rankings, signed score contributions, changes in position, interest controls, dismissals and locally cached availability.
+- **Film artwork** uses verified Wikidata associations, licensed Wikimedia Commons images, private local files and same-origin delivery. No API key is required.
 - **Wikidata catalog** lets you search public identities and confirm associations without replacing personal titles or merging films by title.
 - **Brazil availability** offers optional, on-demand provider lookup with source, modality, dates and coverage limits.
 - **Local recommendations** use the content baseline or a versioned Ridge model. Python and Java share a scoring policy. Automatic learning requires explicit consent.
@@ -171,11 +174,13 @@ Gradle installs locked frontend dependencies when needed and packages the produc
 | `DB_PORT` | Host port for the personal Compose database |
 | `CATALOG_ENABLED` | Allow new Wikidata requests; default `true` |
 | `STREAMING_AVAILABILITY_API_KEY` | Optional backend-only availability credential |
+| `POSTERS_ENABLED` | Allow explicit Wikimedia artwork queries; default `true` |
+| `POSTERS_DIRECTORY` | Private image directory; default `data/posters` |
 | `TRAINING_PYTHON` | Local interpreter; default `.venv-training/bin/python` |
 
 Learning consent is stored in PostgreSQL and survives restart. An absent, incompatible or stale manual model falls back to the baseline; an updating automatic model may retain its previous valid version. The UI exposes these states. Scores are not calibrated probabilities, and stored experiment metrics are not a fresh evaluation of the current library.
 
-Local access has no login. Host/Origin validation, CSRF, strict CSP, private responses and explicit confirmations protect local workflows. Remote access requires a separate authentication and transport design. Ordinary discovery/history reads use local data; explicit catalog/availability actions may contact their configured sources. No streaming password or cookie is needed.
+Local access has no login. Host/Origin validation, CSRF, strict CSP, private responses and explicit confirmations protect local workflows. Remote access requires a separate authentication and transport design. Ordinary discovery/history/image reads use local data; explicit catalog, availability and artwork actions may contact their configured sources. No streaming password or cookie is needed.
 
 Keep `.env`, source CSVs, personal exports, datasets, models, backups and logs private. The repository ignores their working directories. Font sources and licenses are included in `frontend/public/fonts/`. README text, project documentation, source comments and docstrings use English; product text remains in Brazilian Portuguese.
 
@@ -210,6 +215,16 @@ npm test --prefix frontend -- tests/visual-audit.spec.ts tests/visual-navigation
 The persistence script checks disposable container recreation and database dump/restore. Live-source smoke tasks remain separate: `catalogSmokeTest` and `availabilitySmokeTest`; the latter needs the private availability key.
 
 From `frontend/`, `npm run measure --silent` measures the production build with fictional data, seven fresh Chromium contexts per 390/1440 px width, 4× CPU slowdown, reduced motion and loopback HTTP without network throttling. It reports readiness, observed paints, layout shifts, long tasks and separate raw/gzip/Brotli sizes for scripts/styles, fonts and illustration. It does not establish field Core Web Vitals, P95, INP or physical-device performance. Initial JS/CSS budgets remain 500 kB warning and 650 kB error.
+
+### EVO-R05 verification
+
+The current title-linked artwork revision passed **459 Java unit/MVC and 231 PostgreSQL/HTTP tests**. All 331 browser scenarios were verified across the complete attempt and the successful 67-case repeat after updating image-read fixtures. Reloads retain the film/image association; equal titles keep independent images. The four-width JAR review confirms one image beside the title, with no separate image panel or search control. Current evidence: `docs/verifications-plane/verification-evo-r05/placement-follow-up.md`.
+
+Initial delivery receipt:
+
+The local regression passed **1,059 tests**: 457 Java unit/MVC, 231 PostgreSQL/HTTP, 31 Python training, 12 collector and 328 Chromium cases. All 41 packaged UI assets matched the production build. Database recreation and dump/restore preserved image metadata; application restart retained the same image and checksum. The packaged review covered 320, 390, 768 and 1440 px, real artwork, visible credits, keyboard use, missing-image fallback and unchanged personal activity.
+
+A minimal public-source check saved a permitted Metropolis poster. This establishes one working example, not universal coverage. Local evidence is in `docs/verifications-plane/verification-evo-r05/review.md`. The author accepted this increment and approved its GitHub publication.
 
 ### EVO-R04 verification
 
@@ -247,6 +262,8 @@ Omit `--calibrate` to use the standard grouped protocol. Both paths write inacti
 
 ## Backup and recovery
 
+**Artwork requires a separate file backup.** Copy the private `POSTERS_DIRECTORY` alongside a matching PostgreSQL dump while application writes are stopped. The dump retains image associations and credits; image bytes remain in that directory. Verify object checksums before using a restored copy. A missing file falls back to local artwork and can be fetched again explicitly, subject to current source availability and permission. Personal JSON omits the media cache and binaries.
+
 **Controle de dados** produces a private, **partial** `streaming-history-export-v2.json` file. Check the included, excluded and pending totals before downloading. Each linked film or distinct interest-only identity counts once. A local film without a verified association remains pending.
 
 | Recovery option | What it preserves |
@@ -280,7 +297,8 @@ Verify the command's exit status. Rehearse restoration into a newly created data
 | `frontend/public/` | Local fonts, licenses and artwork |
 | `frontend/tests/` | Fictional browser scenarios and fixture server |
 | `src/main/java/com/mayezer/streaminghistory/` | Domain capabilities, HTTP adapters and local security |
-| `src/main/resources/db/migration/` | Versioned Flyway migrations |
+| `src/main/resources/db/migration/` | Versioned Flyway migrations through V15 |
+| `src/main/java/com/mayezer/streaminghistory/media/` | Permitted artwork lookup, image validation and local storage |
 | `src/main/java/com/mayezer/streaminghistory/frontend/LegacyRouteController.java` | Read-only redirects for saved addresses; explicit rejection of retired forms |
 | `src/test/`, `src/integrationTest/` | Fixtures and real database/HTTP verification |
 | `training/` | Ridge preparation, training, evaluation and parity |
@@ -288,9 +306,9 @@ Verify the command's exit status. Rehearse restoration into a newly created data
 | `.github/workflows/` | CI and tested tag-based releases |
 | `docs/` | Complete English project documentation and retained historical planning/verification records |
 
-The local documentation is in English. Start with `docs/README.md` and `docs/PROJECT-OVERVIEW.md` for the end-to-end workflows. The complete reference lives in `docs/PROJECT.md`. See `docs/API.md` for HTTP contracts, `docs/REQUIREMENTS.md` for acceptance criteria, `docs/UI-MOTION.md` for interface behavior and `docs/BACKUP.md` for recovery. The evidence index is `docs/verifications-plane/README.md`. These files remain local under the existing Git exclusion for `docs/`. This README is the public guide.
+The local documentation is in English. Start with `docs/README.md` and `docs/PROJECT-OVERVIEW.md` for the end-to-end workflows. The complete reference lives in `docs/PROJECT.md`. See `docs/MEDIA.md` for artwork sources/storage, `docs/API.md` for HTTP contracts, `docs/REQUIREMENTS.md` for acceptance criteria, `docs/UI-MOTION.md` for interface behavior and `docs/BACKUP.md` for recovery. The evidence index is `docs/verifications-plane/README.md`. These files remain local under the existing Git exclusion for `docs/`. This README is the public guide.
 
-Before planning, implementing or reviewing a new increment, read `docs/INCREMENT-RULES.md` and `docs/AGENTS.md`. The `docs/EVOLUTION.md` roadmap records the first three published recommendation increments, the accepted EVO-R04 increment, and remaining work on personal evaluation, catalog coverage and media.
+Before planning, implementing or reviewing a new increment, read `docs/INCREMENT-RULES.md` and `docs/AGENTS.md`. The `docs/EVOLUTION.md` roadmap records published EVO-R01 through EVO-R04, the accepted EVO-R05 artwork increment, and remaining work on personal evaluation, catalog coverage, synopsis and trailers.
 
 ## Delivery and scope
 

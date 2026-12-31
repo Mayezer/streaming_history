@@ -15,12 +15,11 @@
     </div>
   } @else if (data(); as detail) {
     <div class="movie-identity">
-      <div class="movie-art" aria-hidden="true"><img src="/ui/images/clapperboard.svg" width="240" height="320" alt=""/></div>
-      <div class="movie-introduction">
+      <div class="movie-introduction"><div class="catalog-work"><app-poster class="catalog-cover" [reference]="detail.movie.id"/><div>
         <p class="movie-year">Ano: {{ detail.movie.year ?? 'desconhecido' }}</p>
         <h3>{{ detail.movie.title ?? 'Título desconhecido' }}</h3>
         <a class="text-action" [routerLink]="['/movies', detail.movie.id, 'catalog']">Identidade e metadados<app-icon name="arrow"/></a>
-      </div>
+      </div></div></div>
       <div class="movie-lens">
         <dl class="movie-summary">
           <div class="movie-reaction"><dt>Minha avaliação atual</dt><dd>{{ detail.ratingLabel }}</dd></div>

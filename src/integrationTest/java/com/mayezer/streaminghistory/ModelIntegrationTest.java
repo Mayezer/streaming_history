@@ -448,7 +448,7 @@ class ModelIntegrationTest {
             var tables = List.of("movie", "personal_rating", "recommendation_model");
             var before = tables.stream().map(t -> jdbc.queryForList("SELECT to_jsonb(r)::text FROM " + schema + "." + t + " r", String.class)).toList();
             var flyway = Flyway.configure().dataSource(url, user, password).defaultSchema(schema).schemas(schema).load();
-            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(5);
+            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(6);
             assertThat(flyway.migrate().migrationsExecuted).isZero();
             assertThat(tables.stream().map(t -> jdbc.queryForList("SELECT to_jsonb(r)::text FROM " + schema + "." + t + " r", String.class)).toList()).isEqualTo(before);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + ".recommendation_interest", Integer.class)).isZero();
@@ -599,7 +599,7 @@ class ModelIntegrationTest {
             jdbc.update("INSERT INTO " + schema + ".personal_rating(movie_id,score_tenths,version) VALUES (?,0,0)", movie);
             var before = jdbc.queryForList("SELECT * FROM " + schema + ".personal_rating");
             var flyway = Flyway.configure().dataSource(url, user, password).defaultSchema(schema).schemas(schema).load();
-            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(6);
+            assertThat(flyway.migrate().migrationsExecuted).isEqualTo(7);
             assertThat(flyway.migrate().migrationsExecuted).isZero();
             assertThat(jdbc.queryForList("SELECT * FROM " + schema + ".personal_rating")).isEqualTo(before);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + ".recommendation_model", Integer.class)).isZero();

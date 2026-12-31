@@ -6,6 +6,8 @@ import org.springframework.web.bind.annotation.*;
 import com.mayezer.streaminghistory.catalog.CatalogService;
 import com.mayezer.streaminghistory.recommendations.CandidateService;
 import com.mayezer.streaminghistory.availability.AvailabilityService;
+import com.mayezer.streaminghistory.media.PosterService;
+import com.mayezer.streaminghistory.history.HistoryProblem;
 
 @RestController
 @RequestMapping("/api/frontend")
@@ -14,9 +16,11 @@ public class FrontendCatalogController {
     private final CatalogService catalog;
     private final AvailabilityService availability;
     private final CandidateService candidates;
+    private final PosterService posters;
     public FrontendCatalogController(FrontendCatalogService forms, CatalogService catalog, AvailabilityService availability,
-            CandidateService candidates) {
+            CandidateService candidates, PosterService posters) {
         this.forms = forms; this.catalog = catalog; this.availability = availability; this.candidates = candidates;
+        this.posters = posters;
     }
     @GetMapping("/catalog/update")
     FrontendCatalog.Pool pool(CsrfToken token) { return forms.pool(csrf(token)); }
@@ -46,6 +50,10 @@ public class FrontendCatalogController {
     FrontendCatalog.Detail refresh(@PathVariable String id, @RequestParam(required = false) UUID movieId, CsrfToken token) {
         forms.detail(id, movieId, csrf(token), null);
         var refreshed = catalog.detail(id, true); // No surrounding database transaction during HTTP.
+        if (refreshed.warning() == null) {
+            try { posters.refresh(id); }
+            catch (HistoryProblem unavailable) { /* Artwork keeps its local fallback when lookup is disabled or cooling down. */ }
+        }
         return forms.detail(id, movieId, csrf(token), refreshed.warning());
     }
     @PostMapping(value = "/catalog/{id}/select", consumes = "application/x-www-form-urlencoded")

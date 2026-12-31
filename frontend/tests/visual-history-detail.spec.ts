@@ -84,7 +84,7 @@ test('history and optical detail retain complete readable content at all six des
     await page.screenshot({ path: `test-results/visual-history-detail/movie-${width}.png`, fullPage: true });
   }
   expect(errors).toEqual([]);
-  expect(requests.filter(r => r.startsWith('GET '))).toHaveLength(12);
+  expect(requests.filter(r => r.startsWith('GET '))).toHaveLength(36);
   expect(requests.every(r => r.startsWith('GET '))).toBe(true);
 });
 
@@ -96,7 +96,7 @@ test('long literal titles and metadata do not overlap or hide identity and actio
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/app/movies/' + id);
     await expect(page.locator('.movie-introduction h3')).toHaveText(title);
-    await expect(page.locator('.movie-introduction img, .viewing-list img')).toHaveCount(0);
+    await expect(page.locator('.movie-introduction h3 img, .viewing-list img')).toHaveCount(0);
     await expect(page.locator('.movie-year')).toHaveText('Ano: desconhecido');
     await fits(page, '.movie-introduction h3, .movie-lens, .viewing-facts dd');
     const titleBox = (await page.locator('.movie-introduction h3').boundingBox())!;
@@ -196,7 +196,7 @@ for (const rating of [{ ratingLabel: 'Deslike', ratingScore: '0,0' }, { ratingLa
     await page.clock.runFor(10_000);
     expect(requests).toHaveLength(count);
     expect(requests.every(r => r.startsWith('GET http://127.0.0.1:4173/'))).toBe(true);
-    expect(requests.filter(r => r.includes('/api/'))).toEqual(['GET http://127.0.0.1:4173/api/frontend/movies/' + id]);
+    expect(requests.filter(r => r.includes('/api/'))).toEqual(['GET http://127.0.0.1:4173/api/frontend/movies/' + id, 'GET http://127.0.0.1:4173/api/frontend/posters/' + id]);
     expect(await page.evaluate(() => ({ local: localStorage.length, session: sessionStorage.length }))).toEqual({ local: 0, session: 0 });
   });
 }
