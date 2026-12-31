@@ -637,7 +637,7 @@ class CandidateIntegrationTest {
             var tables = jdbc.queryForList("SELECT tablename FROM pg_tables WHERE schemaname = ? AND tablename != 'flyway_schema_history' ORDER BY tablename", String.class, schema);
             var before = tables.stream().map(table -> jdbc.queryForList("SELECT * FROM " + schema + "." + table)).toList();
             var upgrade = Flyway.configure().dataSource(url, user, password).defaultSchema(schema).schemas(schema).load();
-            assertThat(upgrade.migrate().migrationsExecuted).isOne();
+            assertThat(upgrade.migrate().migrationsExecuted).isEqualTo(2);
             assertThat(upgrade.migrate().migrationsExecuted).isZero();
             assertThat(tables.stream().map(table -> jdbc.queryForList("SELECT * FROM " + schema + "." + table)).toList()).isEqualTo(before);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + ".catalog_ingestion_run", Integer.class)).isZero();

@@ -121,6 +121,21 @@ public class WikidataClient {
 
     public record Artwork(String filename, String kind) {}
 
+    public record WikipediaPage(String language, String title) {}
+
+    public List<WikipediaPage> wikipediaPages(String id) {
+        if (id == null || !id.matches("Q[1-9][0-9]{0,14}")) throw new HistoryProblem(400, "Identificador Wikidata inválido.");
+        var entity = get(Map.of("action", "wbgetentities", "ids", id, "props", "claims|sitelinks",
+                "sitefilter", "ptwiki|enwiki", "redirects", "no")).path("entities").path(id);
+        if (!id.equals(entity.path("id").asString("")) || !itemIds(entity, "P31").contains("Q11424")) throw unavailable();
+        var pages = new ArrayList<WikipediaPage>();
+        for (String language : List.of("pt", "en")) {
+            String title = text(entity.path("sitelinks").path(language + "wiki").path("title"), 500);
+            if (title != null) pages.add(new WikipediaPage(language, title));
+        }
+        return List.copyOf(pages);
+    }
+
     public List<Artwork> artwork(String id) {
         if (id == null || !id.matches("Q[1-9][0-9]{0,14}")) throw new HistoryProblem(400, "Identificador Wikidata inválido.");
         JsonNode entity = get(Map.of("action", "wbgetentities", "ids", id, "props", "claims", "redirects", "no"))

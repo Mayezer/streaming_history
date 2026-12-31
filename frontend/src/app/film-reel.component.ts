@@ -1,3 +1,4 @@
+import { SynopsisComponent } from './synopsis.component';
 import { PosterComponent } from './poster.component';
 import { afterNextRender, afterRenderEffect, Component, computed, DestroyRef, effect, ElementRef, inject, input, output, signal, viewChild, viewChildren } from '@angular/core';
 import { DatePipe } from '@angular/common';
@@ -20,7 +21,7 @@ export interface ReelItem {
 
 @Component({
   selector: 'app-film-reel',
-  imports: [PosterComponent, DatePipe, RouterLink, IconComponent],
+  imports: [SynopsisComponent, PosterComponent, DatePipe, RouterLink, IconComponent],
   templateUrl: './film-reel.component.html',
 })
 export class FilmReelComponent {
@@ -29,6 +30,8 @@ export class FilmReelComponent {
   readonly reelId = input.required<string>();
   readonly emptyText = input('Nenhum filme neste rolo.');
   readonly suspended = input(false);
+  readonly showSynopsis = input(true);
+  readonly synopsisExpanded = signal(false);
   readonly offset = input(0);
   readonly total = input<number>();
   readonly activeIndex = input<number>();
@@ -47,7 +50,7 @@ export class FilmReelComponent {
   readonly visibleItems = computed(() => this.items().slice(this.windowStart(), this.windowStart() + windowSize));
   private readonly autoplay = inject(FilmAutoplay);
   readonly running = computed(() => this.autoplay.enabled() && this.items().length > 1 && !this.reduced()
-    && !this.suspended() && !this.hovered() && !this.focused() && this.visible() && this.inView());
+    && !this.suspended() && !this.synopsisExpanded() && !this.hovered() && !this.focused() && this.visible() && this.inView());
   readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   readonly cards = viewChildren<ElementRef<HTMLElement>>('card');
   private readonly controls = viewChildren<ElementRef<HTMLButtonElement>>('moveButton');

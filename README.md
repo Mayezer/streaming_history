@@ -4,6 +4,8 @@ Streaming History is a local movie diary and recommendation app by **Mayezer San
 
 [Run locally](#run-locally) · [Recommendation rules](#recommendation-rules) · [Verification](#verification-and-performance) · [Recovery](#backup-and-recovery) · [Project map](#project-map-and-documentation)
 
+**EVO-R07 · Real film synopses.** Explicit metadata updates can save a verified Wikipedia plot in Portuguese, with a labelled English fallback. Movie details, suggestions and the film reel show the local copy, source, license and consultation date. Long plots expand by keyboard; unavailable plots have an explicit state. Synopses remain separate from short descriptions, personal exports and training.
+
 **EVO-R06 · Resumable catalog growth.** Discovery imports now keep a durable cursor per general or genre scope. Each explicit action saves up to five pages, preserves earlier progress on failure and reports actual coverage, pending identities and country/year exclusions. Brazil subscription intake supports bounded collection and growing checkpoints. No live personal import is performed by upgrading.
 
 **Saved film images beside their titles.** Each film uses its own locally saved poster or associated image across page reloads. Existing cover slots share the same verified film association. Metadata updates also save permitted artwork. There is no separate image panel or search button. Wikimedia coverage is partial; missing images retain the local clapperboard fallback.
@@ -22,6 +24,7 @@ Streaming History is a local movie diary and recommendation app by **Mayezer San
 - **Personal reactions** include Deslike, Uma vez só, Like and Amei, with explicit removal and conflict handling.
 - **Netflix import** lets you upload viewing-history CSV, review uncertain identities and overlap decisions, and resume interrupted batches with provenance retained.
 - **Discovery and rewatch** show separate rankings, signed score contributions, changes in position, interest controls, dismissals and locally cached availability.
+- **Real synopses** use verified Wikipedia identities and licensed plot sections, with source language, attribution, local persistence and accessible expansion.
 - **Film artwork** uses verified Wikidata associations, licensed Wikimedia Commons images, private local files and same-origin delivery. No API key is required.
 - **Wikidata catalog** supports reviewed identities and resumable discovery ingestion by general/genre scope, with durable page checkpoints, coverage and exclusion counts. Personal titles remain independent.
 - **Brazil availability** offers optional, on-demand provider lookup with source, modality, dates and coverage limits.
@@ -111,13 +114,21 @@ The interface draws on [Animate.css](https://github.com/animate-css/animate.css)
 | `/app/recommendations/comparison`, `/app/recommendations/training` | Strategy comparison and training preparation |
 | `/app/data`, `/app/data/restore` | Export and restoration preview |
 
+### Film synopses
+
+Open a film's **Identidade e metadados** page and choose **Consultar metadados no Wikidata**. A successful update also attempts a Wikipedia plot and permitted image. The server uses the exact Wikidata identity, verifies the article association and saves a specific article revision. Ordinary page loads never query Wikipedia.
+
+The app prefers Portuguese and labels an English fallback. Source and CC BY-SA 4.0 credits stay visible beside the text. **Ler sinopse completa** expands long plots and pauses automatic film advance. Missing or unsupported sections show **Sinopse indisponível**; a provider failure keeps a previously saved copy and its consultation date. Wikipedia coverage is partial. Plot text can reveal the story and does not affect your ratings or recommendation scores.
+
+Synopses persist in PostgreSQL and belong in a full database backup. They remain outside personal JSON and training files. Disable new lookup with `SYNOPSES_ENABLED=false`; saved text stays available. Embedded trailers are a separate future increment.
+
 ### Catalog growth and progress
 
 Open **Mais → Atualizar catálogo de descoberta** and select the general catalog or a known genre. **Atualizar candidatos no Wikidata** processes up to five pages of twenty entries and resumes the saved source continuation. A fresh run requires the explicit checkbox and preserves the local catalog. The general scope includes genres outside your declared preferences.
 
 Each page saves independently. Later failures retain earlier pages; retry after the displayed pause. Runs distinguish partial progress, exhausted queries, the 10,000-result query limit and failures. Remaining pages stay unknown until the source ends the query. Results can change between source requests; no count represents all existing films. Verified country/year evidence and existing activity determine discovery eligibility.
 
-**Cobertura local** reports metadata, outside-pool records, pending/blocked country and year, genres, film types and saved image associations. Recent runs show received and unique IDs, verified metadata and discovery additions. These totals do not create ratings or establish recommendation quality. Synopsis and trailers remain future work.
+**Cobertura local** reports metadata, outside-pool records, pending/blocked country and year, genres, film types and saved image associations. Recent runs show received and unique IDs, verified metadata and discovery additions. These totals do not create ratings or establish recommendation quality. Synopsis enrichment uses a separate explicit metadata workflow; trailers remain future work.
 
 The private BR collector now defaults to five new pages per invocation and accepts `--max-pages 1` through `50`. Audit saved progress without a key, HTTP or database changes:
 
@@ -145,7 +156,7 @@ The Java monolith groups code by capability. Explicit `/api/frontend/` contracts
 |---|---|
 | Java / Spring Boot | Java 25; Boot 4.1.2 with BOM-managed dependencies |
 | Build | Gradle Wrapper 9.8.2, Groovy DSL |
-| Database | PostgreSQL 18.3 through Docker Compose; Flyway V1–V16 |
+| Database | PostgreSQL 18.3 through Docker Compose; Flyway V1–V17 |
 | Frontend | Angular 22.3.4; CLI/build 22.3.2; TypeScript 6.0.3; RxJS 7.8.2 |
 | Build runtime | Node 22.23.4 in `frontend/.nvmrc`; npm 10+ |
 | Verification | JUnit/Spring, real PostgreSQL/HTTP, Python unittest, Playwright 1.58.2/Chromium |
@@ -193,12 +204,13 @@ Gradle installs locked frontend dependencies when needed and packages the produc
 | `CATALOG_ENABLED` | Allow new Wikidata requests; default `true` |
 | `STREAMING_AVAILABILITY_API_KEY` | Optional backend-only availability credential |
 | `POSTERS_ENABLED` | Allow explicit Wikimedia artwork queries; default `true` |
+| `SYNOPSES_ENABLED` | Allow licensed Wikipedia plot lookup on explicit metadata refresh; default `true` |
 | `POSTERS_DIRECTORY` | Private image directory; default `data/posters` |
 | `TRAINING_PYTHON` | Local interpreter; default `.venv-training/bin/python` |
 
 Learning consent is stored in PostgreSQL and survives restart. An absent, incompatible or stale manual model falls back to the baseline; an updating automatic model may retain its previous valid version. The UI exposes these states. Scores are not calibrated probabilities, and stored experiment metrics are not a fresh evaluation of the current library.
 
-Local access has no login. Host/Origin validation, CSRF, strict CSP, private responses and explicit confirmations protect local workflows. Remote access requires a separate authentication and transport design. Ordinary discovery/history/image reads use local data; explicit catalog, availability and artwork actions may contact their configured sources. No streaming password or cookie is needed.
+Local access has no login. Host/Origin validation, CSRF, strict CSP, private responses and explicit confirmations protect local workflows. Remote access requires a separate authentication and transport design. Ordinary discovery/history/image reads use local data; explicit catalog, availability, synopsis and artwork actions may contact their configured sources. No streaming password or cookie is needed.
 
 Keep `.env`, source CSVs, personal exports, datasets, models, backups and logs private. The repository ignores their working directories. Font sources and licenses are included in `frontend/public/fonts/`. README text, project documentation, source comments and docstrings use English; product text remains in Brazilian Portuguese.
 
@@ -230,9 +242,19 @@ npm test --prefix frontend -- tests/visual-audit.spec.ts tests/visual-navigation
 ./scripts/test-persistence.sh
 ```
 
-The persistence script checks disposable container recreation and database dump/restore. Live-source smoke tasks remain separate: `catalogSmokeTest` and `availabilitySmokeTest`; the latter needs the private availability key.
+The persistence script checks disposable container recreation and database dump/restore. Live-source smoke tasks remain separate: `catalogSmokeTest`, `synopsisSmokeTest` and `availabilitySmokeTest`; the last needs the private availability key.
 
 From `frontend/`, `npm run measure --silent` measures the production build with fictional data, seven fresh Chromium contexts per 390/1440 px width, 4× CPU slowdown, reduced motion and loopback HTTP without network throttling. It reports readiness, observed paints, layout shifts, long tasks and separate raw/gzip/Brotli sizes for scripts/styles, fonts and illustration. It does not establish field Core Web Vitals, P95, INP or physical-device performance. Initial JS/CSS budgets remain 500 kB warning and 650 kB error.
+
+### EVO-R07 verification
+
+The completed regression covers **1,120 passing cases**: 481 Java unit/MVC, 241 PostgreSQL/HTTP, 31 Python training, 15 collector and 352 distinct Chromium cases across the full and affected follow-up runs. A separate public-source check verified a real Wikipedia plot. V17 text/provenance survived database recovery and application restart. All 41 UI assets match the final JAR; packaged checks cover four widths, keyboard expansion, language/credits, missing states, export isolation and camera/text separation.
+
+The retained evidence is in `docs/verifications-plane/verification-evo-r07/review.md`. Personal data and prior review installations were preserved. The author accepted EVO-R07 after local verification and approved its GitHub publication. Wikipedia coverage is partial, and trailers remain EVO-R08.
+
+### EVO-R06 verification
+
+The accepted catalog increment passed **1,081 tests**: 463 Java unit/MVC, 236 PostgreSQL/HTTP, 31 Python training, 15 collector and 336 Chromium. V16 checkpoint/outcome recovery and four-width packaged checks passed. The author approved and published EVO-R06; its historical evidence remains in `docs/verifications-plane/verification-evo-r06/review.md`.
 
 ### EVO-R05 verification
 
@@ -315,7 +337,7 @@ Verify the command's exit status. Rehearse restoration into a newly created data
 | `frontend/public/` | Local fonts, licenses and artwork |
 | `frontend/tests/` | Fictional browser scenarios and fixture server |
 | `src/main/java/com/mayezer/streaminghistory/` | Domain capabilities, HTTP adapters and local security |
-| `src/main/resources/db/migration/` | Versioned Flyway migrations through V16 |
+| `src/main/resources/db/migration/` | Versioned Flyway migrations through V17 |
 | `src/main/java/com/mayezer/streaminghistory/media/` | Permitted artwork lookup, image validation and local storage |
 | `src/main/java/com/mayezer/streaminghistory/frontend/LegacyRouteController.java` | Read-only redirects for saved addresses; explicit rejection of retired forms |
 | `src/test/`, `src/integrationTest/` | Fixtures and real database/HTTP verification |
@@ -326,7 +348,7 @@ Verify the command's exit status. Rehearse restoration into a newly created data
 
 The local documentation is in English. Start with `docs/README.md` and `docs/PROJECT-OVERVIEW.md` for the end-to-end workflows. The complete reference lives in `docs/PROJECT.md`. See `docs/MEDIA.md` for artwork sources/storage, `docs/API.md` for HTTP contracts, `docs/REQUIREMENTS.md` for acceptance criteria, `docs/UI-MOTION.md` for interface behavior and `docs/BACKUP.md` for recovery. The evidence index is `docs/verifications-plane/README.md`. These files remain local under the existing Git exclusion for `docs/`. This README is the public guide.
 
-Before planning, implementing or reviewing a new increment, read `docs/INCREMENT-RULES.md` and `docs/AGENTS.md`. The `docs/EVOLUTION.md` roadmap records published EVO-R01 through EVO-R05, EVO-R06 resumable catalog ingestion, and remaining personal evaluation, broader source coverage, synopsis and trailer work. `docs/CATALOG.md` describes ingestion, counters, limits and recovery.
+Before planning, implementing or reviewing a new increment, read `docs/INCREMENT-RULES.md` and `docs/AGENTS.md`. The `docs/EVOLUTION.md` roadmap records published EVO-R01 through EVO-R06, accepted EVO-R07 synopses, and remaining personal evaluation, broader source coverage and trailer work. `docs/SYNOPSES.md` describes text identity, permission, presentation and recovery. `docs/CATALOG.md` describes ingestion, counters, limits and recovery.
 
 ## Delivery and scope
 

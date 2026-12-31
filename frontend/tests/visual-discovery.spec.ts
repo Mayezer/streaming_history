@@ -34,17 +34,17 @@ async function open(page: Page, data = report, rewatch = false) {
 async function releaseInteraction(page: Page) {
   await gallery(page).dispatchEvent('pointerenter');
   await page.clock.runFor(20);
-  await page.locator('.topbar .wordmark').focus();
+  await page.locator('.topbar .wordmark').evaluate(el => (el as HTMLElement).focus({ preventScroll: true }));
   await page.mouse.move(0, 0);
   await gallery(page).dispatchEvent('pointerleave');
   await reel(page).locator('.film-reel').dispatchEvent('pointerleave');
   await page.clock.runFor(50);
 }
 
-for (const rewatch of [false, true]) test(`${rewatch ? 'rewatch' : 'discovery'} gallery follows the five-second reel without reordering or new requests`, async ({ page }) => {
+for (const rewatch of [false, true]) test(`${rewatch ? 'rewatch' : 'discovery'} gallery follows the five-second reel without reordering or provider requests`, async ({ page }) => {
   const requests: string[] = [], errors: string[] = [], external: string[] = [];
   page.on('request', req => {
-    if (req.url().includes('/api/')) requests.push(req.method() + ' ' + new URL(req.url()).pathname);
+    if (req.url().includes('/api/') && !req.url().includes('/synopses/')) requests.push(req.method() + ' ' + new URL(req.url()).pathname);
     if (new URL(req.url()).origin !== 'http://127.0.0.1:4173') external.push(req.url());
   });
   page.on('pageerror', e => errors.push(e.message));

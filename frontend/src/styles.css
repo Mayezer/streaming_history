@@ -998,3 +998,16 @@ app-data .restore-counts td { color: var(--accent); font-weight: 700; }
 
 @media (prefers-reduced-transparency: reduce) { .entry-copy { background: var(--glass-solid); box-shadow: none; backdrop-filter: none; } }
 @media (forced-colors: active) { .scene-poster { display: none; } .entry-copy { background: Canvas; border-color: CanvasText; box-shadow: none; } }
+
+/* Licensed plot text shares the existing reading hierarchy without a separate panel. */
+app-synopsis { display: block; min-width: 0; }
+.film-synopsis { margin-block: var(--space-6); max-width: 70ch; min-width: 0; }
+.film-synopsis h3 { margin: 0 0 var(--space-3); font-size: var(--text-heading); }
+.film-synopsis p { margin-block: var(--space-3); }
+.synopsis-text { white-space: pre-line; line-height: 1.65; overflow-wrap: anywhere; }
+.synopsis-credit { color: var(--muted); font-size: var(--text-body-sm); line-height: var(--leading-body); }
+.synopsis-credit a { text-decoration: underline; }
+.synopsis-expansion { margin-block: var(--space-2); }
+.synopsis-expansion summary { min-height: 44px; padding-block: var(--space-3); color: var(--accent); cursor: pointer; }
+.synopsis-expansion summary:hover { color: var(--accent-hover); }
+.synopsis-expansion summary:focus-visible { outline: 2px solid var(--focus); outline-offset: var(--space-1); }

@@ -14,11 +14,11 @@ const report: Recommendations = { rewatch: false, mode: 'GENERAL', strategy: 'co
   pool: { total: 3, minimumYear: 1985, countryExclusions: {}, yearExclusions: {}, eligible: 3, unresolved: 0, stale: false, generatedAt: '2026-12-27T12:00:00Z', refresh: null },
   number: 0, total: 3, hasNext: false, interestCount: 0, catalogEnabled: false, refreshRunning: false, items };
 
-test('camera follows the actual highlight, pauses and stays decorative without new requests', async ({ page }) => {
+test('camera follows the actual highlight, pauses and stays decorative with local synopsis reads', async ({ page }) => {
   const requests: string[] = [], errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-  await page.route('**/api/frontend/**', route => { requests.push(route.request().method() + ' ' + route.request().url()); return route.fulfill({ json: report }); });
+  await page.route('**/api/frontend/**', route => { if (!route.request().url().includes('/synopses/')) requests.push(route.request().method() + ' ' + route.request().url()); return route.fulfill({ json: report }); });
   await page.goto('/app/recommendations');
   const camera = page.locator('app-cinema-camera');
   await expect(camera).toHaveAttribute('aria-hidden', 'true');

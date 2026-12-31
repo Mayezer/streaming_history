@@ -7,6 +7,7 @@ import com.mayezer.streaminghistory.catalog.CatalogService;
 import com.mayezer.streaminghistory.recommendations.CandidateService;
 import com.mayezer.streaminghistory.availability.AvailabilityService;
 import com.mayezer.streaminghistory.media.PosterService;
+import com.mayezer.streaminghistory.media.SynopsisService;
 import com.mayezer.streaminghistory.history.HistoryProblem;
 
 @RestController
@@ -17,10 +18,12 @@ public class FrontendCatalogController {
     private final AvailabilityService availability;
     private final CandidateService candidates;
     private final PosterService posters;
+    private final SynopsisService synopses;
     public FrontendCatalogController(FrontendCatalogService forms, CatalogService catalog, AvailabilityService availability,
-            CandidateService candidates, PosterService posters) {
+            CandidateService candidates, PosterService posters, SynopsisService synopses) {
         this.forms = forms; this.catalog = catalog; this.availability = availability; this.candidates = candidates;
         this.posters = posters;
+        this.synopses = synopses;
     }
     @GetMapping("/catalog/update")
     FrontendCatalog.Pool pool(CsrfToken token) { return forms.pool(csrf(token)); }
@@ -52,6 +55,8 @@ public class FrontendCatalogController {
         forms.detail(id, movieId, csrf(token), null);
         var refreshed = catalog.detail(id, true); // No surrounding database transaction during HTTP.
         if (refreshed.warning() == null) {
+            try { synopses.refresh(id); }
+            catch (HistoryProblem unavailable) { /* Synopsis lookup cannot discard successful metadata. */ }
             try { posters.refresh(id); }
             catch (HistoryProblem unavailable) { /* Artwork keeps its local fallback when lookup is disabled or cooling down. */ }
         }

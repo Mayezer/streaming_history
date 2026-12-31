@@ -133,6 +133,7 @@
           <div><p class="catalog-source-id">Wikidata: {{ d.id }}</p><h2>{{ m.title ?? 'Título desconhecido' }}</h2><p>{{ m.description ?? 'Descrição desconhecida' }}</p>
           <p class="section-description">Descrição estruturada CC0; não é uma sinopse.</p>
           </div></div>
+          <app-synopsis [reference]="d.id"/>
           <app-poster #artwork [reference]="d.id" [showImage]="false"/>
           @if (m.stale) { <p class="cache-warning">Metadados desatualizados. A leitura preserva os dados anteriores sem consultar a fonte.</p> }
           <dl class="viewing-facts">
@@ -169,7 +170,7 @@
         <button class="button secondary" type="submit">Consultar metadados no Wikidata</button>
       </fieldset></form>
       @if (!d.enabled) { <p class="cache-warning">Catálogo externo desativado. A confirmação usa somente os metadados locais.</p> }
-      <p class="section-description">Consultar metadados usa apenas a identidade desta obra. Falhas preservam o cache anterior.</p>
+      <p class="section-description">Consultar metadados usa a identidade desta obra e também busca sinopse na Wikipedia e imagem permitida. Falhas preservam o cache anterior.</p>
       </ng-template>
     }
     <a class="text-action" routerLink="/catalog/search" [queryParams]="{movieId: d.target?.id, title: title() || null, year: year() || null, page: page()}">Voltar à busca</a>

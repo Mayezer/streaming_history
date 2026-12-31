@@ -21,6 +21,11 @@ createServer(async (request, response) => {
         csrf: {headerName: 'X-CSRF-TOKEN', token: 'fictional-poster-session'}}));
       return;
     }
+    if (request.method === 'GET' && pathname.startsWith('/api/frontend/synopses/')) {
+      response.setHeader('Content-Type', 'application/json');
+      response.end(JSON.stringify({state:'UNKNOWN', text:null, enabled:true, stale:false}));
+      return;
+    }
     if (pathname === '/app' || pathname.startsWith('/app/')) file = resolve(root, 'index.html');
     else if (pathname.startsWith('/ui/')) file = resolve(root, decodeURIComponent(pathname.slice(4)));
   } catch { response.writeHead(404).end(); return; }

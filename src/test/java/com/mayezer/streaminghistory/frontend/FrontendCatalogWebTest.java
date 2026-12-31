@@ -31,6 +31,7 @@ class FrontendCatalogWebTest {
     @MockitoBean AvailabilityService availability;
     @MockitoBean com.mayezer.streaminghistory.recommendations.CandidateService candidates;
     @MockitoBean com.mayezer.streaminghistory.media.PosterService posters;
+    @MockitoBean com.mayezer.streaminghistory.media.SynopsisService synopses;
 
     @Test void localGetExposesSessionCsrfAndPrivateHeadersWithoutExternalActions() throws Exception {
         when(forms.search(eq(""), isNull(), eq(0), isNull(), any(), isNull())).thenAnswer(call ->
@@ -87,8 +88,9 @@ class FrontendCatalogWebTest {
     @Test void successfulMetadataRefreshAlsoPersistsTheAssociatedArtwork() throws Exception {
         when(catalog.detail(ID, true)).thenReturn(new com.mayezer.streaminghistory.catalog.CatalogData.Detail(null, null));
         mvc.perform(post(BASE + ID + "/refresh").with(csrf()).contentType(TYPE)).andExpect(status().isOk());
-        var order = inOrder(catalog, posters);
+        var order = inOrder(catalog, synopses, posters);
         order.verify(catalog).detail(ID, true);
+        order.verify(synopses).refresh(ID);
         order.verify(posters).refresh(ID);
     }
     @Test void disabledOrCoolingArtworkDoesNotDiscardRefreshedMetadata() throws Exception {

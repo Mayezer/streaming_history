@@ -101,7 +101,7 @@ test('loaded overview retains real values and readable layout across the six des
     expect(await page.locator('.film-token img').evaluateAll(images => images.every(image => (image as HTMLImageElement).naturalWidth === 240))).toBe(true);
     await page.screenshot({ path: `test-results/visual-foundation/overview-${width}.png`, fullPage: true });
   }
-  expect(calls.sort()).toEqual(['GET /api/frontend/overview', ...overview.recent.map(film => 'GET /api/frontend/posters/' + film.id), 'GET /api/frontend/recommendations']);
+  expect(calls.sort()).toEqual(['GET /api/frontend/overview', ...overview.recent.map(film => 'GET /api/frontend/posters/' + film.id), 'GET /api/frontend/recommendations', 'GET /api/frontend/synopses/' + overview.recent[0].id]);
   expect(await page.evaluate(() => ({ local: localStorage.length, session: sessionStorage.length }))).toEqual({ local: 0, session: 0 });
 });
 

@@ -35,6 +35,17 @@ class WikidataClientTest {
     }
     static String response(String extras) { return "{\"entities\":{\"Q900001\":" + entity(extras) + "}}"; }
 
+    @Test void wikipediaSitelinksPreserveVerifiedIdentityAndLanguageOrder() {
+        var document = JSON.readTree(response(""));
+        var links = ((tools.jackson.databind.node.ObjectNode) document.at("/entities/Q900001")).putObject("sitelinks");
+        links.putObject("enwiki").put("title", "Film (1999)");
+        links.putObject("ptwiki").put("title", "Filme (1999)");
+        links.putObject("frwiki").put("title", "Unused");
+        server.expect(queryParam("sitefilter", "ptwiki%7Cenwiki")).andRespond(withSuccess(document.toString(), MediaType.APPLICATION_JSON));
+        assertThat(client.wikipediaPages("Q900001")).containsExactly(new WikidataClient.WikipediaPage("pt", "Filme (1999)"),
+                new WikidataClient.WikipediaPage("en", "Film (1999)")); server.verify();
+    }
+
     @Test void artworkPrefersPostersThenFilmImagesWithoutTitleMatchingOrDeprecatedClaims() {
         server.expect(anything()).andRespond(withSuccess(response(",\"P3383\":[" + value("\"Poster.jpg\"") + "," + value("\"Old.jpg\"").replace("normal", "deprecated")
                 + "],\"P18\":[" + value("\"Still.png\"") + "," + value("\"Logo.svg\"") + "]"), MediaType.APPLICATION_JSON));

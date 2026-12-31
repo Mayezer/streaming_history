@@ -21,6 +21,7 @@
           }
         </p>
         @if (film.metadata.stale) { <p class="detail">Metadados desatualizados; dados anteriores preservados.</p> }
+        <app-synopsis [reference]="film.id"/>
         <div class="entry-actions"><a class="button primary" [routerLink]="['/catalog', film.id]">Conhecer o filme<app-icon name="arrow"/></a><a class="button glass" routerLink="/recommendations">Ver sugestões</a></div>
       } @else {
         <h2 id="entry-title">Nenhuma sugestão por enquanto.</h2><p>O conjunto local não tem candidatos elegíveis agora. Consulte os filmes, identidades e exclusões em Descobrir.</p>

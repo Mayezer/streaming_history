@@ -1,3 +1,4 @@
+import { SynopsisComponent } from './synopsis.component';
 import { CinemaCameraComponent } from './cinema-camera.component';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
@@ -15,7 +16,7 @@ registerLocaleData(localePt);
 
 @Component({
   selector: 'app-dashboard',
-  imports: [IconComponent, DatePipe, DecimalPipe, RouterLink, FilmReelComponent, CinemaCameraComponent],
+  imports: [SynopsisComponent, IconComponent, DatePipe, DecimalPipe, RouterLink, FilmReelComponent, CinemaCameraComponent],
   templateUrl: './dashboard.component.html',
 })
 export class DashboardComponent {

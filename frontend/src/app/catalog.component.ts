@@ -1,3 +1,4 @@
+import { SynopsisComponent } from './synopsis.component';
 import { PosterComponent } from './poster.component';
 import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
@@ -10,7 +11,7 @@ import { Csrf } from './movie';
 
 type Mode = 'pool' | 'search' | 'detail' | 'movie' | 'availability';
 type Response = CatalogSearch | CatalogDetail | CatalogAvailability | CatalogPool;
-@Component({ selector: 'app-catalog', imports: [PosterComponent, DatePipe, NgTemplateOutlet, RouterLink], templateUrl: './catalog.component.html' })
+@Component({ selector: 'app-catalog', imports: [SynopsisComponent, PosterComponent, DatePipe, NgTemplateOutlet, RouterLink], templateUrl: './catalog.component.html' })
 export class CatalogComponent {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
@@ -24,6 +25,7 @@ export class CatalogComponent {
   private searchIntent: { query: string; csrf: Csrf } | null = null;
   readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   readonly artwork = viewChild(PosterComponent);
+  readonly synopsis = viewChild(SynopsisComponent);
   readonly feedback = viewChild<ElementRef<HTMLElement>>('feedback');
   readonly mode = signal<Mode>('search');
   readonly pool = signal<CatalogPool | null>(null);
@@ -133,7 +135,7 @@ export class CatalogComponent {
         this.saving.set(false);
         if ('movieId' in data) { void this.router.navigate(['/movies', data.movieId], {replaceUrl: true}); return; }
         this.accept(data);
-        if (action === 'refresh') this.artwork()?.reload();
+        if (action === 'refresh') { this.artwork()?.reload(); this.synopsis()?.reload(); }
         this.message.set(action === 'pool' ? 'Solicitação de atualização concluída. Confira o estado e as datas do catálogo.' : action === 'refresh' ? 'Solicitação de metadados concluída. Confira a revisão, as datas e os avisos.'
           : 'Solicitação de disponibilidade concluída. Confira as datas e os avisos da fonte.');
         this.focusFeedback();

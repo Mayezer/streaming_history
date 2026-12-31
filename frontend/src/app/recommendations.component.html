@@ -68,10 +68,11 @@
             </div>
           </div>
         </div>
+        <app-synopsis [reference]="film.id" (expandedChange)="synopsisExpanded.set($event)"/>
         <button class="skip-link" type="button" (click)="focusFilm(0)">Ir para a lista de filmes</button>
         <app-film-reel [items]="reelItems()" [label]="rewatch ? 'Histórias para reencontrar no rolo' : 'Sugestões no rolo'" reelId="recommendations-reel"
           [offset]="offset()" [total]="report.total" [activeIndex]="spotlightIndex()" (pageStep)="movePage($event)"
-          [suspended]="galleryHovered() || galleryFocused()" (selectionChange)="selectSpotlight($event)"/>
+          [showSynopsis]="false" [suspended]="galleryHovered() || galleryFocused() || synopsisExpanded()" (selectionChange)="selectSpotlight($event)"/>
       </section>
     }
     <section class="ranking-context" aria-label="Como esta lista foi ordenada">

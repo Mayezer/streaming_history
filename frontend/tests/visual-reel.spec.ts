@@ -24,7 +24,7 @@ async function freeze(page: Page) {
   await page.clock.pauseAt(new Date(Date.now() + 1000));
 }
 
-test('five-second cycle changes only the highlight without requests storage or reordered links', async ({ page }) => {
+test('five-second cycle changes only the highlight with local synopsis reads and no storage or reordered links', async ({ page }) => {
   const api: string[] = [], errors: string[] = [], external: string[] = [];
   page.on('request', req => {
     if (req.url().includes('/api/')) api.push(req.method() + ' ' + new URL(req.url()).pathname);
@@ -45,7 +45,9 @@ test('five-second cycle changes only the highlight without requests storage or r
   await page.clock.runFor(25_000);
   await expect(region(page).locator('.film-identity h3')).toHaveText(recent.map(f => f.title));
   await expect(region(page).locator('.reel-card')).toHaveCount(6);
-  expect(api.sort()).toEqual(['GET /api/frontend/overview', ...recent.map(film => 'GET /api/frontend/posters/' + film.id), 'GET /api/frontend/recommendations']);
+  expect(api.filter(path => !path.includes('/synopses/')).sort()).toEqual(['GET /api/frontend/overview', ...recent.map(film => 'GET /api/frontend/posters/' + film.id), 'GET /api/frontend/recommendations']);
+  const allowedSynopsisReads = [suggestions.items[0].id, ...recent.map(film => film.id)].map(id => 'GET /api/frontend/synopses/' + id);
+  expect(api.filter(path => path.includes('/synopses/')).every(path => allowedSynopsisReads.includes(path))).toBe(true);
   expect(await page.evaluate(() => ({ local: localStorage.length, session: sessionStorage.length, csp: (window as any).violations }))).toEqual({ local: 0, session: 0, csp: [] });
   expect(errors).toEqual([]); expect(external).toEqual([]);
   await expect(region(page).locator('[aria-live]')).toHaveAttribute('aria-live', 'off');

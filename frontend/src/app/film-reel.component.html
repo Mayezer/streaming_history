@@ -29,5 +29,8 @@
         }
       </ul>
     </div>
+    @if (showSynopsis() && items()[index()]; as selected) {
+      <app-synopsis [reference]="selected.id" [title]="selected.title" (expandedChange)="synopsisExpanded.set($event)"/>
+    }
   }
 </section>

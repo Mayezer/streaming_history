@@ -33,6 +33,7 @@
         </div>
       </div>
     </div>
+    <app-synopsis [reference]="detail.movie.id"/>
     <section class="movie-chronology" aria-labelledby="movie-chronology-title">
     <div class="chronology-introduction"><h3 id="movie-chronology-title">Visualizações individuais</h3><p class="section-description">Inclui atividades não concluídas e de conclusão desconhecida. A ordem estável de sessões no mesmo dia não presume um horário.</p><button class="text-action" (click)="reload()" [disabled]="loading()"><app-icon name="refresh"/>Atualizar dados locais</button></div>
     <div class="chronology-content">

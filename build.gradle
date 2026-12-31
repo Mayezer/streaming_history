@@ -185,7 +185,7 @@ tasks.named('wrapper') {
 
 // A verificação da fonte real é explícita para não tornar a CI dependente da rede externa.
 tasks.named('test') {
-    useJUnitPlatform { excludeTags 'liveCatalog', 'liveAvailability' }
+    useJUnitPlatform { excludeTags 'liveCatalog', 'liveAvailability', 'liveSynopsis' }
 }
 
 tasks.register('catalogSmokeTest', Test) {
@@ -209,4 +209,14 @@ tasks.register('availabilitySmokeTest', Test) {
             throw new GradleException('Configure STREAMING_AVAILABILITY_API_KEY no ambiente privado antes do teste real. Não cole a chave em logs ou no Git.')
         }
     }
+}
+
+
+tasks.register('synopsisSmokeTest', Test) {
+    description = 'Verify one public Wikipedia plot without credentials or personal data.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'liveSynopsis' }
+    outputs.upToDateWhen { false }
 }
