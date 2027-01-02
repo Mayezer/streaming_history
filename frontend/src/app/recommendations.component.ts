@@ -1,3 +1,4 @@
+import { TrailerComponent } from './trailer.component';
 import { SynopsisComponent } from './synopsis.component';
 import { FilmFrameComponent } from './film-frame.component';
 import { CinemaCameraComponent } from './cinema-camera.component';
@@ -18,7 +19,7 @@ const pageSize = 25;
 
 @Component({
   selector: 'app-recommendations',
-  imports: [SynopsisComponent, DatePipe, DecimalPipe, NgTemplateOutlet, RouterLink, IconComponent, FilmReelComponent, CinemaCameraComponent, FilmFrameComponent, ReleaseYearNoteComponent],
+  imports: [TrailerComponent, SynopsisComponent, DatePipe, DecimalPipe, NgTemplateOutlet, RouterLink, IconComponent, FilmReelComponent, CinemaCameraComponent, FilmFrameComponent, ReleaseYearNoteComponent],
   templateUrl: './recommendations.component.html',
 })
 export class RecommendationsComponent {
@@ -31,6 +32,7 @@ export class RecommendationsComponent {
   private readonly reel = viewChild(FilmReelComponent);
   private readonly refresh = new Subject<void>();
   private seenQuery = false;
+  readonly trailerOpen = signal(false);
   readonly rewatch = this.route.snapshot.data['rewatch'] === true;
   readonly resultsTitle = viewChild<ElementRef<HTMLHeadingElement>>('resultsTitle');
   readonly destination = this.rewatch ? '/recommendations/rewatch' : '/recommendations';
@@ -44,7 +46,6 @@ export class RecommendationsComponent {
   readonly spotlightDirection = signal(1);
   readonly galleryHovered = signal(false);
   readonly galleryFocused = signal(false);
-  readonly synopsisExpanded = signal(false);
   readonly spotlight = computed(() => this.data()?.items[this.spotlightIndex()] ?? null);
   readonly reelItems = computed<ReelItem[]>(() => (this.data()?.items ?? []).map(film => ({
     id: film.id, title: film.title, year: film.metadata.year, route: ['/catalog', film.id],

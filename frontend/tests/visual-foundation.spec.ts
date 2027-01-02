@@ -101,7 +101,7 @@ test('loaded overview retains real values and readable layout across the six des
     expect(await page.locator('.film-token img').evaluateAll(images => images.every(image => (image as HTMLImageElement).naturalWidth === 240))).toBe(true);
     await page.screenshot({ path: `test-results/visual-foundation/overview-${width}.png`, fullPage: true });
   }
-  expect(calls.sort()).toEqual(['GET /api/frontend/overview', ...overview.recent.map(film => 'GET /api/frontend/posters/' + film.id), 'GET /api/frontend/recommendations', 'GET /api/frontend/synopses/' + overview.recent[0].id]);
+  expect(calls.sort()).toEqual(['GET /api/frontend/overview', ...overview.recent.map(film => 'GET /api/frontend/posters/' + film.id), 'GET /api/frontend/recommendations', 'GET /api/frontend/synopses/' + overview.recent[0].id, 'GET /api/frontend/trailers/' + overview.recent[0].id]);
   expect(await page.evaluate(() => ({ local: localStorage.length, session: sessionStorage.length }))).toEqual({ local: 0, session: 0 });
 });
 
@@ -163,7 +163,7 @@ test('reduced transparency and dynamic reduced motion remove optical effects', a
   await page.route('**/api/frontend/overview', route => route.fulfill({ json: overview }));
   await page.goto('/app/');
   expect(await page.evaluate(() => matchMedia('(prefers-reduced-transparency: reduce)').matches)).toBe(true);
-  for (const selector of ['.sidebar', '.button.glass']) {
+  for (const selector of ['.sidebar', '.button.glass:visible']) {
     await expect(page.locator(selector)).toHaveCSS('backdrop-filter', 'none');
     await expect(page.locator(selector)).toHaveCSS('background-color', 'rgb(28, 32, 35)');
     await expect(page.locator(selector)).toHaveCSS('box-shadow', 'none');
@@ -173,7 +173,7 @@ test('reduced transparency and dynamic reduced motion remove optical effects', a
   await expect(page.locator('.cinema-entry')).toHaveCSS('animation-name', 'cinema-reveal');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page.locator('.cinema-entry')).toHaveCSS('animation-name', 'none');
-  await expect(page.locator('.button.glass')).toHaveCSS('transition-duration', '0s');
+  await expect(page.locator('.button.glass:visible')).toHaveCSS('transition-duration', '0s');
 });
 
 test('opaque fallback remains usable when backdrop enhancement is unavailable', async ({ page }) => {
@@ -195,7 +195,7 @@ test('opaque fallback remains usable when backdrop enhancement is unavailable', 
     }
   });
   await expect(page.locator('.sidebar')).toHaveCSS('backdrop-filter', 'none');
-  await expect(page.locator('.button.glass')).toHaveCSS('background-color', 'rgb(28, 32, 35)');
+  await expect(page.locator('.button.glass:visible')).toHaveCSS('background-color', 'rgb(28, 32, 35)');
   await page.getByRole('link', { name: 'Pular para o conteúdo' }).focus(); await page.keyboard.press('Enter');
   await expect(page.locator('main')).toBeFocused();
   await expect(page.locator('.metrics')).toContainText('0,00');

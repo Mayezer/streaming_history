@@ -21,7 +21,8 @@ public class CatalogIngestionRepository {
             int uniqueReceived, int verified, int added, int pendingIdentity, int pendingCountry, int pendingYear,
             int blockedCountry, int blockedYear, int ready) {}
     public record Coverage(int metadata, int outsidePool, int eligible, int pendingCountry, int pendingYear,
-            int blockedCountry, int blockedYear, int withGenres, int withTypes, int withArtwork) {}
+            int blockedCountry, int blockedYear, int withGenres, int withTypes, int withArtwork,
+            int withSynopsis, int withTrailer) {}
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private final JdbcTemplate jdbc;
     private final CatalogRepository catalog;
@@ -148,10 +149,12 @@ public class CatalogIngestionRepository {
     public void release(UUID id) { jdbc.update("UPDATE catalog_ingestion_run SET lease_until = NULL WHERE id = ?", id); }
 
     public Coverage coverage() {
-        int[] counts = new int[10];
+        int[] counts = new int[12];
         jdbc.query("""
                 SELECT c.document::text, m.user_year, p.external_id IS NULL AS outside,
-                    EXISTS(SELECT 1 FROM film_poster fp WHERE fp.external_id = c.external_id AND fp.checksum IS NOT NULL) AS artwork
+                    EXISTS(SELECT 1 FROM film_poster fp WHERE fp.external_id = c.external_id AND fp.checksum IS NOT NULL) AS artwork,
+                    EXISTS(SELECT 1 FROM film_synopsis s WHERE s.external_id = c.external_id AND s.text_content IS NOT NULL) AS synopsis,
+                    EXISTS(SELECT 1 FROM film_trailer t JOIN personal_rating r USING(movie_id) WHERE t.movie_id = e.movie_id) AS trailer
                 FROM catalog_metadata c LEFT JOIN candidate_pool p USING(provider,external_id)
                 LEFT JOIN movie_external_identity e USING(provider,external_id)
                 LEFT JOIN movie m ON m.id = e.movie_id WHERE c.provider = 'WIKIDATA'
@@ -167,8 +170,11 @@ public class CatalogIngestionRepository {
             }
             if (!PreferencePolicy.CURRENT.genres(film.genres(), false).isEmpty()) counts[7]++;
             if (!PreferencePolicy.CURRENT.genres(film.genres(), true).isEmpty()) counts[8]++;
-            if (rs.getBoolean(4)) counts[9]++;
+            if (rs.getBoolean("artwork")) counts[9]++;
+            if (rs.getBoolean("synopsis")) counts[10]++;
+            if (rs.getBoolean("trailer")) counts[11]++;
         });
-        return new Coverage(counts[0], counts[1], counts[2], counts[3], counts[4], counts[5], counts[6], counts[7], counts[8], counts[9]);
+        return new Coverage(counts[0], counts[1], counts[2], counts[3], counts[4], counts[5],
+                counts[6], counts[7], counts[8], counts[9], counts[10], counts[11]);
     }
 }

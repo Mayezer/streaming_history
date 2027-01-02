@@ -19,21 +19,22 @@ async function movie(page: Page, value: Synopsis = ready) {
   await expect(page.locator('app-synopsis')).toContainText(value.text ? 'Uma viajante' : 'Sinopse indisponível');
 }
 
-test('plain plot expands with native keyboard controls attribution language and no external requests',async ({page}) => {
+test('only the reduced synopsis is rendered with attribution language and no external requests',async ({page}) => {
   const external: string[] = [], posts: string[] = [], errors: string[] = [];
   page.on('request', r => { if (!r.url().startsWith('http://127.0.0.1:4173/')) external.push(r.url()); if(r.method()==='POST') posts.push(r.url()); });
   page.on('pageerror', error => errors.push(error.message));
   await movie(page);
-  const component = page.locator('app-synopsis'), summary = component.locator('summary');
+  const component = page.locator('app-synopsis');
   await expect(component).toContainText('Português'); await expect(component.locator('.synopsis-text').first()).toHaveAttribute('lang','pt');
   await expect(component.getByRole('link',{name:/Wikipedia e colaboradores/})).toHaveAttribute('href',ready.sourceUrl!);
   await expect(component.getByRole('link',{name:'CC BY-SA 4.0'})).toHaveAttribute('href',ready.licenseUrl!);
-  await expect(component.locator('.synopsis-text').last()).toBeHidden();
-  await summary.focus(); await page.keyboard.press('Enter');
-  await expect(summary).toHaveText('Recolher sinopse'); await expect(component).toContainText('O encontro final');
-  await page.keyboard.press('Space'); await expect(summary).toHaveText('Ler sinopse completa');
+  await expect(component.locator('.synopsis-text')).toHaveCount(1);
+  expect((await component.locator('.synopsis-text').textContent())!.length).toBeLessThanOrEqual(501);
+  await expect(component.locator('.synopsis-text')).toContainText('…');
+  await expect(component).not.toContainText('O encontro final');
+  await expect(component.locator('details, summary')).toHaveCount(0);
   await page.reload(); await expect(component).toContainText('Uma viajante');
-  await expect(component.locator('details')).not.toHaveAttribute('open','');
+  await expect(component.locator('details, summary')).toHaveCount(0);
   expect(external).toEqual([]); expect(posts).toEqual([]); expect(errors).toEqual([]);
 });
 
@@ -71,9 +72,8 @@ test('failed local reads recover only on an explicit local retry',async ({page})
 });
 
 for (const width of [320,390,768,1440]) {
-  test('long expanded synopsis reflows and credits stay keyboard reachable at '+width,async ({page}) => {
+  test('reduced synopsis reflows and credits stay keyboard reachable at '+width,async ({page}) => {
     await page.setViewportSize({width,height:1000}); await movie(page);
-    await page.locator('app-synopsis summary').click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1)).toBe(true);
     const source = page.locator('app-synopsis a').first(); await source.focus(); await expect(source).toBeFocused();
     await page.screenshot({path:'test-results/synopsis-'+width+'.png',fullPage:true,animations:'disabled'});
@@ -96,7 +96,7 @@ test('metadata refresh rereads the saved synopsis and keeps short description se
   await expect(page.locator('.catalog-work')).toContainText('Descrição curta separada.');
 });
 
-test('shared reel follows exact identities and resets expanded text when selection changes',async ({page}) => {
+test('shared reel follows exact identities and replaces the reduced text when selection changes',async ({page}) => {
   await page.clock.install(); await page.emulateMedia({reducedMotion:'no-preference'}); await synopsis(page);
   const recent = [{id,title:'Primeiro filme',year:1999,viewings:1,lastDate:null,ratingLabel:'Sem avaliação'},
     {id:'17000000-0000-0000-0000-000000000002',title:'Segundo filme',year:2000,viewings:1,lastDate:null,ratingLabel:'Sem avaliação'}];
@@ -104,9 +104,7 @@ test('shared reel follows exact identities and resets expanded text when selecti
   await page.route('**/api/frontend/recommendations',route => route.fulfill({json:{items:[]}}));
   await page.goto('/app/');
   const reel = page.locator('app-film-reel'); await expect(reel.locator('app-synopsis')).toContainText('Sinopse de Primeiro filme');
-  await reel.locator('summary').click(); await expect(reel.locator('details')).toHaveAttribute('open','');
-  await page.locator('.topbar .wordmark').focus(); await page.mouse.move(0,0); await page.clock.runFor(12_000);
-  await expect(reel.locator('app-synopsis')).toContainText('Sinopse de Primeiro filme');
+  await expect(reel.locator('app-synopsis details, app-synopsis summary')).toHaveCount(0);
   await page.route('**/api/frontend/synopses/'+recent[1].id,route => route.fulfill({json:{...ready,text:'Outro enredo. Sem relação com o primeiro.'}}));
   await reel.getByRole('button',{name:'Próximo filme',exact:true}).click();
   await expect(reel.locator('app-synopsis')).toContainText('Sinopse de Segundo filme');

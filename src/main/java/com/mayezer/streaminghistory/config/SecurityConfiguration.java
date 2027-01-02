@@ -24,7 +24,7 @@ public class SecurityConfiguration {
                 .addFilterBefore(new LocalRequestFilter(), CsrfFilter.class)
                 .headers(headers -> headers
                         .contentSecurityPolicy(policy -> policy.policyDirectives(
-                                "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"))
+                                "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com"))
                         .frameOptions(frame -> frame.deny())
                         .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER)))
                 // The frontend obtains a session CSRF token through its JSON form endpoints.

@@ -45,9 +45,10 @@ test('five-second cycle changes only the highlight with local synopsis reads and
   await page.clock.runFor(25_000);
   await expect(region(page).locator('.film-identity h3')).toHaveText(recent.map(f => f.title));
   await expect(region(page).locator('.reel-card')).toHaveCount(6);
-  expect(api.filter(path => !path.includes('/synopses/')).sort()).toEqual(['GET /api/frontend/overview', ...recent.map(film => 'GET /api/frontend/posters/' + film.id), 'GET /api/frontend/recommendations']);
+  expect(api.filter(path => !path.includes('/synopses/') && !path.includes('/trailers/')).sort()).toEqual(['GET /api/frontend/overview', ...recent.map(film => 'GET /api/frontend/posters/' + film.id), 'GET /api/frontend/recommendations']);
   const allowedSynopsisReads = [suggestions.items[0].id, ...recent.map(film => film.id)].map(id => 'GET /api/frontend/synopses/' + id);
   expect(api.filter(path => path.includes('/synopses/')).every(path => allowedSynopsisReads.includes(path))).toBe(true);
+  expect(api.filter(path => path.includes('/trailers/')).every(path => allowedSynopsisReads.map(read => read.replace('/synopses/', '/trailers/')).includes(path))).toBe(true);
   expect(await page.evaluate(() => ({ local: localStorage.length, session: sessionStorage.length, csp: (window as any).violations }))).toEqual({ local: 0, session: 0, csp: [] });
   expect(errors).toEqual([]); expect(external).toEqual([]);
   await expect(region(page).locator('[aria-live]')).toHaveAttribute('aria-live', 'off');

@@ -1,3 +1,4 @@
+import { TrailerComponent } from './trailer.component';
 import { SynopsisComponent } from './synopsis.component';
 import { PosterComponent } from './poster.component';
 import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
@@ -11,7 +12,7 @@ import { Csrf } from './movie';
 
 type Mode = 'pool' | 'search' | 'detail' | 'movie' | 'availability';
 type Response = CatalogSearch | CatalogDetail | CatalogAvailability | CatalogPool;
-@Component({ selector: 'app-catalog', imports: [SynopsisComponent, PosterComponent, DatePipe, NgTemplateOutlet, RouterLink], templateUrl: './catalog.component.html' })
+@Component({ selector: 'app-catalog', imports: [TrailerComponent, SynopsisComponent, PosterComponent, DatePipe, NgTemplateOutlet, RouterLink], templateUrl: './catalog.component.html' })
 export class CatalogComponent {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);

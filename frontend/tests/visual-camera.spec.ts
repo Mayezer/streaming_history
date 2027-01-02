@@ -18,7 +18,7 @@ test('camera follows the actual highlight, pauses and stays decorative with loca
   const requests: string[] = [], errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-  await page.route('**/api/frontend/**', route => { if (!route.request().url().includes('/synopses/')) requests.push(route.request().method() + ' ' + route.request().url()); return route.fulfill({ json: report }); });
+  await page.route('**/api/frontend/**', route => { if (!route.request().url().includes('/synopses/') && !route.request().url().includes('/trailers/')) requests.push(route.request().method() + ' ' + route.request().url()); return route.fulfill({ json: report }); });
   await page.goto('/app/recommendations');
   const camera = page.locator('app-cinema-camera');
   await expect(camera).toHaveAttribute('aria-hidden', 'true');

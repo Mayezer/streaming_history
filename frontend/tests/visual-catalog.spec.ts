@@ -73,6 +73,7 @@ for (const mode of ['search', 'detail', 'pool', 'availability'] as const) test(`
       else expect(left.y + left.height).toBeLessThanOrEqual(lens.y);
       if (mode === 'detail') {
         await expect(page.locator('.catalog-metadata')).toContainText(metadata.description);
+        await expect(page.getByRole('region', { name: 'Trailer de ' + metadata.title })).toBeVisible();
         await expect(page.locator('.catalog-metadata .viewing-facts dd')).toHaveText(['Desconhecido', 'Desconhecido', '0', metadata.revision, '25/12/2026, 12:30:15', '26/12/2026, 12:30:15']);
         await expect(page.locator('.catalog-credits')).toContainText('Gênero fictício (Q986011)');
         await expect(page.locator('.catalog-credits')).toContainText('Gênero fictício (Q986012)');
@@ -94,7 +95,7 @@ for (const mode of ['search', 'detail', 'pool', 'availability'] as const) test(`
     }
     await page.screenshot({ path: `test-results/visual-catalog/${mode}-${width}.png`, fullPage: true, animations: 'disabled' });
   }
-  expect(observed.requests).toHaveLength(mode === 'detail' ? 18 : mode === 'search' ? 24 : 6); expect(observed.requests.every(r => r.startsWith('GET '))).toBe(true);
+  expect(observed.requests).toHaveLength(mode === 'detail' ? 24 : mode === 'search' ? 24 : 6); expect(observed.requests.every(r => r.startsWith('GET '))).toBe(true);
   expect(observed.errors).toEqual([]); expect(observed.external).toEqual([]);
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length, (window as any).violations])).toEqual([0, 0, []]);
 });
@@ -105,14 +106,14 @@ test('failed cover and fonts keep literal identity and complete long metadata us
   await page.route('**/ui/images/clapperboard.svg', route => route.abort());
   await page.route('**/ui/fonts/*.woff2', route => route.abort());
   await page.setViewportSize({ width: 320, height: 560 }); await page.goto('/app' + paths.detail);
-  await expect(page.locator('.catalog-metadata h2')).toHaveText(title);
+  await expect(page.locator('.catalog-metadata h2:visible')).toHaveText(title);
   await expect(page.locator('.catalog-cover img')).toHaveAttribute('alt', '');
   const art = (await page.locator('.catalog-cover').boundingBox())!;
   expect(art.width).toBe(80); expect(Math.abs(art.height - 120)).toBeLessThan(1);
   await expect(page.getByRole('button', { name: 'Associar à obra local', exact: true })).toBeEnabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: 'test-results/visual-catalog/assets-failed-long-320.png', fullPage: true });
-  expect(observed.requests).toHaveLength(3); expect(observed.errors).toEqual([]);
+  expect(observed.requests).toHaveLength(4); expect(observed.errors).toEqual([]);
 });
 
 test('catalog lens responds to dynamic preferences and remains opaque without the blur enhancement', async ({ page }) => {
@@ -151,7 +152,7 @@ test('identity confirmation and source actions remain keyboard reachable above t
   }
   await expect(page.locator('.catalog-lens')).toHaveCSS('backdrop-filter', 'none');
   await page.screenshot({ path: 'test-results/visual-catalog/forced-colors-keyboard-320.png' });
-  expect(observed.requests).toHaveLength(3);
+  expect(observed.requests).toHaveLength(4);
 });
 
 test('existing identity conflicts unknown catalog and zero running pool states stay explicit without polling', async ({ page }) => {
@@ -165,7 +166,7 @@ test('existing identity conflicts unknown catalog and zero running pool states s
   await page.goto('/app' + paths.pool); await expect(page.locator('.catalog-pool-count strong')).toHaveText('0');
   await expect(page.locator('main')).toContainText('Nenhuma atualização realizada');
   await expect(page.getByRole('button', { name: 'Atualizar candidatos no Wikidata' })).toBeDisabled();
-  await page.clock.runFor(65_000); expect(observed.requests).toHaveLength(4);
+  await page.clock.runFor(65_000); expect(observed.requests).toHaveLength(5);
   await page.route('**/api/frontend/catalog/' + id + '**', route => route.fulfill({ json: { ...detail, metadata: null, localId: null } }));
   await page.goto('/app' + paths.detail);
   await expect(page.getByRole('heading', { name: 'Metadados ainda desconhecidos' })).toBeVisible();

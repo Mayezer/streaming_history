@@ -250,7 +250,7 @@ class HistoryIntegrationTest {
             old.migrate();
             jdbc.update("INSERT INTO " + schema + ".movie (id, user_title) VALUES (?, ?)", movie, "Obra preservada");
             Flyway current = Flyway.configure().dataSource(url, username, password).defaultSchema(schema).schemas(schema).load();
-            assertThat(current.migrate().migrationsExecuted).isEqualTo(16);
+            assertThat(current.migrate().migrationsExecuted).isEqualTo(17);
             assertThat(current.validateWithResult().validationSuccessful).isTrue();
             assertThat(current.migrate().migrationsExecuted).isZero();
             assertThat(jdbc.queryForObject("SELECT user_title FROM " + schema + ".movie WHERE id = ?", String.class, movie))

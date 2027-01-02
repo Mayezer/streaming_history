@@ -9,7 +9,7 @@ const run: CatalogRun = {id: 'fictional-run', scope: 'ALL', queryVersion: 'wikid
 const pool: CatalogPool = {total: 181, enabled: true, running: false, attemptedAt: run.updatedAt, succeededAt: run.updatedAt,
   failed: false, stale: false, generatedAt: run.updatedAt, csrf, runs: [run], genres: [{id: 'Q157443', label: 'Comédia'}],
   coverage: {metadata: 230, outsidePool: 49, eligible: 200, pendingCountry: 8, pendingYear: 6, blockedCountry: 4, blockedYear: 12,
-    withGenres: 189, withTypes: 65, withArtwork: 12}};
+    withGenres: 189, withTypes: 65, withArtwork: 12, withSynopsis: 23, withTrailer: 7}};
 
 test('explicit scope resumes with CSRF and restart requires its own checked control', async ({page}) => {
   const posts: URLSearchParams[] = [];
@@ -45,6 +45,12 @@ for (const width of [320, 390, 1024, 1440]) {
     await page.goto('/app/catalog/update');
     await expect(page.locator('main')).toContainText('páginas restantes é desconhecido');
     await expect(page.locator('main')).toContainText('não significam mais avaliações');
+    const coverage = page.getByRole('region', {name: 'Cobertura local'});
+    await expect(coverage.locator('dt:text-is("Com gênero identificado") + dd')).toHaveText('189');
+    await expect(coverage.locator('dt:text-is("Com tipo de filme identificado") + dd')).toHaveText('65');
+    await expect(coverage.locator('dt:text-is("Com sinopse salva") + dd')).toHaveText('23');
+    await expect(coverage.locator('dt:text-is("Com link de trailer") + dd')).toHaveText('7');
+    await expect(coverage).toContainText('apenas filmes avaliados com link conferido');
     for (const summary of await page.locator('.catalog-run summary').all()) {
       await summary.focus(); await summary.press('Enter');
     }

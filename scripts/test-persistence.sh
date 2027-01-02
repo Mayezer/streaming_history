@@ -59,6 +59,7 @@ check_volume "$first_container"
 "${psql[@]}" < src/main/resources/db/migration/V15__create_poster_assets.sql
 "${psql[@]}" < src/main/resources/db/migration/V16__create_catalog_ingestion.sql
 "${psql[@]}" < src/main/resources/db/migration/V17__create_film_synopsis.sql
+"${psql[@]}" < src/main/resources/db/migration/V18__create_film_trailer.sql
 "${psql[@]}" <<'SQL'
 BEGIN;
 INSERT INTO movie (id, user_title, user_year) VALUES
@@ -121,6 +122,8 @@ INSERT INTO import_item(id, batch_id, row_number, original_title, search_title, 
      'Filme confirmado', 'Filme confirmado', '12/1/26', '2026-12-01', 'LINKED_EXISTING', '00000000-0000-0000-0000-000000000110'),
     ('00000000-0000-0000-0000-000000000113', '00000000-0000-0000-0000-000000000107', 5,
      'Origem suprimida', 'Origem suprimida', '1/2/26', '2026-01-02', 'DUPLICATE', '00000000-0000-0000-0000-000000000111');
+INSERT INTO film_trailer(movie_id,video_id,video_title,channel_name,language,kind,official,checked_at)
+VALUES ('00000000-0000-0000-0000-000000000101','abcdefghijk','Fictional trailer','Fictional publisher','en','TRAILER',NULL,'2026-12-01T12:00:00Z');
 INSERT INTO film_synopsis(external_id,text_content,language,source_title,source_revision,license,fetched_at,expires_at,state)
     VALUES ('Q900002','Enredo fictício de persistência.','pt','Artigo fictício',123,'CC BY-SA 4.0','2026-12-01','2026-12-31','READY');
 INSERT INTO poster_asset(checksum,byte_size,width,height) VALUES (repeat('a',64),100,60,90);
@@ -154,6 +157,7 @@ SELECT 'model|' || to_jsonb(m)::text FROM recommendation_model m;
 SELECT 'interest|' || to_jsonb(i)::text FROM recommendation_interest i ORDER BY strategy, external_id;
 SELECT 'learning|' || to_jsonb(l)::text FROM recommendation_learning l;
 SELECT 'poster_asset|' || to_jsonb(p)::text FROM poster_asset p ORDER BY checksum;
+SELECT 'trailer|' || to_jsonb(t)::text FROM film_trailer t ORDER BY movie_id;
 SELECT 'synopsis|' || to_jsonb(s)::text FROM film_synopsis s ORDER BY external_id;
 SELECT 'film_poster|' || to_jsonb(p)::text FROM film_poster p ORDER BY external_id;
 SELECT 'preferences|' || to_jsonb(p)::text FROM recommendation_preference p;
@@ -165,7 +169,7 @@ python3 - "$test_dir/before" <<'PY'
 import hashlib, json, sys
 from pathlib import Path
 lines = Path(sys.argv[1]).read_text().splitlines()
-assert len(lines) == 33 and lines[-1] == 'total|4|last|2026-12-10', 'Fixture inicial incorreta'
+assert len(lines) == 34 and lines[-1] == 'total|4|last|2026-12-10', 'Fixture inicial incorreta'
 synopsis = json.loads(next(line.split('|', 1)[1] for line in lines if line.startswith('synopsis|')))
 assert synopsis['text_content'] == 'Enredo fictício de persistência.' and synopsis['source_revision'] == 123
 assert synopsis['language'] == 'pt' and synopsis['license'] == 'CC BY-SA 4.0'
@@ -222,6 +226,9 @@ assert json.loads(next(line.split('|', 1)[1] for line in lines if line.startswit
 assert json.loads(next(line.split('|', 1)[1] for line in lines if line.startswith('ingestion_item|')))['outcome'] == 'READY'
 assert json.loads(next(line.split('|', 1)[1] for line in lines if line.startswith('poster_asset|')))['width'] == 60
 assert json.loads(next(line.split('|', 1)[1] for line in lines if line.startswith('film_poster|')))['state'] == 'READY'
+trailer = json.loads(next(line.split('|', 1)[1] for line in lines if line.startswith('trailer|')))
+assert trailer['video_id'] == 'abcdefghijk' and trailer['language'] == 'en' and trailer['official'] is None
+assert trailer['policy_version'] == 'youtube-reviewed-v1'
 
 PY
 

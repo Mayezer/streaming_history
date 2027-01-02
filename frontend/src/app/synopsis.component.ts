@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { timeout } from 'rxjs';
@@ -21,12 +21,6 @@ export interface Synopsis {
         <button class="text-action" type="button" (click)="reload()">Tentar leitura local novamente</button>
       } @else if (data()?.text) {
         <p class="synopsis-text" [attr.lang]="data()?.language">{{ preview() }}</p>
-        @if (remainder()) {
-          <details class="synopsis-expansion" (toggle)="toggle($event)">
-            <summary>{{ expanded() ? 'Recolher sinopse' : 'Ler sinopse completa' }}</summary>
-            <p class="synopsis-text" [attr.lang]="data()?.language">{{ remainder() }}</p>
-          </details>
-        }
         <p class="synopsis-credit">
           {{ data()?.language === 'pt' ? 'Português' : 'Inglês — idioma alternativo' }} ·
           @if (sourceUrl()) { <a [href]="sourceUrl()" target="_blank" rel="noopener noreferrer">Wikipedia e colaboradores: {{ data()?.sourceTitle }} (abre em nova aba)</a> }
@@ -54,20 +48,17 @@ export interface Synopsis {
 export class SynopsisComponent {
   readonly reference = input.required<string | null>();
   readonly title = input<string | null>();
-  readonly expandedChange = output<boolean>();
   readonly data = signal<Synopsis | null>(null);
   readonly loading = signal(false);
   readonly failed = signal(false);
-  readonly expanded = signal(false);
   private readonly revision = signal(0);
   private readonly http = inject(HttpClient);
   readonly preview = computed(() => {
     const text = this.data()?.text ?? '';
     if (text.length <= 600) return text;
     const paragraph = text.lastIndexOf('\n\n', 500), word = text.lastIndexOf(' ', 500);
-    return text.slice(0, paragraph > 0 ? paragraph : word > 0 ? word : 500);
+    return text.slice(0, paragraph > 0 ? paragraph : word > 0 ? word : 500) + '…';
   });
-  readonly remainder = computed(() => (this.data()?.text ?? '').slice(this.preview().length).trimStart());
   readonly sourceUrl = computed(() => {
     const url = this.data()?.sourceUrl ?? '';
     return /^https:\/\/(pt|en)\.wikipedia\.org\/w\/index\.php\?oldid=[1-9][0-9]*$/.test(url) ? url : null;
@@ -76,7 +67,7 @@ export class SynopsisComponent {
   constructor() {
     effect(onCleanup => {
       const reference = this.reference(); this.revision();
-      this.data.set(null); this.failed.set(false); this.expanded.set(false); this.expandedChange.emit(false);
+      this.data.set(null); this.failed.set(false);
       this.loading.set(!!reference);
       if (!reference) return;
       const request = this.http.get<Synopsis>('/api/frontend/synopses/' + encodeURIComponent(reference)).pipe(timeout(10_000)).subscribe({
@@ -87,8 +78,4 @@ export class SynopsisComponent {
     });
   }
   reload(): void { this.revision.update(value => value + 1); }
-  toggle(event: Event): void {
-    const open = (event.target as HTMLDetailsElement).open;
-    this.expanded.set(open); this.expandedChange.emit(open);
-  }
 }

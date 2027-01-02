@@ -4,7 +4,7 @@ Streaming History is a local movie diary and recommendation app by **Mayezer San
 
 [Run locally](#run-locally) · [Recommendation rules](#recommendation-rules) · [Verification](#verification-and-performance) · [Recovery](#backup-and-recovery) · [Project map](#project-map-and-documentation)
 
-**EVO-R07 · Real film synopses.** Explicit metadata updates can save a verified Wikipedia plot in Portuguese, with a labelled English fallback. Movie details, suggestions and the film reel show the local copy, source, license and consultation date. Long plots expand by keyboard; unavailable plots have an explicit state. Synopses remain separate from short descriptions, personal exports and training.
+**Film details and trailers.** Read a short, attributed [synopsis](#film-synopses) alongside the saved artwork. For a rated film with a [reviewed trailer](#reviewed-trailers), choose **Assistir trailer** to open the player. Ordinary browsing makes no request to YouTube.
 
 **EVO-R06 · Resumable catalog growth.** Discovery imports now keep a durable cursor per general or genre scope. Each explicit action saves up to five pages, preserves earlier progress on failure and reports actual coverage, pending identities and country/year exclusions. Brazil subscription intake supports bounded collection and growing checkpoints. No live personal import is performed by upgrading.
 
@@ -24,7 +24,8 @@ Streaming History is a local movie diary and recommendation app by **Mayezer San
 - **Personal reactions** include Deslike, Uma vez só, Like and Amei, with explicit removal and conflict handling.
 - **Netflix import** lets you upload viewing-history CSV, review uncertain identities and overlap decisions, and resume interrupted batches with provenance retained.
 - **Discovery and rewatch** show separate rankings, signed score contributions, changes in position, interest controls, dismissals and locally cached availability.
-- **Real synopses** use verified Wikipedia identities and licensed plot sections, with source language, attribution, local persistence and accessible expansion.
+- **Short synopses** use licensed Wikipedia plot sections with a verified film identity, source, language and consultation date.
+- **Reviewed trailers** support Portuguese and English, with a click-to-load player and a separate YouTube link.
 - **Film artwork** uses verified Wikidata associations, licensed Wikimedia Commons images, private local files and same-origin delivery. No API key is required.
 - **Wikidata catalog** supports reviewed identities and resumable discovery ingestion by general/genre scope, with durable page checkpoints, coverage and exclusion counts. Personal titles remain independent.
 - **Brazil availability** offers optional, on-demand provider lookup with source, modality, dates and coverage limits.
@@ -118,9 +119,23 @@ The interface draws on [Animate.css](https://github.com/animate-css/animate.css)
 
 Open a film's **Identidade e metadados** page and choose **Consultar metadados no Wikidata**. A successful update also attempts a Wikipedia plot and permitted image. The server uses the exact Wikidata identity, verifies the article association and saves a specific article revision. Ordinary page loads never query Wikipedia.
 
-The app prefers Portuguese and labels an English fallback. Source and CC BY-SA 4.0 credits stay visible beside the text. **Ler sinopse completa** expands long plots and pauses automatic film advance. Missing or unsupported sections show **Sinopse indisponível**; a provider failure keeps a previously saved copy and its consultation date. Wikipedia coverage is partial. Plot text can reveal the story and does not affect your ratings or recommendation scores.
+The app prefers Portuguese and labels an English fallback. Source and CC BY-SA 4.0 credits stay visible beside the text. Only a reduced synopsis is displayed. Plots longer than 600 characters end at a paragraph or word boundary within the first 500 characters, followed by an ellipsis; there is no full-text expansion control. Missing or unsupported sections show **Sinopse indisponível**; a provider failure keeps a previously saved copy and its consultation date. Wikipedia coverage is partial. Plot text can reveal the story and does not affect your ratings or recommendation scores.
 
-Synopses persist in PostgreSQL and belong in a full database backup. They remain outside personal JSON and training files. Disable new lookup with `SYNOPSES_ENABLED=false`; saved text stays available. Embedded trailers are a separate future increment.
+Synopses persist in PostgreSQL and belong in a full database backup. They remain outside personal JSON and training files. Disable new lookup with `SYNOPSES_ENABLED=false`; saved text stays available. Reviewed YouTube trailers are handled separately through EVO-R08.
+
+### Reviewed trailers
+
+For a rated film with a reviewed link, choose **Assistir trailer**. The YouTube player opens inside a dialog without autoplay. **Fechar trailer** removes the player and returns focus; Escape works with focus in the application controls. When the player owns keyboard focus, return to the close button with Shift+Tab. The visible **Abrir no YouTube** link also handles removed, regional or non-embeddable videos. Missing links never block history or ratings.
+
+Trailer links are imported from a private reviewed manifest, without a provider key or automatic title matching. Research checks both public metadata and the availability of the embed preview; an oEmbed response alone cannot establish that a video can be embedded. Known unavailable embeds stay outside the import-ready manifest. With the intended database environment already loaded, validate before applying:
+
+```bash
+./gradlew importTrailers -PtrailerManifest=/private/reviewed-trailers.json --offline --console=plain
+```
+
+The importer checks the canonical movie UUID, current rating, exact catalog identity, title and year in a single transaction. The default run returns `validated` and zero `applied`. Only `-PapplyTrailers=true` writes links and requires schema V18. The `applied` count includes inserts and updates accepted by PostgreSQL. An older review cannot replace a newer one and contributes zero writes.
+
+The importer runs without migrations, provider requests or training. Full PostgreSQL backups preserve trailer metadata. Personal JSON and training files exclude it. YouTube playback and embedding permissions can change after a successful check.
 
 ### Catalog growth and progress
 
@@ -128,7 +143,7 @@ Open **Mais → Atualizar catálogo de descoberta** and select the general catal
 
 Each page saves independently. Later failures retain earlier pages; retry after the displayed pause. Runs distinguish partial progress, exhausted queries, the 10,000-result query limit and failures. Remaining pages stay unknown until the source ends the query. Results can change between source requests; no count represents all existing films. Verified country/year evidence and existing activity determine discovery eligibility.
 
-**Cobertura local** reports metadata, outside-pool records, pending/blocked country and year, genres, film types and saved image associations. Recent runs show received and unique IDs, verified metadata and discovery additions. These totals do not create ratings or establish recommendation quality. Synopsis enrichment uses a separate explicit metadata workflow; trailers remain future work.
+**Cobertura local** shows which films have eligible, pending or blocked country and year data. Separate counts cover genres, film types, saved images, saved plots and reviewed trailer links. A preserved plot still counts after a temporary source failure. Removing a rating hides the trailer and removes it from the count. These figures describe local records. They cannot predict playback or recommendation quality.
 
 The private BR collector now defaults to five new pages per invocation and accepts `--max-pages 1` through `50`. Audit saved progress without a key, HTTP or database changes:
 
@@ -142,12 +157,12 @@ A separately authorized intake resumes exact-ID matching and database ingestion 
 
 ```text
 Angular /app/
-                 │ same-origin HTTP
-Spring controllers → application services → PostgreSQL
-                              │
-                Wikidata / optional BR availability
-                              │
-                local model artifact ← Python Ridge
+  ├─ same-origin HTTP → Spring Boot → PostgreSQL
+  │                        ├─ private artwork storage
+  │                        ├─ Wikidata, Wikimedia Commons and Wikipedia
+  │                        ├─ optional Brazil availability provider
+  │                        └─ local model artifact ← Python Ridge
+  └─ user-initiated frame → YouTube (privacy-enhanced mode)
 ```
 
 The Java monolith groups code by capability. Explicit `/api/frontend/` contracts delegate to existing application services; Angular does not reproduce business rules. Flyway owns schema changes and Hibernate validates the schema. Angular AOT assets are packaged inside the executable JAR under `/ui/`; Node is needed only for building and testing.
@@ -156,7 +171,7 @@ The Java monolith groups code by capability. Explicit `/api/frontend/` contracts
 |---|---|
 | Java / Spring Boot | Java 25; Boot 4.1.2 with BOM-managed dependencies |
 | Build | Gradle Wrapper 9.8.2, Groovy DSL |
-| Database | PostgreSQL 18.3 through Docker Compose; Flyway V1–V17 |
+| Database | PostgreSQL 18.3 through Docker Compose; Flyway V1–V18 |
 | Frontend | Angular 22.3.4; CLI/build 22.3.2; TypeScript 6.0.3; RxJS 7.8.2 |
 | Build runtime | Node 22.23.4 in `frontend/.nvmrc`; npm 10+ |
 | Verification | JUnit/Spring, real PostgreSQL/HTTP, Python unittest, Playwright 1.58.2/Chromium |
@@ -246,9 +261,25 @@ The persistence script checks disposable container recreation and database dump/
 
 From `frontend/`, `npm run measure --silent` measures the production build with fictional data, seven fresh Chromium contexts per 390/1440 px width, 4× CPU slowdown, reduced motion and loopback HTTP without network throttling. It reports readiness, observed paints, layout shifts, long tasks and separate raw/gzip/Brotli sizes for scripts/styles, fonts and illustration. It does not establish field Core Web Vitals, P95, INP or physical-device performance. Initial JS/CSS budgets remain 500 kB warning and 650 kB error.
 
-### EVO-R07 verification
+### EVO-R08 verification
 
-The completed regression covers **1,120 passing cases**: 481 Java unit/MVC, 241 PostgreSQL/HTTP, 31 Python training, 15 collector and 352 distinct Chromium cases across the full and affected follow-up runs. A separate public-source check verified a real Wikipedia plot. V17 text/provenance survived database recovery and application restart. All 41 UI assets match the final JAR; packaged checks cover four widths, keyboard expansion, language/credits, missing states, export isolation and camera/text separation.
+The complete local regression on 2 January 2027 passed **1,159 tests** in one run, with no failures or skips.
+
+| Suite | Passed |
+|---|---:|
+| Java unit and MVC | 497 |
+| PostgreSQL and HTTP integration | 248 |
+| Python training | 31 |
+| Catalog collector | 15 |
+| Chromium | 368 |
+
+The packaged JAR matched all 41 production UI files, 18 migrations and 267 compiled Java files. The PostgreSQL recovery rehearsal preserved the V18 associations. Restarting the isolated app retained the reviewed trailer and the source and dates of the saved synopsis.
+
+The packaged interface passed checks at 320, 390, 768 and 1440 px, including catalog counts, reduced synopsis, keyboard navigation, click-only loading and fallback links. These checks use silent simulated frames. Actual playback depends on the video, region and provider permissions. The local review record is in `docs/verifications-plane/verification-evo-r08/audit.md`.
+
+### EVO-R07 verification (historical)
+
+The completed regression covers **1,120 passing cases**: 481 Java unit/MVC, 241 PostgreSQL/HTTP, 31 Python training, 15 collector and 352 distinct Chromium cases across the full and affected follow-up runs. A separate public-source check verified a real Wikipedia plot. V17 text/provenance survived database recovery and application restart. All 41 UI assets match the final JAR; the original packaged checks covered four widths, language, credits, missing states, export isolation and camera separation. EVO-R08 replaced the expandable plot with the reduced synopsis.
 
 The retained evidence is in `docs/verifications-plane/verification-evo-r07/review.md`. Personal data and prior review installations were preserved. The author accepted EVO-R07 after local verification and approved its GitHub publication. Wikipedia coverage is partial, and trailers remain EVO-R08.
 
@@ -337,8 +368,8 @@ Verify the command's exit status. Rehearse restoration into a newly created data
 | `frontend/public/` | Local fonts, licenses and artwork |
 | `frontend/tests/` | Fictional browser scenarios and fixture server |
 | `src/main/java/com/mayezer/streaminghistory/` | Domain capabilities, HTTP adapters and local security |
-| `src/main/resources/db/migration/` | Versioned Flyway migrations through V17 |
-| `src/main/java/com/mayezer/streaminghistory/media/` | Permitted artwork lookup, image validation and local storage |
+| `src/main/resources/db/migration/` | Versioned Flyway migrations through V18 |
+| `src/main/java/com/mayezer/streaminghistory/media/` | Licensed artwork and plot lookup, local storage, reviewed trailer import and read services |
 | `src/main/java/com/mayezer/streaminghistory/frontend/LegacyRouteController.java` | Read-only redirects for saved addresses; explicit rejection of retired forms |
 | `src/test/`, `src/integrationTest/` | Fixtures and real database/HTTP verification |
 | `training/` | Ridge preparation, training, evaluation and parity |
@@ -348,7 +379,7 @@ Verify the command's exit status. Rehearse restoration into a newly created data
 
 The local documentation is in English. Start with `docs/README.md` and `docs/PROJECT-OVERVIEW.md` for the end-to-end workflows. The complete reference lives in `docs/PROJECT.md`. See `docs/MEDIA.md` for artwork sources/storage, `docs/API.md` for HTTP contracts, `docs/REQUIREMENTS.md` for acceptance criteria, `docs/UI-MOTION.md` for interface behavior and `docs/BACKUP.md` for recovery. The evidence index is `docs/verifications-plane/README.md`. These files remain local under the existing Git exclusion for `docs/`. This README is the public guide.
 
-Before planning, implementing or reviewing a new increment, read `docs/INCREMENT-RULES.md` and `docs/AGENTS.md`. The `docs/EVOLUTION.md` roadmap records published EVO-R01 through EVO-R06, accepted EVO-R07 synopses, and remaining personal evaluation, broader source coverage and trailer work. `docs/SYNOPSES.md` describes text identity, permission, presentation and recovery. `docs/CATALOG.md` describes ingestion, counters, limits and recovery.
+Before planning, implementing or reviewing a new increment, read `docs/INCREMENT-RULES.md` and `docs/AGENTS.md`. The `docs/EVOLUTION.md` roadmap records published EVO-R01 through EVO-R07, the current reduced-synopsis refinement, locally implemented EVO-R08 reviewed trailers, and remaining personal evaluation and broader source coverage. `docs/SYNOPSES.md` describes text identity, permission, presentation and recovery. `docs/CATALOG.md` describes ingestion, counters, limits and recovery. `docs/TRAILERS.md` documents reviewed link import, local playback, privacy and keyboard limits.
 
 ## Delivery and scope
 

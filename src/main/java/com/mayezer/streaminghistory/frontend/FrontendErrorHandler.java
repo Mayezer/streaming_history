@@ -12,7 +12,10 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.mayezer.streaminghistory.history.HistoryProblem;
 
-@RestControllerAdvice(assignableTypes = {FrontendSynopsisController.class, FrontendPosterController.class, FrontendApiController.class, FrontendMovieController.class, FrontendAssessmentController.class, FrontendCatalogController.class, FrontendImportController.class, FrontendControlController.class, FrontendDataController.class})
+@RestControllerAdvice(assignableTypes = {FrontendTrailerController.class, FrontendSynopsisController.class,
+        FrontendPosterController.class, FrontendApiController.class, FrontendMovieController.class,
+        FrontendAssessmentController.class, FrontendCatalogController.class, FrontendImportController.class,
+        FrontendControlController.class, FrontendDataController.class})
 public class FrontendErrorHandler {
     private static final Logger LOG = LoggerFactory.getLogger(FrontendErrorHandler.class);
     record Error(String message, String reference, List<FrontendHistory.ReactionOption> reactions) {}

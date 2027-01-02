@@ -4,7 +4,7 @@ import { resolve, extname, sep } from 'node:path';
 
 // Disposable fixture server. Spring HTTP/PostgreSQL tests verify the real backend separately.
 const root = resolve('dist');
-const policy = "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+const policy = "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com";
 createServer(async (request, response) => {
   response.setHeader('Content-Security-Policy', policy);
   response.setHeader('Cache-Control', 'no-cache, no-store, max-age=0, must-revalidate');
@@ -24,6 +24,11 @@ createServer(async (request, response) => {
     if (request.method === 'GET' && pathname.startsWith('/api/frontend/synopses/')) {
       response.setHeader('Content-Type', 'application/json');
       response.end(JSON.stringify({state:'UNKNOWN', text:null, enabled:true, stale:false}));
+      return;
+    }
+    if (request.method === 'GET' && pathname.startsWith('/api/frontend/trailers/')) {
+      response.setHeader('Content-Type', 'application/json');
+      response.end(JSON.stringify({state:'MISSING',trailer:null}));
       return;
     }
     if (pathname === '/app' || pathname.startsWith('/app/')) file = resolve(root, 'index.html');

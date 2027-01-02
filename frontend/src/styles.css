@@ -1007,7 +1007,15 @@ app-synopsis { display: block; min-width: 0; }
 .synopsis-text { white-space: pre-line; line-height: 1.65; overflow-wrap: anywhere; }
 .synopsis-credit { color: var(--muted); font-size: var(--text-body-sm); line-height: var(--leading-body); }
 .synopsis-credit a { text-decoration: underline; }
-.synopsis-expansion { margin-block: var(--space-2); }
-.synopsis-expansion summary { min-height: 44px; padding-block: var(--space-3); color: var(--accent); cursor: pointer; }
-.synopsis-expansion summary:hover { color: var(--accent-hover); }
-.synopsis-expansion summary:focus-visible { outline: 2px solid var(--focus); outline-offset: var(--space-1); }
+
+/* A native top-layer dialog keeps playback clear of the reel and restores focus. */
+app-trailer { display: block; min-width: 0; }
+.film-trailer { margin-block: var(--space-4) var(--space-6); max-width: 70ch; }
+.trailer-actions, .trailer-dialog-heading { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.trailer-dialog { width: min(960px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); margin: auto; padding: var(--space-6); color: var(--ink); background: var(--surface-deep); border: 1px solid var(--control-line); border-radius: var(--radius-panel); overflow: auto; }
+.trailer-dialog::backdrop { background: var(--scrim); }
+.trailer-dialog-heading { justify-content: space-between; margin-bottom: var(--space-4); }
+.trailer-dialog-heading h2 { margin: 0; overflow-wrap: anywhere; }
+.trailer-player { display: block; width: 100%; height: auto; min-height: 200px; aspect-ratio: 16 / 9; border: 0; background: var(--surface); }
+@media (max-width: 480px) { .trailer-dialog { padding: var(--space-4); } }
+@media (forced-colors: active) { .trailer-dialog { color: CanvasText; background: Canvas; border-color: CanvasText; } }

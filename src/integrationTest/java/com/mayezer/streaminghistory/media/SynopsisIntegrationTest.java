@@ -25,6 +25,7 @@ class SynopsisIntegrationTest {
     @Autowired SynopsisService service;
     @Autowired SynopsisRepository repository;
     @Autowired CatalogRepository catalog;
+    @Autowired CatalogIngestionRepository ingestion;
     @Autowired DataService data;
     @Autowired JdbcTemplate jdbc;
     @MockitoBean WikidataClient wikidata;
@@ -79,6 +80,7 @@ class SynopsisIntegrationTest {
         var next = service.refresh(ID); assertThat(next.state()).isEqualTo("UNAVAILABLE");
         assertThat(next.text()).isEqualTo(first.text()); assertThat(next.fetchedAt()).isEqualTo(first.fetchedAt()); assertThat(next.stale()).isTrue();
         assertThat(repository.find(ID).orElseThrow().synopsis().text()).isEqualTo(first.text());
+        assertThat(ingestion.coverage().withSynopsis()).isEqualTo(1);
         assertThatThrownBy(() -> service.refresh(ID)).isInstanceOfSatisfying(HistoryProblem.class,p -> assertThat(p.status()).isEqualTo(429));
     }
     @Test void missingAndRevokedPermissionClearObsoleteCopy() throws Exception {
@@ -86,6 +88,7 @@ class SynopsisIntegrationTest {
         jdbc.update("UPDATE film_synopsis SET attempted_at = now() - interval '2 minutes'");
         when(wikipedia.fetch(ID, article)).thenThrow(new WikipediaSynopsisClient.Unlicensed());
         var revoked = service.refresh(ID); assertThat(revoked.text()).isNull(); assertThat(revoked.state()).isEqualTo("UNLICENSED");
+        assertThat(ingestion.coverage().withSynopsis()).isZero();
         jdbc.update("UPDATE film_synopsis SET attempted_at = now() - interval '2 minutes'");
         doReturn(Optional.empty()).when(wikipedia).fetch(ID, article);
         assertThat(service.refresh(ID).state()).isEqualTo("MISSING");

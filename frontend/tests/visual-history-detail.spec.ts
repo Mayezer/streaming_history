@@ -84,7 +84,7 @@ test('history and optical detail retain complete readable content at all six des
     await page.screenshot({ path: `test-results/visual-history-detail/movie-${width}.png`, fullPage: true });
   }
   expect(errors).toEqual([]);
-  expect(requests.filter(r => r.startsWith('GET '))).toHaveLength(42);
+  expect(requests.filter(r => r.startsWith('GET '))).toHaveLength(48);
   expect(requests.every(r => r.startsWith('GET '))).toBe(true);
 });
 
@@ -196,7 +196,7 @@ for (const rating of [{ ratingLabel: 'Deslike', ratingScore: '0,0' }, { ratingLa
     await page.clock.runFor(10_000);
     expect(requests).toHaveLength(count);
     expect(requests.every(r => r.startsWith('GET http://127.0.0.1:4173/'))).toBe(true);
-    expect(requests.filter(r => r.includes('/api/'))).toEqual(['GET http://127.0.0.1:4173/api/frontend/movies/' + id, 'GET http://127.0.0.1:4173/api/frontend/posters/' + id, 'GET http://127.0.0.1:4173/api/frontend/synopses/' + id]);
+    expect(requests.filter(r => r.includes('/api/'))).toEqual(['GET http://127.0.0.1:4173/api/frontend/movies/' + id, 'GET http://127.0.0.1:4173/api/frontend/posters/' + id, 'GET http://127.0.0.1:4173/api/frontend/synopses/' + id, 'GET http://127.0.0.1:4173/api/frontend/trailers/' + id]);
     expect(await page.evaluate(() => ({ local: localStorage.length, session: sessionStorage.length }))).toEqual({ local: 0, session: 0 });
   });
 }

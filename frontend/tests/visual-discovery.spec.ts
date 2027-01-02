@@ -44,7 +44,7 @@ async function releaseInteraction(page: Page) {
 for (const rewatch of [false, true]) test(`${rewatch ? 'rewatch' : 'discovery'} gallery follows the five-second reel without reordering or provider requests`, async ({ page }) => {
   const requests: string[] = [], errors: string[] = [], external: string[] = [];
   page.on('request', req => {
-    if (req.url().includes('/api/') && !req.url().includes('/synopses/')) requests.push(req.method() + ' ' + new URL(req.url()).pathname);
+    if (req.url().includes('/api/') && !req.url().includes('/synopses/') && !req.url().includes('/trailers/')) requests.push(req.method() + ' ' + new URL(req.url()).pathname);
     if (new URL(req.url()).origin !== 'http://127.0.0.1:4173') external.push(req.url());
   });
   page.on('pageerror', e => errors.push(e.message));

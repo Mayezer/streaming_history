@@ -21,7 +21,7 @@ import static com.mayezer.streaminghistory.portability.PortableData.*;
 public class DataService {
     private final JdbcTemplate jdbc;
     static final List<String> ALL_TABLES = java.util.stream.Stream.concat(TABLES.stream().map(Table::name),
-            java.util.stream.Stream.of("film_synopsis", "catalog_ingestion_run", "catalog_ingestion_item", "poster_asset", "film_poster", "candidate_pool", "candidate_refresh", "watch_availability", "recommendation_model", "recommendation_learning", "recommendation_preference")).sorted().toList();
+            java.util.stream.Stream.of("film_trailer", "film_synopsis", "catalog_ingestion_run", "catalog_ingestion_item", "poster_asset", "film_poster", "candidate_pool", "candidate_refresh", "watch_availability", "recommendation_model", "recommendation_learning", "recommendation_preference")).sorted().toList();
     static final String RESTORE_LOCK = "LOCK TABLE " + String.join(", ", ALL_TABLES) + " IN EXCLUSIVE MODE NOWAIT";
 
     public DataService(JdbcTemplate jdbc) { this.jdbc = jdbc; }

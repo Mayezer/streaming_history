@@ -1,3 +1,4 @@
+import { TrailerComponent } from './trailer.component';
 import { SynopsisComponent } from './synopsis.component';
 import { PosterComponent } from './poster.component';
 import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
@@ -11,7 +12,7 @@ import { IconComponent } from './icon.component';
 
 @Component({
   selector: 'app-movie',
-  imports: [SynopsisComponent, PosterComponent, DatePipe, DecimalPipe, RouterLink, IconComponent],
+  imports: [TrailerComponent, SynopsisComponent, PosterComponent, DatePipe, DecimalPipe, RouterLink, IconComponent],
   templateUrl: './movie.component.html',
 })
 export class MovieComponent {

@@ -220,3 +220,17 @@ tasks.register('synopsisSmokeTest', Test) {
     useJUnitPlatform { includeTags 'liveSynopsis' }
     outputs.upToDateWhen { false }
 }
+
+
+tasks.register('importTrailers', JavaExec) {
+    description = 'Valida links YouTube revisados para filmes avaliados; só grava com -PapplyTrailers=true.'
+    group = 'application'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.mayezer.streaminghistory.media.TrailerImport'
+    doFirst {
+        def manifest = providers.gradleProperty('trailerManifest')
+        if (!manifest.isPresent()) throw new GradleException('Informe -PtrailerManifest=<JSON privado revisado>.')
+        args manifest.get()
+        if (providers.gradleProperty('applyTrailers').getOrElse('false') == 'true') args '--apply'
+    }
+}

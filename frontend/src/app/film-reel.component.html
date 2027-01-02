@@ -30,7 +30,8 @@
       </ul>
     </div>
     @if (showSynopsis() && items()[index()]; as selected) {
-      <app-synopsis [reference]="selected.id" [title]="selected.title" (expandedChange)="synopsisExpanded.set($event)"/>
+      <app-synopsis [reference]="selected.id" [title]="selected.title"/>
+      <app-trailer [reference]="selected.id" [title]="selected.title" (openedChange)="trailerOpen.set($event)"/>
     }
   }
 </section>

@@ -33,4 +33,5 @@ export interface CatalogRun {
 export interface CatalogCoverage {
   metadata: number; outsidePool: number; eligible: number; pendingCountry: number; pendingYear: number;
   blockedCountry: number; blockedYear: number; withGenres: number; withTypes: number; withArtwork: number;
+  withSynopsis: number; withTrailer: number;
 }
